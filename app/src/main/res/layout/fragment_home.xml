@@ -212,13 +212,13 @@
     <!-- Tap to open the app list (same as swiping up) -->
     <ImageView
         android:id="@+id/openAppList"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="4dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginBottom="12dp"
         android:alpha="0.8"
         android:contentDescription="@string/open_app_list"
-        android:padding="16dp"
+        android:padding="12dp"
         android:src="@drawable/ic_apps_grid"
         app:tint="?attr/primaryColor" />
 

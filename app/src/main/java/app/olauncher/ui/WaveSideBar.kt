@@ -15,8 +15,6 @@ import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import app.olauncher.R
 import kotlin.math.abs
 import kotlin.math.max
@@ -29,8 +27,9 @@ import kotlin.math.min
  *
  * The view fills the full height of the drawer; the strip itself spans
  * [topPercent]..[bottomPercent] of that height. Touches outside the strip fall
- * through to the list underneath. The strip is inset from the right edge by the
- * system back-gesture zone, so an edge swipe still goes back.
+ * through to the list underneath. The strip sits close to the right edge. A
+ * sideways swipe from the edge still triggers the system back gesture (Android
+ * only treats horizontal edge swipes as back), while vertical drags scrub.
  */
 class WaveSideBar @JvmOverloads constructor(
     context: Context,
@@ -51,7 +50,8 @@ class WaveSideBar @JvmOverloads constructor(
     var onRangeChanged: ((top: Int, bottom: Int) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
-    private val stripWidth = 48f * density
+    private val stripWidth = 34f * density
+    private val edgeMargin = 7f * density
     private val handleRadius = 14f * density
     private val minGapPercent = 15
 
@@ -115,14 +115,7 @@ class WaveSideBar @JvmOverloads constructor(
 
     private fun stripTop() = height * topPercent / 100f
     private fun stripBottom() = height * bottomPercent / 100f
-    // Width of the system back-gesture zone on the right edge (0 with 3-button nav).
-    private fun gestureInset(): Float {
-        val insets = ViewCompat.getRootWindowInsets(this)
-            ?.getInsets(WindowInsetsCompat.Type.systemGestures())
-        return (insets?.right ?: 0) + 4f * density
-    }
-
-    private fun stripRight() = width - gestureInset()
+    private fun stripRight() = width - edgeMargin
     private fun stripLeft() = stripRight() - stripWidth
     private fun stripCenterX() = stripRight() - stripWidth / 2f
     private fun itemHeight() = if (letters.isEmpty()) 0f else (stripBottom() - stripTop()) / letters.size
