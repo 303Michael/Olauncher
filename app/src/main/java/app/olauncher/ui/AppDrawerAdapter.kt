@@ -304,6 +304,12 @@ class AppDrawerAdapter(
                 if (appModel.isNew) append(" ✦")
             }
             appTitle.gravity = appLabelGravity
+            // The title only spans its own text (plus a minimum width), so a tap in the
+            // blank space beside an app name does nothing. Keep it aligned as configured.
+            (appTitle.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let {
+                it.gravity = appLabelGravity
+                appTitle.layoutParams = it
+            }
             otherProfileIndicator.isVisible = appModel.user != myUserHandle
 
             appTitle.setOnClickListener { clickListener(appModel) }
