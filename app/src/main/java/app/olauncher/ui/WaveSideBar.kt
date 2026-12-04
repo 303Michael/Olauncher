@@ -15,6 +15,8 @@ import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import app.olauncher.R
 import kotlin.math.abs
 import kotlin.math.max
@@ -27,7 +29,8 @@ import kotlin.math.min
  *
  * The view fills the full height of the drawer; the strip itself spans
  * [topPercent]..[bottomPercent] of that height. Touches outside the strip fall
- * through to the list underneath.
+ * through to the list underneath. The strip is inset from the right edge by the
+ * system back-gesture zone, so an edge swipe still goes back.
  */
 class WaveSideBar @JvmOverloads constructor(
     context: Context,
@@ -112,7 +115,16 @@ class WaveSideBar @JvmOverloads constructor(
 
     private fun stripTop() = height * topPercent / 100f
     private fun stripBottom() = height * bottomPercent / 100f
-    private fun stripLeft() = width - stripWidth
+    // Width of the system back-gesture zone on the right edge (0 with 3-button nav).
+    private fun gestureInset(): Float {
+        val insets = ViewCompat.getRootWindowInsets(this)
+            ?.getInsets(WindowInsetsCompat.Type.systemGestures())
+        return (insets?.right ?: 0) + 4f * density
+    }
+
+    private fun stripRight() = width - gestureInset()
+    private fun stripLeft() = stripRight() - stripWidth
+    private fun stripCenterX() = stripRight() - stripWidth / 2f
     private fun itemHeight() = if (letters.isEmpty()) 0f else (stripBottom() - stripTop()) / letters.size
 
     private fun tick() {
@@ -136,10 +148,10 @@ class WaveSideBar @JvmOverloads constructor(
         if (letters.isEmpty()) return
         val top = stripTop()
         val itemH = itemHeight()
-        val cx = width - stripWidth / 2f
+        val cx = stripCenterX()
 
         if (editMode) {
-            val rect = RectF(stripLeft(), top, width.toFloat(), stripBottom())
+            val rect = RectF(stripLeft(), top, stripRight(), stripBottom())
             canvas.drawRoundRect(rect, 12f * density, 12f * density, panelPaint)
             canvas.drawRoundRect(rect, 12f * density, 12f * density, outlinePaint)
         }
@@ -181,7 +193,7 @@ class WaveSideBar @JvmOverloads constructor(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 // Only the strip reacts; everything else falls through to the list.
-                if (event.x < stripLeft() || event.y < stripTop() || event.y > stripBottom()) return false
+                if (event.x < stripLeft() || event.x > stripRight() || event.y < stripTop() || event.y > stripBottom()) return false
                 parent?.requestDisallowInterceptTouchEvent(true)
                 downX = event.x
                 downY = event.y
@@ -233,7 +245,6 @@ class WaveSideBar @JvmOverloads constructor(
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                updateGestureExclusion()
                 if (dragging != DRAG_NONE) onRangeChanged?.invoke(topPercent, bottomPercent)
                 dragging = DRAG_NONE
             }
@@ -251,20 +262,6 @@ class WaveSideBar @JvmOverloads constructor(
             onLetterSelected?.invoke(letters[index])
         }
         invalidate()
-    }
-
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        super.onLayout(changed, left, top, right, bottom)
-        updateGestureExclusion()
-    }
-
-    private fun updateGestureExclusion() {
-        // Keep the system back-swipe from stealing touches on the strip.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            systemGestureExclusionRects = listOf(
-                Rect(stripLeft().toInt(), stripTop().toInt(), width, stripBottom().toInt())
-            )
-        }
     }
 
     override fun onDetachedFromWindow() {
