@@ -251,6 +251,14 @@ class AppDrawerFragment : BaseFragment() {
         }
 
         binding.recyclerView.layoutManager = linearLayoutManager
+        binding.waveSideBar.onLetterSelected = { letter ->
+            adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
+        }
+        adapter.onListChanged = {
+            val positions = adapter.letterPositions()
+            binding.waveSideBar.letters = positions.keys.toList()
+            binding.waveSideBar.visibility = if (positions.isEmpty()) View.GONE else View.VISIBLE
+        }
         binding.recyclerView.adapter = adapter
         binding.recyclerView.addOnScrollListener(getRecyclerViewOnScrollListener())
         binding.recyclerView.itemAnimator = null

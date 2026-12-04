@@ -71,6 +71,9 @@ class AppDrawerAdapter(
     private val appFilter = createAppFilter()
     private val myUserHandle = android.os.Process.myUserHandle()
 
+    // Fired after the displayed list changes, so the A-Z scrubber can refresh.
+    var onListChanged: (() -> Unit)? = null
+
     var appsList: MutableList<AppModel> = mutableListOf()
     var appFilteredList: MutableList<AppModel> = mutableListOf()
 
@@ -170,6 +173,7 @@ class AppDrawerAdapter(
                     appFilteredList = items
                     submitList(appFilteredList) {
                         autoLaunch(constraint?.toString())
+                        onListChanged?.invoke()
                     }
                 }
             }
@@ -212,7 +216,16 @@ class AppDrawerAdapter(
         )
         this.appsList = appsList
         this.appFilteredList = withLetterHeaders(appsList)
-        submitList(appFilteredList)
+        submitList(appFilteredList) { onListChanged?.invoke() }
+    }
+
+    /** Section letter -> adapter position, in display order. Empty while searching. */
+    fun letterPositions(): LinkedHashMap<String, Int> {
+        val map = LinkedHashMap<String, Int>()
+        appFilteredList.forEachIndexed { i, item ->
+            if (item is AppModel.LetterHeader) map[item.letter] = i
+        }
+        return map
     }
 
     // Insert an A-Z section header before each new first letter. Only the main
