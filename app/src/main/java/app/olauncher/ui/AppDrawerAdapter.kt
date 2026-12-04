@@ -19,6 +19,7 @@ import app.olauncher.R
 import app.olauncher.data.AppModel
 import app.olauncher.data.Constants
 import app.olauncher.databinding.AdapterAppDrawerBinding
+import app.olauncher.databinding.AdapterLetterHeaderBinding
 import app.olauncher.databinding.AdapterPrivateSpaceHeaderBinding
 import app.olauncher.helper.appLabelMatches
 import app.olauncher.helper.hideKeyboard
@@ -40,6 +41,7 @@ class AppDrawerAdapter(
     companion object {
         const val VIEW_TYPE_APP = 0
         const val VIEW_TYPE_PRIVATE_HEADER = 1
+        const val VIEW_TYPE_LETTER_HEADER = 2
 
         val DIFF_CALLBACK = object : DiffUtil.ItemCallback<AppModel>() {
             override fun areItemsTheSame(oldItem: AppModel, newItem: AppModel): Boolean = when {
@@ -50,6 +52,9 @@ class AppDrawerAdapter(
                     oldItem.identity == newItem.identity
 
                 oldItem is AppModel.PrivateSpaceHeader && newItem is AppModel.PrivateSpaceHeader -> true
+
+                oldItem is AppModel.LetterHeader && newItem is AppModel.LetterHeader ->
+                    oldItem.letter == newItem.letter
 
                 else -> false
             }
@@ -72,6 +77,7 @@ class AppDrawerAdapter(
     override fun getItemViewType(position: Int): Int {
         return when (appFilteredList.getOrNull(position)) {
             is AppModel.PrivateSpaceHeader -> VIEW_TYPE_PRIVATE_HEADER
+            is AppModel.LetterHeader -> VIEW_TYPE_LETTER_HEADER
             else -> VIEW_TYPE_APP
         }
     }
@@ -80,6 +86,14 @@ class AppDrawerAdapter(
         return when (viewType) {
             VIEW_TYPE_PRIVATE_HEADER -> PrivateSpaceHeaderViewHolder(
                 AdapterPrivateSpaceHeaderBinding.inflate(
+                    LayoutInflater.from(parent.context),
+                    parent,
+                    false
+                )
+            )
+
+            VIEW_TYPE_LETTER_HEADER -> LetterHeaderViewHolder(
+                AdapterLetterHeaderBinding.inflate(
                     LayoutInflater.from(parent.context),
                     parent,
                     false
@@ -109,6 +123,11 @@ class AppDrawerAdapter(
                     )
                 }
 
+                is LetterHeaderViewHolder -> holder.bind(
+                    (appModel as AppModel.LetterHeader).letter,
+                    appLabelGravity
+                )
+
                 is ViewHolder -> holder.bind(
                     flag,
                     appLabelGravity,
@@ -134,7 +153,7 @@ class AppDrawerAdapter(
                 isBangSearch = charSearch?.startsWith("!") ?: false
                 autoLaunch = allowAutoLaunch && (charSearch?.startsWith(" ")?.not() ?: true)
 
-                val appFilteredList = (if (charSearch.isNullOrBlank()) appsList
+                val appFilteredList = (if (charSearch.isNullOrBlank()) withLetterHeaders(appsList)
                 else appsList.filter { app ->
                     app !is AppModel.PrivateSpaceHeader && appLabelMatches(app.appLabel, charSearch)
                 } as MutableList<AppModel>)
@@ -192,13 +211,45 @@ class AppDrawerAdapter(
             )
         )
         this.appsList = appsList
-        this.appFilteredList = appsList
-        submitList(appsList)
+        this.appFilteredList = withLetterHeaders(appsList)
+        submitList(appFilteredList)
+    }
+
+    // Insert an A-Z section header before each new first letter. Only the main
+    // launch list gets headers, and none go into the Private Space section.
+    private fun withLetterHeaders(apps: MutableList<AppModel>): MutableList<AppModel> {
+        if (flag != Constants.FLAG_LAUNCH_APP) return apps
+        val result = mutableListOf<AppModel>()
+        var lastLetter: String? = null
+        var inPrivateSpace = false
+        for (app in apps) {
+            if (app is AppModel.PrivateSpaceHeader) inPrivateSpace = true
+            if (!inPrivateSpace && app.appLabel.isNotEmpty()) {
+                val first = app.appLabel.first()
+                val letter = if (first.isLetter()) first.uppercaseChar().toString() else "#"
+                if (letter != lastLetter) {
+                    result.add(AppModel.LetterHeader(letter))
+                    lastLetter = letter
+                }
+            }
+            result.add(app)
+        }
+        return result
     }
 
     fun launchFirstInList() {
-        val first = appFilteredList.firstOrNull { it !is AppModel.PrivateSpaceHeader && it.appPackage.isNotEmpty() }
+        val first = appFilteredList.firstOrNull {
+            it !is AppModel.PrivateSpaceHeader && it !is AppModel.LetterHeader && it.appPackage.isNotEmpty()
+        }
         if (first != null) appClickListener(first)
+    }
+
+    class LetterHeaderViewHolder(private val binding: AdapterLetterHeaderBinding) :
+        RecyclerView.ViewHolder(binding.root) {
+        fun bind(letter: String, appLabelGravity: Int) = with(binding.letterHeader) {
+            text = letter
+            gravity = appLabelGravity
+        }
     }
 
     class PrivateSpaceHeaderViewHolder(private val binding: AdapterPrivateSpaceHeaderBinding) :

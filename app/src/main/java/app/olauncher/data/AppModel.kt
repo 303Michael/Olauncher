@@ -31,6 +31,14 @@ sealed class AppModel : Comparable<AppModel> {
             get() = shortcutIdentity(appPackage, shortcutId, user.toString())
     }
 
+    data class LetterHeader(val letter: String) : AppModel() {
+        override val appLabel: String = ""
+        override val key: CollationKey? = null
+        override val appPackage: String = ""
+        override val isNew: Boolean = false
+        override val user: UserHandle = android.os.Process.myUserHandle()
+    }
+
     data class PrivateSpaceHeader(
         val isLocked: Boolean = true,
         override val user: UserHandle = android.os.Process.myUserHandle(),
