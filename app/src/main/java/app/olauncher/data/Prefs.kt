@@ -16,6 +16,8 @@ class Prefs(context: Context) {
     private val USER_STATE = "USER_STATE"
     private val LOCK_MODE = "LOCK_MODE"
     private val HOME_APPS_NUM = "HOME_APPS_NUM"
+    private val SCRUBBER_TOP = "SCRUBBER_TOP"
+    private val SCRUBBER_BOTTOM = "SCRUBBER_BOTTOM"
     private val AUTO_SHOW_KEYBOARD = "AUTO_SHOW_KEYBOARD"
     private val KEYBOARD_MESSAGE = "KEYBOARD_MESSAGE"
     private val DAILY_WALLPAPER = "DAILY_WALLPAPER"
@@ -145,7 +147,7 @@ class Prefs(context: Context) {
         set(value) = prefs.edit { putBoolean(LOCK_MODE, value).apply() }
 
     var autoShowKeyboard: Boolean
-        get() = prefs.getBoolean(AUTO_SHOW_KEYBOARD, true)
+        get() = prefs.getBoolean(AUTO_SHOW_KEYBOARD, false)
         set(value) = prefs.edit { putBoolean(AUTO_SHOW_KEYBOARD, value).apply() }
 
     var keyboardMessageShown: Boolean
@@ -159,6 +161,15 @@ class Prefs(context: Context) {
     var dailyWallpaperUrl: String
         get() = prefs.getString(DAILY_WALLPAPER_URL, "").toString()
         set(value) = prefs.edit { putString(DAILY_WALLPAPER_URL, value).apply() }
+
+    // A-Z scrubber range, as a percentage of the drawer height
+    var scrubberTop: Int
+        get() = prefs.getInt(SCRUBBER_TOP, 30)
+        set(value) = prefs.edit { putInt(SCRUBBER_TOP, value).apply() }
+
+    var scrubberBottom: Int
+        get() = prefs.getInt(SCRUBBER_BOTTOM, 90)
+        set(value) = prefs.edit { putInt(SCRUBBER_BOTTOM, value).apply() }
 
     var homeAppsNum: Int
         get() = prefs.getInt(HOME_APPS_NUM, 4)

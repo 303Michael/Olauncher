@@ -4,22 +4,30 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.util.AttributeSet
 import android.util.TypedValue
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import app.olauncher.R
-import kotlin.math.exp
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Niagara-style alphabet scrubber. Letters sit along the right edge; while a finger
- * drags over them, letters near the finger bulge to the left and grow, and
- * [onLetterSelected] fires (with a haptic tick) each time the finger crosses a letter.
+ * A-Z scrubber on the right edge. Drag along the strip to jump through the list: a
+ * large letter bubble follows the finger and the phone ticks on every letter.
+ * Long-press the strip to adjust where the alphabet starts and ends on screen.
+ *
+ * The view fills the full height of the drawer; the strip itself spans
+ * [topPercent]..[bottomPercent] of that height. Touches outside the strip fall
+ * through to the list underneath.
  */
 class WaveSideBar @JvmOverloads constructor(
     context: Context,
@@ -34,61 +42,162 @@ class WaveSideBar @JvmOverloads constructor(
             invalidate()
         }
 
+    var topPercent = 30
+    var bottomPercent = 90
     var onLetterSelected: ((String) -> Unit)? = null
+    var onRangeChanged: ((top: Int, bottom: Int) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
-    private val baseTextSize = 11f * density
-    private val maxBulge = 56f * density
-    private val spread = 56f * density // vertical reach of the wave
-    private val rightPadding = 10f * density
+    private val stripWidth = 48f * density
+    private val handleRadius = 14f * density
+    private val minGapPercent = 15
 
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val color = themeColor()
+    private val letterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.DEFAULT_BOLD
-        color = themeColor()
+        textSize = 12f * density
+        color = this@WaveSideBar.color
+    }
+    private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC000000.toInt() }
+    private val bubbleTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.DEFAULT_BOLD
+        textSize = 34f * density
+        color = this@WaveSideBar.color
+    }
+    private val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
+    private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f * density
+        color = this@WaveSideBar.color
+    }
+    private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = this@WaveSideBar.color }
+    private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.RIGHT
+        textSize = 13f * density
+        color = this@WaveSideBar.color
     }
     private val bounds = Rect()
 
     private var touchY = -1f
     private var selected = -1
 
+    private var editMode = false
+    private var dragging = DRAG_NONE
+    private var downX = 0f
+    private var downY = 0f
+    private var longPressed = false
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val longPressRunnable = Runnable {
+        longPressed = true
+        editMode = true
+        touchY = -1f
+        selected = -1
+        tick()
+        invalidate()
+    }
+
+    private val vibrator: Vibrator? by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        else
+            @Suppress("DEPRECATION") context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    }
+
     private fun themeColor(): Int {
         val tv = TypedValue()
         return if (context.theme.resolveAttribute(R.attr.primaryColor, tv, true)) tv.data else 0xFFFFFFFF.toInt()
     }
 
-    private fun itemHeight() = if (letters.isEmpty()) 0f else height.toFloat() / letters.size
+    private fun stripTop() = height * topPercent / 100f
+    private fun stripBottom() = height * bottomPercent / 100f
+    private fun stripLeft() = width - stripWidth
+    private fun itemHeight() = if (letters.isEmpty()) 0f else (stripBottom() - stripTop()) / letters.size
+
+    private fun tick() {
+        val v = vibrator ?: return
+        if (!v.hasVibrator()) return
+        try {
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                    v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
+
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+                    v.vibrate(VibrationEffect.createOneShot(8, VibrationEffect.DEFAULT_AMPLITUDE))
+
+                else -> @Suppress("DEPRECATION") v.vibrate(8)
+            }
+        } catch (_: Exception) {
+        }
+    }
 
     override fun onDraw(canvas: Canvas) {
         if (letters.isEmpty()) return
+        val top = stripTop()
         val itemH = itemHeight()
-        val baseX = width - rightPadding
-        val touching = touchY >= 0f
+        val cx = width - stripWidth / 2f
+
+        if (editMode) {
+            val rect = RectF(stripLeft(), top, width.toFloat(), stripBottom())
+            canvas.drawRoundRect(rect, 12f * density, 12f * density, panelPaint)
+            canvas.drawRoundRect(rect, 12f * density, 12f * density, outlinePaint)
+        }
+
         letters.forEachIndexed { i, letter ->
-            val cy = itemH * (i + 0.5f)
-            var influence = 0f
-            if (touching) {
-                val d = (cy - touchY) / spread
-                influence = exp(-d * d)
-            }
-            paint.textSize = baseTextSize * (1f + influence * 1.1f)
-            paint.alpha = if (touching) (110 + 145 * influence).toInt() else 150
-            paint.getTextBounds(letter, 0, letter.length, bounds)
-            canvas.drawText(letter, baseX - influence * maxBulge, cy + bounds.height() / 2f, paint)
+            val cy = top + itemH * (i + 0.5f)
+            val active = i == selected
+            letterPaint.alpha = if (active) 255 else 150
+            letterPaint.textSize = (if (active) 16f else 12f) * density
+            letterPaint.getTextBounds(letter, 0, letter.length, bounds)
+            canvas.drawText(letter, cx, cy + bounds.height() / 2f, letterPaint)
+        }
+
+        if (selected >= 0 && touchY >= 0f) {
+            val bubbleR = 36f * density
+            val bx = stripLeft() - bubbleR - 16f * density
+            val by = min(max(touchY, bubbleR), height - bubbleR)
+            canvas.drawCircle(bx, by, bubbleR, bubblePaint)
+            bubbleTextPaint.getTextBounds(letters[selected], 0, letters[selected].length, bounds)
+            canvas.drawText(letters[selected], bx, by + bounds.height() / 2f, bubbleTextPaint)
+        }
+
+        if (editMode) {
+            canvas.drawCircle(cx, top, handleRadius, handlePaint)
+            canvas.drawCircle(cx, stripBottom(), handleRadius, handlePaint)
+            val hx = stripLeft() - 16f * density
+            val hy = (top + stripBottom()) / 2f
+            canvas.drawText("Drag the dots", hx, hy - 8f * density, hintPaint)
+            canvas.drawText("Tap here when done", hx, hy + 14f * density, hintPaint)
         }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (letters.isEmpty()) return false
+        return if (editMode) handleEdit(event) else handleScrub(event)
+    }
+
+    private fun handleScrub(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // Only the strip reacts; everything else falls through to the list.
+                if (event.x < stripLeft() || event.y < stripTop() || event.y > stripBottom()) return false
                 parent?.requestDisallowInterceptTouchEvent(true)
+                downX = event.x
+                downY = event.y
+                longPressed = false
+                postDelayed(longPressRunnable, (ViewConfiguration.getLongPressTimeout() * 1.6f).toLong())
                 update(event.y)
             }
 
-            MotionEvent.ACTION_MOVE -> update(event.y)
+            MotionEvent.ACTION_MOVE -> {
+                if (abs(event.x - downX) > touchSlop || abs(event.y - downY) > touchSlop)
+                    removeCallbacks(longPressRunnable)
+                if (!longPressed) update(event.y)
+            }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(longPressRunnable)
                 touchY = -1f
                 selected = -1
                 invalidate()
@@ -97,15 +206,48 @@ class WaveSideBar @JvmOverloads constructor(
         return true
     }
 
+    private fun handleEdit(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val slop = handleRadius * 2.5f
+                dragging = when {
+                    abs(event.y - stripTop()) < slop && event.x > stripLeft() - slop -> DRAG_TOP
+                    abs(event.y - stripBottom()) < slop && event.x > stripLeft() - slop -> DRAG_BOTTOM
+                    else -> DRAG_NONE
+                }
+                if (dragging == DRAG_NONE) {
+                    // Tap anywhere else (the hint text, the panel or empty space) finishes editing.
+                    editMode = false
+                    onRangeChanged?.invoke(topPercent, bottomPercent)
+                    invalidate()
+                }
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                val pct = (event.y / height * 100f).toInt()
+                when (dragging) {
+                    DRAG_TOP -> topPercent = min(max(pct, 5), bottomPercent - minGapPercent)
+                    DRAG_BOTTOM -> bottomPercent = max(min(pct, 98), topPercent + minGapPercent)
+                }
+                invalidate()
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                updateGestureExclusion()
+                if (dragging != DRAG_NONE) onRangeChanged?.invoke(topPercent, bottomPercent)
+                dragging = DRAG_NONE
+            }
+        }
+        // Consume everything while editing so the list underneath doesn't scroll.
+        return true
+    }
+
     private fun update(y: Float) {
-        touchY = min(max(y, 0f), height.toFloat())
-        val index = min(letters.size - 1, max(0, (touchY / itemHeight()).toInt()))
+        touchY = min(max(y, stripTop()), stripBottom())
+        val index = min(letters.size - 1, max(0, ((touchY - stripTop()) / itemHeight()).toInt()))
         if (index != selected) {
             selected = index
-            performHapticFeedback(
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) HapticFeedbackConstants.CLOCK_TICK
-                else HapticFeedbackConstants.KEYBOARD_TAP
-            )
+            tick()
             onLetterSelected?.invoke(letters[index])
         }
         invalidate()
@@ -113,9 +255,26 @@ class WaveSideBar @JvmOverloads constructor(
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
-        // Keep the system back-swipe gesture from stealing touches on this edge.
+        updateGestureExclusion()
+    }
+
+    private fun updateGestureExclusion() {
+        // Keep the system back-swipe from stealing touches on the strip.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            systemGestureExclusionRects = listOf(Rect(0, 0, right - left, bottom - top))
+            systemGestureExclusionRects = listOf(
+                Rect(stripLeft().toInt(), stripTop().toInt(), width, stripBottom().toInt())
+            )
         }
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(longPressRunnable)
+        super.onDetachedFromWindow()
+    }
+
+    companion object {
+        private const val DRAG_NONE = 0
+        private const val DRAG_TOP = 1
+        private const val DRAG_BOTTOM = 2
     }
 }

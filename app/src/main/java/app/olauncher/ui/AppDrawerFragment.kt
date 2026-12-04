@@ -251,6 +251,12 @@ class AppDrawerFragment : BaseFragment() {
         }
 
         binding.recyclerView.layoutManager = linearLayoutManager
+        binding.waveSideBar.topPercent = prefs.scrubberTop
+        binding.waveSideBar.bottomPercent = prefs.scrubberBottom
+        binding.waveSideBar.onRangeChanged = { top, bottom ->
+            prefs.scrubberTop = top
+            prefs.scrubberBottom = bottom
+        }
         binding.waveSideBar.onLetterSelected = { letter ->
             adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
         }
