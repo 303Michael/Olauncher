@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/mainLayout"
     android:layout_width="match_parent"
@@ -205,4 +206,18 @@
         android:maxLines="1"
         android:text="@string/set_as_default_launcher_u"
         android:visibility="gone" />
+
+    <!-- Tap to open the app list (same as swiping up) -->
+    <ImageView
+        android:id="@+id/openAppList"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="4dp"
+        android:alpha="0.8"
+        android:contentDescription="@string/open_app_list"
+        android:padding="16dp"
+        android:src="@drawable/ic_apps_grid"
+        app:tint="?attr/primaryColor" />
+
 </FrameLayout>
