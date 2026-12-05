@@ -36,6 +36,7 @@ class AppDrawerAdapter(
     private val appRenameListener: (AppModel, String) -> Unit,
     private val privateSpaceToggleListener: () -> Unit = {},
     private val privateSpaceSettingsListener: () -> Unit = {},
+    private val minTapWidthDp: Int = 112,
 ) : ListAdapter<AppModel, RecyclerView.ViewHolder>(DIFF_CALLBACK), Filterable {
 
     companion object {
@@ -134,6 +135,7 @@ class AppDrawerAdapter(
                 is ViewHolder -> holder.bind(
                     flag,
                     appLabelGravity,
+                    (minTapWidthDp * holder.itemView.resources.displayMetrics.density).toInt(),
                     myUserHandle,
                     appModel,
                     appClickListener,
@@ -286,6 +288,7 @@ class AppDrawerAdapter(
         fun bind(
             flag: Int,
             appLabelGravity: Int,
+            minTapWidthPx: Int,
             myUserHandle: UserHandle,
             appModel: AppModel,
             clickListener: (AppModel) -> Unit,
@@ -304,6 +307,7 @@ class AppDrawerAdapter(
                 if (appModel.isNew) append(" ✦")
             }
             appTitle.gravity = appLabelGravity
+            appTitle.minWidth = minTapWidthPx
             // The title only spans its own text (plus a minimum width), so a tap in the
             // blank space beside an app name does nothing. Keep it aligned as configured.
             (appTitle.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let {

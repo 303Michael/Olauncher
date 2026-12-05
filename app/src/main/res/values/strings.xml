@@ -130,6 +130,7 @@
     <string name="delete">Uninstall</string>
     <string name="remove">Remove</string>
     <string name="text_size">Text size</string>
+    <string name="tap_area_width">Minimum tap width</string>
     <string name="bold_font">Bold font</string>
     <string name="enabled">Enabled</string>
     <string name="disabled">Disabled</string>

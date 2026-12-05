@@ -87,6 +87,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         populateWallpaperText()
         populateAppThemeText()
         populateTextSize()
+        binding.tapWidthValue.text = prefs.tapMinWidthDp.toString()
         populateBoldFont()
         populateAlignment()
         populateStatusBar()
@@ -119,6 +120,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             R.id.dateTime -> showDateTimeMenu(view)
             R.id.appThemeText -> showAppThemeMenu(view, showSystem = false)
             R.id.textSizeValue -> showTextSizeDialog()
+            R.id.tapWidthValue -> showTapWidthDialog()
             R.id.boldFont -> toggleBoldFont()
 
             R.id.swipeLeftApp -> showAppListIfEnabled(Constants.FLAG_SET_SWIPE_LEFT_APP)
@@ -190,6 +192,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         binding.swipeRightApp.setOnClickListener(this)
         binding.appThemeText.setOnClickListener(this)
         binding.textSizeValue.setOnClickListener(this)
+        binding.tapWidthValue.setOnClickListener(this)
         binding.boldFont.setOnClickListener(this)
 
         binding.share.setOnClickListener(this)
@@ -284,6 +287,27 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         dialog?.dismiss()
         dialog = newDialog
         newDialog.showRespectingStatusBar()
+    }
+
+    // Reuses the text-size stepper. Steps of 16dp, 0 = size to the text only. Applies
+    // immediately; the drawer picks it up the next time it opens.
+    private fun showTapWidthDialog() {
+        var stepper: DialogTextSizeBinding? = null
+        val dialog = requireContext().createDialog(R.string.tap_area_width, R.string.okay) { container ->
+            DialogTextSizeBinding.inflate(layoutInflater, container, false).also { stepper = it }.root
+        }
+        stepper?.apply {
+            textSizeCurrent.text = prefs.tapMinWidthDp.toString()
+            val change = { delta: Int ->
+                val value = (prefs.tapMinWidthDp + delta).coerceIn(0, 400)
+                prefs.tapMinWidthDp = value
+                textSizeCurrent.text = value.toString()
+                binding.tapWidthValue.text = value.toString()
+            }
+            textSizeMinus.setOnClickListener { change(-16) }
+            textSizePlus.setOnClickListener { change(16) }
+        }
+        showDialog(dialog)
     }
 
     private fun showTextSizeDialog() {

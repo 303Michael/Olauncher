@@ -17,6 +17,7 @@ class Prefs(context: Context) {
     private val LOCK_MODE = "LOCK_MODE"
     private val HOME_APPS_NUM = "HOME_APPS_NUM"
     private val SCRUBBER_TOP = "SCRUBBER_TOP"
+    private val TAP_MIN_WIDTH = "TAP_MIN_WIDTH"
     private val SCRUBBER_BOTTOM = "SCRUBBER_BOTTOM"
     private val AUTO_SHOW_KEYBOARD = "AUTO_SHOW_KEYBOARD"
     private val KEYBOARD_MESSAGE = "KEYBOARD_MESSAGE"
@@ -161,6 +162,11 @@ class Prefs(context: Context) {
     var dailyWallpaperUrl: String
         get() = prefs.getString(DAILY_WALLPAPER_URL, "").toString()
         set(value) = prefs.edit { putString(DAILY_WALLPAPER_URL, value).apply() }
+
+    // Minimum width (dp) of the tappable area of each app in the drawer list
+    var tapMinWidthDp: Int
+        get() = prefs.getInt(TAP_MIN_WIDTH, 112)
+        set(value) = prefs.edit { putInt(TAP_MIN_WIDTH, value).apply() }
 
     // A-Z scrubber range, as a percentage of the drawer height
     var scrubberTop: Int
