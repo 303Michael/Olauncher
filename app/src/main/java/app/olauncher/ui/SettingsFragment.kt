@@ -88,6 +88,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         populateAppThemeText()
         populateTextSize()
         binding.tapWidthValue.text = prefs.tapMinWidthDp.toString()
+        populateDrawerDisplay()
         populateBoldFont()
         populateAlignment()
         populateStatusBar()
@@ -121,6 +122,9 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             R.id.appThemeText -> showAppThemeMenu(view, showSystem = false)
             R.id.textSizeValue -> showTextSizeDialog()
             R.id.tapWidthValue -> showTapWidthDialog()
+            R.id.drawerDisplayValue -> cycleDrawerDisplay()
+            R.id.backupSettings -> backupSettings()
+            R.id.restoreSettings -> restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
             R.id.boldFont -> toggleBoldFont()
 
             R.id.swipeLeftApp -> showAppListIfEnabled(Constants.FLAG_SET_SWIPE_LEFT_APP)
@@ -193,6 +197,9 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         binding.appThemeText.setOnClickListener(this)
         binding.textSizeValue.setOnClickListener(this)
         binding.tapWidthValue.setOnClickListener(this)
+        binding.drawerDisplayValue.setOnClickListener(this)
+        binding.backupSettings.setOnClickListener(this)
+        binding.restoreSettings.setOnClickListener(this)
         binding.boldFont.setOnClickListener(this)
 
         binding.share.setOnClickListener(this)
@@ -291,6 +298,58 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
 
     // Reuses the text-size stepper. Steps of 16dp, 0 = size to the text only. Applies
     // immediately; the drawer picks it up the next time it opens.
+    private val restoreLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            val text = requireContext().contentResolver.openInputStream(uri)!!
+                .bufferedReader().use { it.readText() }
+            prefs.importJson(text)
+            Toast.makeText(requireContext(), R.string.restore_done, Toast.LENGTH_LONG).show()
+            requireActivity().recreate()
+        } catch (e: Exception) {
+            Toast.makeText(requireContext(), R.string.restore_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun backupSettings() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+            Toast.makeText(requireContext(), R.string.backup_unsupported, Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            val stamp = java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US).format(java.util.Date())
+            val name = "michael-launcher-backup-$stamp.json"
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/json")
+                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+            }
+            val resolver = requireContext().contentResolver
+            val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)!!
+            resolver.openOutputStream(uri)!!.use { it.write(prefs.exportJson().toByteArray()) }
+            Toast.makeText(requireContext(), getString(R.string.backup_saved, name), Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(requireContext(), R.string.backup_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun populateDrawerDisplay() {
+        binding.drawerDisplayValue.setText(
+            when (prefs.drawerDisplay) {
+                1 -> R.string.drawer_icon_and_text
+                2 -> R.string.drawer_icon_only
+                else -> R.string.drawer_text_only
+            }
+        )
+    }
+
+    private fun cycleDrawerDisplay() {
+        prefs.drawerDisplay = (prefs.drawerDisplay + 1) % 3
+        populateDrawerDisplay()
+    }
+
     private fun showTapWidthDialog() {
         var stepper: DialogTextSizeBinding? = null
         val dialog = requireContext().createDialog(R.string.tap_area_width, R.string.okay) { container ->

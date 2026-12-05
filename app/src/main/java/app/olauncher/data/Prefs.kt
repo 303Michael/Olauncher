@@ -18,6 +18,7 @@ class Prefs(context: Context) {
     private val HOME_APPS_NUM = "HOME_APPS_NUM"
     private val SCRUBBER_TOP = "SCRUBBER_TOP"
     private val TAP_MIN_WIDTH = "TAP_MIN_WIDTH"
+    private val DRAWER_DISPLAY = "DRAWER_DISPLAY"
     private val SCRUBBER_BOTTOM = "SCRUBBER_BOTTOM"
     private val AUTO_SHOW_KEYBOARD = "AUTO_SHOW_KEYBOARD"
     private val KEYBOARD_MESSAGE = "KEYBOARD_MESSAGE"
@@ -162,6 +163,11 @@ class Prefs(context: Context) {
     var dailyWallpaperUrl: String
         get() = prefs.getString(DAILY_WALLPAPER_URL, "").toString()
         set(value) = prefs.edit { putString(DAILY_WALLPAPER_URL, value).apply() }
+
+    // What each drawer row shows: 0 = text, 1 = icon + text, 2 = icon only
+    var drawerDisplay: Int
+        get() = prefs.getInt(DRAWER_DISPLAY, 0)
+        set(value) = prefs.edit { putInt(DRAWER_DISPLAY, value).apply() }
 
     // Minimum width (dp) of the tappable area of each app in the drawer list
     var tapMinWidthDp: Int
@@ -549,6 +555,53 @@ class Prefs(context: Context) {
     var isShortcutSwipeRight: Boolean
         get() = prefs.getBoolean(IS_SHORTCUT_SWIPE_RIGHT, false)
         set(value) = prefs.edit { putBoolean(IS_SHORTCUT_SWIPE_RIGHT, value) }
+
+    /** Every stored setting as JSON, with a type tag so it restores exactly. */
+    fun exportJson(): String {
+        val root = org.json.JSONObject()
+        root.put("format", "michael-launcher-backup")
+        root.put("version", 1)
+        val data = org.json.JSONObject()
+        for ((key, value) in prefs.all) {
+            val entry = org.json.JSONObject()
+            when (value) {
+                is Boolean -> entry.put("t", "b").put("v", value)
+                is Int -> entry.put("t", "i").put("v", value)
+                is Long -> entry.put("t", "l").put("v", value)
+                is Float -> entry.put("t", "f").put("v", value.toDouble())
+                is String -> entry.put("t", "s").put("v", value)
+                is Set<*> -> entry.put("t", "ss").put("v", org.json.JSONArray(value.map { it.toString() }))
+                else -> continue
+            }
+            data.put(key, entry)
+        }
+        root.put("prefs", data)
+        return root.toString(2)
+    }
+
+    /** Replaces all settings with those from a backup. Throws if the file isn't one. */
+    fun importJson(json: String) {
+        val root = org.json.JSONObject(json)
+        require(root.optString("format") == "michael-launcher-backup") { "Not a launcher backup" }
+        val data = root.getJSONObject("prefs")
+        prefs.edit {
+            clear()
+            for (key in data.keys()) {
+                val e = data.getJSONObject(key)
+                when (e.getString("t")) {
+                    "b" -> putBoolean(key, e.getBoolean("v"))
+                    "i" -> putInt(key, e.getInt("v"))
+                    "l" -> putLong(key, e.getLong("v"))
+                    "f" -> putFloat(key, e.getDouble("v").toFloat())
+                    "s" -> putString(key, e.getString("v"))
+                    "ss" -> {
+                        val arr = e.getJSONArray("v")
+                        putStringSet(key, (0 until arr.length()).map { arr.getString(it) }.toMutableSet())
+                    }
+                }
+            }
+        }
+    }
 
     fun getAppName(location: Int): String {
         return when (location) {

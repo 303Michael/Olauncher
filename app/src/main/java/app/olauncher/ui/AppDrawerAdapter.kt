@@ -37,6 +37,7 @@ class AppDrawerAdapter(
     private val privateSpaceToggleListener: () -> Unit = {},
     private val privateSpaceSettingsListener: () -> Unit = {},
     private val minTapWidthDp: Int = 112,
+    private val displayMode: Int = 0,
 ) : ListAdapter<AppModel, RecyclerView.ViewHolder>(DIFF_CALLBACK), Filterable {
 
     companion object {
@@ -136,6 +137,7 @@ class AppDrawerAdapter(
                     flag,
                     appLabelGravity,
                     (minTapWidthDp * holder.itemView.resources.displayMetrics.density).toInt(),
+                    displayMode,
                     myUserHandle,
                     appModel,
                     appClickListener,
@@ -289,6 +291,7 @@ class AppDrawerAdapter(
             flag: Int,
             appLabelGravity: Int,
             minTapWidthPx: Int,
+            displayMode: Int,
             myUserHandle: UserHandle,
             appModel: AppModel,
             clickListener: (AppModel) -> Unit,
@@ -302,9 +305,21 @@ class AppDrawerAdapter(
             appTitle.visibility = View.VISIBLE
 
             // Show indicators in title based on app type and state
-            appTitle.text = buildString {
+            val iconOnly = displayMode == 2 && appModel is AppModel.App
+            appTitle.text = if (iconOnly) "" else buildString {
                 append(appModel.appLabel)
                 if (appModel.isNew) append(" ✦")
+            }
+            appTitle.contentDescription = appModel.appLabel
+            val icon = if (displayMode != 0 && appModel.appPackage.isNotEmpty())
+                AppIcons.load(root.context, appModel) else null
+            if (icon != null) {
+                val size = (root.resources.displayMetrics.density * 36).toInt()
+                icon.setBounds(0, 0, size, size)
+                appTitle.setCompoundDrawablesRelative(icon, null, null, null)
+                appTitle.compoundDrawablePadding = if (iconOnly) 0 else (root.resources.displayMetrics.density * 16).toInt()
+            } else {
+                appTitle.setCompoundDrawablesRelative(null, null, null, null)
             }
             appTitle.gravity = appLabelGravity
             appTitle.minWidth = minTapWidthPx
@@ -431,6 +446,26 @@ class AppDrawerAdapter(
             } catch (_: Exception) {
                 "" // As a fallback, display an empty string.
             }
+        }
+    }
+}
+
+/** Small cache of launcher icons so scrolling the list stays smooth. */
+object AppIcons {
+    private val cache = android.util.LruCache<String, android.graphics.drawable.Drawable.ConstantState>(300)
+
+    fun load(context: Context, app: AppModel): android.graphics.drawable.Drawable? {
+        val key = app.appPackage + "|" + app.user
+        cache.get(key)?.let { return it.newDrawable().mutate() }
+        return try {
+            val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+            val activity = launcherApps.getActivityList(app.appPackage, app.user).firstOrNull()
+            val drawable = activity?.getBadgedIcon(0)
+                ?: context.packageManager.getApplicationIcon(app.appPackage)
+            drawable.constantState?.let { cache.put(key, it) }
+            drawable.constantState?.newDrawable()?.mutate() ?: drawable
+        } catch (_: Exception) {
+            null
         }
     }
 }
