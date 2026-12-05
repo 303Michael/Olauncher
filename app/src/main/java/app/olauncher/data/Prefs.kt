@@ -584,7 +584,7 @@ class Prefs(context: Context) {
         val root = org.json.JSONObject(json)
         require(root.optString("format") == "michael-launcher-backup") { "Not a launcher backup" }
         val data = root.getJSONObject("prefs")
-        prefs.edit {
+        prefs.edit(commit = true) {
             clear()
             for (key in data.keys()) {
                 val e = data.getJSONObject(key)

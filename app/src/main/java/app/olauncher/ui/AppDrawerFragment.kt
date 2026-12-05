@@ -263,9 +263,12 @@ class AppDrawerFragment : BaseFragment() {
             adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
         }
         adapter.onListChanged = {
-            val positions = adapter.letterPositions()
-            binding.waveSideBar.letters = positions.keys.toList()
-            binding.waveSideBar.visibility = if (positions.isEmpty()) View.GONE else View.VISIBLE
+            // The list can finish committing after the drawer was closed
+            _binding?.let { b ->
+                val positions = adapter.letterPositions()
+                b.waveSideBar.letters = positions.keys.toList()
+                b.waveSideBar.visibility = if (positions.isEmpty()) View.GONE else View.VISIBLE
+            }
         }
         binding.recyclerView.adapter = adapter
         binding.recyclerView.addOnScrollListener(getRecyclerViewOnScrollListener())
@@ -396,6 +399,7 @@ class AppDrawerFragment : BaseFragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        if (::adapter.isInitialized) adapter.onListChanged = null
         searchTextView = null
         _binding = null
     }
