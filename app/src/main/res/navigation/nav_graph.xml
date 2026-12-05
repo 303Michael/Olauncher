@@ -55,4 +55,9 @@
             app:popExitAnim="@anim/fade_exit" />
     </fragment>
 
+    <fragment
+        android:id="@+id/widgetHomeFragment"
+        android:name="app.olauncher.ui.WidgetHomeFragment"
+        android:label="widget_home" />
+
 </navigation>

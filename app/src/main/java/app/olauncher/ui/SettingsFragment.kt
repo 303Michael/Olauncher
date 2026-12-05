@@ -124,6 +124,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             R.id.tapWidthValue -> showTapWidthDialog()
             R.id.drawerDisplayValue -> cycleDrawerDisplay()
             R.id.backupSettings -> backupSettings()
+            R.id.widgetHome -> findNavController().navigate(R.id.widgetHomeFragment)
             R.id.restoreSettings -> (requireActivity() as app.olauncher.MainActivity).restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
             R.id.boldFont -> toggleBoldFont()
 
@@ -199,6 +200,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         binding.tapWidthValue.setOnClickListener(this)
         binding.drawerDisplayValue.setOnClickListener(this)
         binding.backupSettings.setOnClickListener(this)
+        binding.widgetHome.setOnClickListener(this)
         binding.restoreSettings.setOnClickListener(this)
         binding.boldFont.setOnClickListener(this)
 

@@ -138,6 +138,7 @@
     <string name="backup_unsupported">Backup needs Android 10 or newer</string>
     <string name="restore_done">Settings restored</string>
     <string name="restore_failed">That file is not a launcher backup</string>
+    <string name="widget_home">Widget home (preview)</string>
     <string name="drawer_display">App list shows</string>
     <string name="drawer_text_only">Text</string>
     <string name="drawer_icon_and_text">Icon + text</string>
