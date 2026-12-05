@@ -52,6 +52,23 @@ import java.util.Calendar
 class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: Prefs
+
+    // Lives here, not in the Settings screen: the launcher can reset to the home
+    // screen while the file picker is open, which would drop the result.
+    val restoreLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val text = contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
+                Prefs(this).importJson(text)
+                showToast(getString(R.string.restore_done))
+                recreate()
+            } catch (e: Exception) {
+                showToast(getString(R.string.restore_failed))
+            }
+        }
+    }
     private lateinit var navController: NavController
     private lateinit var viewModel: MainViewModel
     private lateinit var binding: ActivityMainBinding

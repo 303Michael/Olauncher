@@ -124,7 +124,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             R.id.tapWidthValue -> showTapWidthDialog()
             R.id.drawerDisplayValue -> cycleDrawerDisplay()
             R.id.backupSettings -> backupSettings()
-            R.id.restoreSettings -> restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+            R.id.restoreSettings -> (requireActivity() as app.olauncher.MainActivity).restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
             R.id.boldFont -> toggleBoldFont()
 
             R.id.swipeLeftApp -> showAppListIfEnabled(Constants.FLAG_SET_SWIPE_LEFT_APP)
@@ -298,21 +298,6 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
 
     // Reuses the text-size stepper. Steps of 16dp, 0 = size to the text only. Applies
     // immediately; the drawer picks it up the next time it opens.
-    private val restoreLauncher = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri == null) return@registerForActivityResult
-        try {
-            val text = requireContext().contentResolver.openInputStream(uri)!!
-                .bufferedReader().use { it.readText() }
-            prefs.importJson(text)
-            Toast.makeText(requireContext(), R.string.restore_done, Toast.LENGTH_LONG).show()
-            requireActivity().recreate()
-        } catch (e: Exception) {
-            Toast.makeText(requireContext(), R.string.restore_failed, Toast.LENGTH_LONG).show()
-        }
-    }
-
     private fun backupSettings() {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
             Toast.makeText(requireContext(), R.string.backup_unsupported, Toast.LENGTH_LONG).show()
