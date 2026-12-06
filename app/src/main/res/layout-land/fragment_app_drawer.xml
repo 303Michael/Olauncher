@@ -75,6 +75,11 @@
 
 </LinearLayout>
 
+    <app.olauncher.ui.TapAreaOverlay
+        android:id="@+id/tapOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
     <app.olauncher.ui.WaveSideBar
         android:id="@+id/waveSideBar"
         android:layout_width="220dp"

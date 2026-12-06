@@ -18,9 +18,9 @@ class Prefs(context: Context) {
     private val HOME_APPS_NUM = "HOME_APPS_NUM"
     private val SCRUBBER_TOP = "SCRUBBER_TOP"
     private val TAP_MIN_WIDTH = "TAP_MIN_WIDTH"
+    private val TAP_PREVIEW = "TAP_PREVIEW"
     private val DRAWER_DISPLAY = "DRAWER_DISPLAY"
     private val ICON_PACK = "ICON_PACK"
-    private val HOME_STYLE = "HOME_STYLE"
     private val GRID_COLS = "GRID_COLS"
     private val GRID_ROWS = "GRID_ROWS"
     private val GRID_ICON_DP = "GRID_ICON_DP"
@@ -181,11 +181,6 @@ class Prefs(context: Context) {
         get() = prefs.getString(DAILY_WALLPAPER_URL, "").toString()
         set(value) = prefs.edit { putString(DAILY_WALLPAPER_URL, value).apply() }
 
-    // 0 = classic text home, 1 = grid home with pages, dock and widgets
-    var homeStyle: Int
-        get() = prefs.getInt(HOME_STYLE, 0)
-        set(value) = prefs.edit { putInt(HOME_STYLE, value).apply() }
-
     var gridCols: Int
         get() = prefs.getInt(GRID_COLS, 5)
         set(value) = prefs.edit { putInt(GRID_COLS, value).apply() }
@@ -261,6 +256,11 @@ class Prefs(context: Context) {
         set(value) = prefs.edit { putInt(DRAWER_DISPLAY, value).apply() }
 
     // Minimum width (dp) of the tappable area of each app in the drawer list
+    // Set when the tap width changes; the next app list shows the tap areas once, then clears it
+    var tapPreviewPending: Boolean
+        get() = prefs.getBoolean(TAP_PREVIEW, false)
+        set(value) = prefs.edit { putBoolean(TAP_PREVIEW, value).apply() }
+
     var tapMinWidthDp: Int
         get() = prefs.getInt(TAP_MIN_WIDTH, 112)
         set(value) = prefs.edit { putInt(TAP_MIN_WIDTH, value).apply() }

@@ -152,9 +152,9 @@ private suspend fun getPinnedShortcuts(
     withContext(Dispatchers.IO) {
         val pinnedShortcuts = mutableListOf<AppModel.PinnedShortcut>()
         val gridPlaced: List<Pair<String, String>> =
-            if (prefs.homeStyle == 1) GridStore(prefs).let { st ->
+            GridStore(prefs).let { st ->
                 (st.items + st.dock).filter { it.type == "shortcut" }.map { it.pkg to it.shortcutId }
-            } else emptyList()
+            }
         val shortcuts = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
         if (shortcuts?.hasShortcutHostPermission() == true) {
             val query = LauncherApps.ShortcutQuery().apply {

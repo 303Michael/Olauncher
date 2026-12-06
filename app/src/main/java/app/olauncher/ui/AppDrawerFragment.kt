@@ -75,10 +75,28 @@ class AppDrawerFragment : BaseFragment() {
         }
 
         initViews()
+        initTapPreview()
         initSearch()
         initAdapter()
         initObservers()
         initClickListeners()
+    }
+
+    private fun initTapPreview() {
+        if (flag != Constants.FLAG_LAUNCH_APP || !prefs.tapPreviewPending) return
+        prefs.tapPreviewPending = false
+        binding.tapOverlay.rects = {
+            val out = mutableListOf<android.graphics.RectF>()
+            val loc = IntArray(2)
+            for (i in 0 until binding.recyclerView.childCount) {
+                val t = binding.recyclerView.getChildAt(i).findViewById<View>(R.id.appTitle) ?: continue
+                if (t.visibility != View.VISIBLE || t.width == 0) continue
+                t.getLocationInWindow(loc)
+                out.add(android.graphics.RectF(loc[0].toFloat(), loc[1].toFloat(), (loc[0] + t.width).toFloat(), (loc[1] + t.height).toFloat()))
+            }
+            out
+        }
+        binding.recyclerView.postDelayed({ _binding?.tapOverlay?.flash() }, 500)
     }
 
     private fun searchVisible() = prefs.appSearch || canRename
@@ -152,7 +170,7 @@ class AppDrawerFragment : BaseFragment() {
         return result
     }
 
-    private fun canPlace() = prefs.homeStyle == 1 && flag == Constants.FLAG_LAUNCH_APP
+    private fun canPlace() = flag == Constants.FLAG_LAUNCH_APP
 
     private fun showWidgetsFor(app: AppModel) {
         val ctx = requireContext()

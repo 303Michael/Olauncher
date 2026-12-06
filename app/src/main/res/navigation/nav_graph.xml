@@ -8,8 +8,7 @@
     <fragment
         android:id="@+id/mainFragment"
         android:name="app.olauncher.ui.HomeFragment"
-        android:label="main_fragment"
-        tools:layout="@layout/fragment_home">
+        android:label="main_fragment">
         <action
             android:id="@+id/action_mainFragment_to_appListFragment"
             app:destination="@id/appListFragment"
@@ -55,9 +54,6 @@
             app:popExitAnim="@anim/fade_exit" />
     </fragment>
 
-    <fragment
-        android:id="@+id/widgetHomeFragment"
-        android:name="app.olauncher.ui.WidgetHomeFragment"
-        android:label="widget_home" />
+
 
 </navigation>

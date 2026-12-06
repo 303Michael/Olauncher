@@ -186,16 +186,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         isResumed = false
-        if (!onWidgetHome()) backToHomeScreen()
+        backToHomeScreen()
         super.onStop()
     }
 
-    // The widget screen opens system dialogs (widget access, setup), which would
-    // otherwise reset the launcher to the home screen and drop the widget being added.
-    private fun onWidgetHome() = navController.currentDestination?.id == R.id.widgetHomeFragment
-
     override fun onUserLeaveHint() {
-        if (!onWidgetHome()) backToHomeScreen()
+        backToHomeScreen()
         super.onUserLeaveHint()
     }
 

@@ -42,7 +42,7 @@ class PinItemActivity : AppCompatActivity() {
     // Chrome web apps (WebAPKs) are real apps, so they stay in the app list.
     private fun placeOnGrid(info: android.content.pm.ShortcutInfo): Boolean {
         val prefs = Prefs(this)
-        if (prefs.homeStyle != 1 || info.`package`.startsWith("org.chromium.webapk.")) return false
+        if (info.`package`.startsWith("org.chromium.webapk.")) return false
         val store = GridStore(prefs)
         for (page in 0 until prefs.homePages) {
             val spot = store.findFree(page, 1, 1, 0, 0) ?: continue
