@@ -62,6 +62,12 @@ class GridStore(private val prefs: Prefs) {
         load()
     }
 
+    /** Re-read from prefs, e.g. after another activity (a pin request) added something. */
+    fun reload() {
+        items.clear(); dock.clear()
+        load()
+    }
+
     private fun load() {
         val raw = prefs.gridLayout
         if (raw.isBlank()) {

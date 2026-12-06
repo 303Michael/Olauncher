@@ -399,6 +399,18 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         row(R.string.dock_slots, { prefs.dockSlots.toString() }) {
             stepper(R.string.dock_slots, { prefs.dockSlots }, { v -> prefs.dockSlots = v }, 3, 7, 1, it)
         }
+        row(R.string.font_setting, { getString(Fonts.options.first { o -> o.key == prefs.fontFamily }.label) }) {
+            showFontPicker()
+        }
+        row(R.string.font_scale_home, { prefs.fontScaleHome.toString() }) {
+            stepper(R.string.font_scale_home, { prefs.fontScaleHome }, { v -> prefs.fontScaleHome = v }, 60, 200, 10, it)
+        }
+        row(R.string.font_scale_list, { prefs.fontScaleList.toString() }) {
+            stepper(R.string.font_scale_list, { prefs.fontScaleList }, { v -> prefs.fontScaleList = v }, 60, 200, 10, it)
+        }
+        row(R.string.font_scale_nav, { prefs.fontScaleNav.toString() }) {
+            stepper(R.string.font_scale_nav, { prefs.fontScaleNav }, { v -> prefs.fontScaleNav = v }, 60, 200, 10, it)
+        }
         row(R.string.swipe_up_list, { onOff(prefs.swipeUpOpensList) }) {
             if (prefs.swipeUpOpensList && !prefs.edgeStripOnHome) {
                 Toast.makeText(ctx, R.string.keep_one_access, Toast.LENGTH_SHORT).show()
@@ -415,6 +427,28 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
                 it.text = onOff(prefs.edgeStripOnHome)
             }
         }
+    }
+
+    private fun showFontPicker() {
+        val ctx = requireContext()
+        val names = Fonts.options.map { getString(it.label) }
+        val list = android.widget.ListView(ctx)
+        list.adapter = object : android.widget.ArrayAdapter<String>(ctx, android.R.layout.simple_list_item_1, names) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                val key = Fonts.options[position].key.ifEmpty { "sans-serif-light" }
+                v.typeface = android.graphics.Typeface.create(key, android.graphics.Typeface.NORMAL)
+                v.textSize = 20f
+                return v
+            }
+        }
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(ctx).setTitle(R.string.font_setting).setView(list).create()
+        list.setOnItemClickListener { _, _, which, _ ->
+            dialog.dismiss()
+            prefs.fontFamily = Fonts.options[which].key
+            requireActivity().recreate()
+        }
+        dialog.show()
     }
 
     private fun populateIconPack() {

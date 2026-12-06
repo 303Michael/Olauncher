@@ -24,6 +24,10 @@ class Prefs(context: Context) {
     private val GRID_COLS = "GRID_COLS"
     private val GRID_ROWS = "GRID_ROWS"
     private val GRID_ICON_DP = "GRID_ICON_DP"
+    private val FONT_FAMILY = "FONT_FAMILY"
+    private val FONT_SCALE_HOME = "FONT_SCALE_HOME"
+    private val FONT_SCALE_LIST = "FONT_SCALE_LIST"
+    private val FONT_SCALE_NAV = "FONT_SCALE_NAV"
     private val GRID_LABELS = "GRID_LABELS"
     private val DOCK_ENABLED = "DOCK_ENABLED"
     private val DOCK_SLOTS = "DOCK_SLOTS"
@@ -188,6 +192,24 @@ class Prefs(context: Context) {
     var gridRows: Int
         get() = prefs.getInt(GRID_ROWS, 6)
         set(value) = prefs.edit { putInt(GRID_ROWS, value).apply() }
+
+    // Typeface family key (see Fonts); blank means the theme default
+    var fontFamily: String
+        get() = prefs.getString(FONT_FAMILY, "") ?: ""
+        set(value) = prefs.edit { putString(FONT_FAMILY, value).apply() }
+
+    // Text size percentages for home icon labels, the app list, and navigation (letter strip, dots, headers)
+    var fontScaleHome: Int
+        get() = prefs.getInt(FONT_SCALE_HOME, 100)
+        set(value) = prefs.edit { putInt(FONT_SCALE_HOME, value).apply() }
+
+    var fontScaleList: Int
+        get() = prefs.getInt(FONT_SCALE_LIST, 100)
+        set(value) = prefs.edit { putInt(FONT_SCALE_LIST, value).apply() }
+
+    var fontScaleNav: Int
+        get() = prefs.getInt(FONT_SCALE_NAV, 100)
+        set(value) = prefs.edit { putInt(FONT_SCALE_NAV, value).apply() }
 
     var gridIconDp: Int
         get() = prefs.getInt(GRID_ICON_DP, 52)

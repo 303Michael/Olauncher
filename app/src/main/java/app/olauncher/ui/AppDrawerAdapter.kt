@@ -38,6 +38,8 @@ class AppDrawerAdapter(
     private val privateSpaceSettingsListener: () -> Unit = {},
     private val minTapWidthDp: Int = 112,
     private val displayMode: Int = 0,
+    private val navScalePct: Int = 100,
+    private val listScalePct: Int = 100,
     private val appToHomeListener: ((AppModel) -> Unit)? = null,
     private val appWidgetsListener: ((AppModel) -> Unit)? = null,
 ) : ListAdapter<AppModel, RecyclerView.ViewHolder>(DIFF_CALLBACK), Filterable {
@@ -132,7 +134,8 @@ class AppDrawerAdapter(
 
                 is LetterHeaderViewHolder -> holder.bind(
                     (appModel as AppModel.LetterHeader).letter,
-                    appLabelGravity
+                    appLabelGravity,
+                    navScalePct,
                 )
 
                 is ViewHolder -> holder.bind(
@@ -149,6 +152,7 @@ class AppDrawerAdapter(
                     appRenameListener,
                     appToHomeListener,
                     appWidgetsListener,
+                    listScalePct,
                 )
             }
         } catch (e: Exception) {
@@ -267,7 +271,11 @@ class AppDrawerAdapter(
 
     class LetterHeaderViewHolder(private val binding: AdapterLetterHeaderBinding) :
         RecyclerView.ViewHolder(binding.root) {
-        fun bind(letter: String, appLabelGravity: Int) = with(binding.letterHeader) {
+        private var baseSize = 0f
+
+        fun bind(letter: String, appLabelGravity: Int, scalePct: Int = 100) = with(binding.letterHeader) {
+            if (baseSize == 0f) baseSize = textSize
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, baseSize * scalePct / 100f)
             text = letter
             gravity = appLabelGravity
         }
@@ -291,6 +299,8 @@ class AppDrawerAdapter(
 
     class ViewHolder(private val binding: AdapterAppDrawerBinding) :
         RecyclerView.ViewHolder(binding.root) {
+        private var baseTitleSize = 0f
+
         fun bind(
             flag: Int,
             appLabelGravity: Int,
@@ -305,7 +315,10 @@ class AppDrawerAdapter(
             appRenameListener: (AppModel, String) -> Unit,
             toHomeListener: ((AppModel) -> Unit)? = null,
             widgetsListener: ((AppModel) -> Unit)? = null,
+            scalePct: Int = 100,
         ) = with(binding) {
+            if (baseTitleSize == 0f) baseTitleSize = appTitle.textSize
+            appTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, baseTitleSize * scalePct / 100f)
             appHideLayout.visibility = View.GONE
             renameLayout.visibility = View.GONE
             appTitle.visibility = View.VISIBLE

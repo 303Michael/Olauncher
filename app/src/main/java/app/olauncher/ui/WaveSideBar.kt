@@ -57,16 +57,17 @@ class WaveSideBar @JvmOverloads constructor(
     private val minGapPercent = 15
 
     private val color = themeColor()
+    private val navScale = app.olauncher.data.Prefs(context).fontScaleNav / 100f
     private val letterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.DEFAULT_BOLD
-        textSize = 12f * density
+        typeface = Fonts.typeface(app.olauncher.data.Prefs(context), Typeface.BOLD)
+        textSize = 12f * density * app.olauncher.data.Prefs(context).fontScaleNav / 100f
         color = this@WaveSideBar.color
     }
     private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC000000.toInt() }
     private val bubbleTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = Fonts.typeface(app.olauncher.data.Prefs(context), Typeface.BOLD)
         textSize = 34f * density
         color = this@WaveSideBar.color
     }
@@ -154,7 +155,7 @@ class WaveSideBar @JvmOverloads constructor(
             val cy = top + itemH * (i + 0.5f)
             val active = i == selected
             letterPaint.alpha = if (active) 255 else 150
-            letterPaint.textSize = (if (active) 16f else 12f) * density
+            letterPaint.textSize = (if (active) 16f else 12f) * density * navScale
             letterPaint.getTextBounds(letter, 0, letter.length, bounds)
             canvas.drawText(letter, cx, cy + bounds.height() / 2f, letterPaint)
         }

@@ -175,6 +175,8 @@ class AppDrawerFragment : BaseFragment() {
             prefs.appLabelAlignment,
             minTapWidthDp = prefs.tapMinWidthDp,
             displayMode = prefs.drawerDisplay,
+            navScalePct = prefs.fontScaleNav,
+            listScalePct = prefs.fontScaleList,
             appToHomeListener = if (canPlace()) { app ->
                 viewModel.placeApp = app
                 viewModel.placeWidget = null

@@ -485,7 +485,8 @@ class GridHome(
 
         dots.gravity = Gravity.CENTER
         dots.setTextColor(textColor)
-        dots.textSize = 12f
+        dots.textSize = 12f * prefs.fontScaleNav / 100f
+        dots.typeface = Fonts.typeface(prefs)
         dots.alpha = 0.6f
         content.addView(dots, LinearLayout.LayoutParams(-1, dp(20)))
 
@@ -533,6 +534,7 @@ class GridHome(
     }
 
     fun onResume() {
+        if (dragItem == null && rzItem == null) store.reload()
         consumePendingPick()
         refreshPlacement()
         renderDock()
@@ -842,7 +844,8 @@ class GridHome(
                 val label = TextView(context)
                 label.text = item.label
                 label.setTextColor(textColor)
-                label.textSize = 11f
+                label.textSize = 11f * prefs.fontScaleHome / 100f
+                label.typeface = Fonts.typeface(prefs)
                 label.maxLines = 1
                 label.ellipsize = android.text.TextUtils.TruncateAt.END
                 label.gravity = Gravity.CENTER
