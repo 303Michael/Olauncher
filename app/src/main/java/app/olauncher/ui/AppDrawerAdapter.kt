@@ -450,22 +450,3 @@ class AppDrawerAdapter(
     }
 }
 
-/** Small cache of launcher icons so scrolling the list stays smooth. */
-object AppIcons {
-    private val cache = android.util.LruCache<String, android.graphics.drawable.Drawable.ConstantState>(300)
-
-    fun load(context: Context, app: AppModel): android.graphics.drawable.Drawable? {
-        val key = app.appPackage + "|" + app.user
-        cache.get(key)?.let { return it.newDrawable().mutate() }
-        return try {
-            val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
-            val activity = launcherApps.getActivityList(app.appPackage, app.user).firstOrNull()
-            val drawable = activity?.getBadgedIcon(0)
-                ?: context.packageManager.getApplicationIcon(app.appPackage)
-            drawable.constantState?.let { cache.put(key, it) }
-            drawable.constantState?.newDrawable()?.mutate() ?: drawable
-        } catch (_: Exception) {
-            null
-        }
-    }
-}

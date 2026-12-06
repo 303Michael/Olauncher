@@ -89,6 +89,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         populateTextSize()
         binding.tapWidthValue.text = prefs.tapMinWidthDp.toString()
         populateDrawerDisplay()
+        populateIconPack()
         populateBoldFont()
         populateAlignment()
         populateStatusBar()
@@ -123,6 +124,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             R.id.textSizeValue -> showTextSizeDialog()
             R.id.tapWidthValue -> showTapWidthDialog()
             R.id.drawerDisplayValue -> cycleDrawerDisplay()
+            R.id.iconPackValue -> showIconPackPicker()
             R.id.backupSettings -> backupSettings()
             R.id.widgetHome -> findNavController().navigate(R.id.widgetHomeFragment)
             R.id.restoreSettings -> (requireActivity() as app.olauncher.MainActivity).restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
@@ -199,6 +201,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         binding.textSizeValue.setOnClickListener(this)
         binding.tapWidthValue.setOnClickListener(this)
         binding.drawerDisplayValue.setOnClickListener(this)
+        binding.iconPackValue.setOnClickListener(this)
         binding.backupSettings.setOnClickListener(this)
         binding.widgetHome.setOnClickListener(this)
         binding.restoreSettings.setOnClickListener(this)
@@ -320,6 +323,26 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         } catch (e: Exception) {
             Toast.makeText(requireContext(), R.string.backup_failed, Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun populateIconPack() {
+        val packs = AppIcons.installedPacks(requireContext())
+        binding.iconPackValue.text = packs[prefs.iconPack] ?: getString(R.string.icon_pack_system)
+    }
+
+    private fun showIconPackPicker() {
+        val packs = AppIcons.installedPacks(requireContext())
+        val names = listOf(getString(R.string.icon_pack_system)) + packs.values
+        val ids = listOf("") + packs.keys
+        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setTitle(R.string.icon_pack)
+            .setItems(names.toTypedArray()) { _, which ->
+                prefs.iconPack = ids[which]
+                AppIcons.clearCache()
+                populateIconPack()
+            }
+            .show()
+        if (packs.isEmpty()) Toast.makeText(requireContext(), R.string.icon_pack_none, Toast.LENGTH_LONG).show()
     }
 
     private fun populateDrawerDisplay() {

@@ -19,6 +19,7 @@ class Prefs(context: Context) {
     private val SCRUBBER_TOP = "SCRUBBER_TOP"
     private val TAP_MIN_WIDTH = "TAP_MIN_WIDTH"
     private val DRAWER_DISPLAY = "DRAWER_DISPLAY"
+    private val ICON_PACK = "ICON_PACK"
     private val SCRUBBER_BOTTOM = "SCRUBBER_BOTTOM"
     private val AUTO_SHOW_KEYBOARD = "AUTO_SHOW_KEYBOARD"
     private val KEYBOARD_MESSAGE = "KEYBOARD_MESSAGE"
@@ -163,6 +164,11 @@ class Prefs(context: Context) {
     var dailyWallpaperUrl: String
         get() = prefs.getString(DAILY_WALLPAPER_URL, "").toString()
         set(value) = prefs.edit { putString(DAILY_WALLPAPER_URL, value).apply() }
+
+    // Package name of the chosen icon pack, empty for the system icons
+    var iconPack: String
+        get() = prefs.getString(ICON_PACK, "").toString()
+        set(value) = prefs.edit { putString(ICON_PACK, value).apply() }
 
     // What each drawer row shows: 0 = text, 1 = icon + text, 2 = icon only
     var drawerDisplay: Int

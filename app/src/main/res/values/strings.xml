@@ -139,6 +139,9 @@
     <string name="restore_done">Settings restored</string>
     <string name="restore_failed">That file is not a launcher backup</string>
     <string name="widget_home">Widget home (preview)</string>
+    <string name="icon_pack">Icon pack</string>
+    <string name="icon_pack_system">System</string>
+    <string name="icon_pack_none">No icon packs installed. Install one from the Play Store, then choose it here.</string>
     <string name="drawer_display">App list shows</string>
     <string name="drawer_text_only">Text</string>
     <string name="drawer_icon_and_text">Icon + text</string>
