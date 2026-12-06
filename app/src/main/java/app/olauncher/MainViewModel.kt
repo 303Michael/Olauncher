@@ -46,6 +46,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // destroyed while the app list is open.
     var pendingPick: AppModel? = null
     var pendingTarget: IntArray? = null // page, x, y
+    var homePage = 0 // grid home page currently shown, kept across the home view being rebuilt
+    val goFirstPage = SingleLiveEvent<Unit?>()
     private val appContext by lazy { application.applicationContext }
     private val prefs = Prefs(appContext)
 

@@ -130,6 +130,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
             initSwipeTouchListener()
         } else {
             viewModel.appList.observe(viewLifecycleOwner) { gridHome?.setLetters(it) }
+            viewModel.goFirstPage.observe(viewLifecycleOwner) { gridHome?.showFirstPage() }
         }
         initClickListeners()
     }

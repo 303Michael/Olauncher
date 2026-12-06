@@ -17,6 +17,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
@@ -77,11 +78,18 @@ class GridHome(
 
     init {
         content.orientation = LinearLayout.VERTICAL
+        // Read before the pager reports page 0 on creation, which would overwrite it
+        val savedPage = viewModel.homePage.coerceIn(0, prefs.homePages - 1)
         pager.adapter = PageAdapter()
         pager.offscreenPageLimit = 1
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) = updateDots(position)
+            override fun onPageSelected(position: Int) {
+                viewModel.homePage = position
+                updateDots(position)
+            }
         })
+        // Jumping to the remembered page before the pager has been laid out leaves it blank
+        pager.doOnLayout { pager.setCurrentItem(savedPage, false) }
         content.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
 
         dots.gravity = Gravity.CENTER
@@ -134,6 +142,10 @@ class GridHome(
         consumePendingPick()
         renderDock()
         pages.values.forEach { it.render() }
+    }
+
+    fun showFirstPage() {
+        if (pager.currentItem != 0) pager.setCurrentItem(0, true)
     }
 
     fun onBindResult(ok: Boolean) {
@@ -248,11 +260,47 @@ class GridHome(
             }
         }
 
+        // Widgets swallow long-presses, so time them here and take over the gesture
+        private var widgetLongPress: Runnable? = null
+        private var widgetLongPressFired = false
+        private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+
+        private fun cancelWidgetLongPress() {
+            widgetLongPress?.let { removeCallbacks(it) }
+            widgetLongPress = null
+        }
+
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-            if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-                touchX = ev.x; touchY = ev.y
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    touchX = ev.x; touchY = ev.y
+                    cancelWidgetLongPress()
+                    widgetLongPressFired = false
+                    widgetItemAt(ev.x, ev.y)?.let { item ->
+                        val r = Runnable {
+                            widgetLongPressFired = true
+                            confirmRemove(item)
+                        }
+                        widgetLongPress = r
+                        postDelayed(r, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                    }
+                }
+
+                MotionEvent.ACTION_MOVE ->
+                    if (abs(ev.x - touchX) > slop || abs(ev.y - touchY) > slop) cancelWidgetLongPress()
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> cancelWidgetLongPress()
             }
-            return false
+            return widgetLongPressFired
+        }
+
+        private fun widgetItemAt(x: Float, y: Float): GridItem? {
+            for (i in 0 until childCount) {
+                val c = getChildAt(i)
+                if (c is AppWidgetHostView && x >= c.left && x <= c.right && y >= c.top && y <= c.bottom)
+                    return c.tag as? GridItem
+            }
+            return null
         }
 
         fun widgetAt(x: Float, y: Float): Boolean {
@@ -287,9 +335,10 @@ class GridHome(
                 if (item == null) {
                     c.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST))
                 } else {
+                    // Use the size being measured, not width/height, which are still 0 on a first pass
                     c.measure(
-                        MeasureSpec.makeMeasureSpec((cellW() * item.sx).toInt(), MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec((cellH() * item.sy).toInt(), MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec((w.toFloat() / cols * item.sx).toInt(), MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec((h.toFloat() / rows * item.sy).toInt(), MeasureSpec.EXACTLY),
                     )
                 }
             }
@@ -349,7 +398,6 @@ class GridHome(
             val hv = host.createView(context.applicationContext, item.widgetId, info)
             hv.setAppWidget(item.widgetId, info)
             hv.tag = item
-            hv.setOnLongClickListener { confirmRemove(item); true }
             return hv
         }
     }
@@ -433,14 +481,30 @@ class GridHome(
         val providers = awm.installedProviders
             .filter { it.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 }
             .sortedBy { it.loadLabel(pm).lowercase() }
+        val cw = resources.displayMetrics.widthPixels / prefs.gridCols.toFloat()
+        val ch = resources.displayMetrics.heightPixels * 0.7f / prefs.gridRows
         val labels = providers.map {
             val app = try { pm.getApplicationLabel(pm.getApplicationInfo(it.provider.packageName, 0)) } catch (_: Exception) { "" }
-            "${it.loadLabel(pm)}  ·  $app"
-        }.toTypedArray()
-        AlertDialog.Builder(context)
+            val w = ceil(it.minWidth / cw).toInt().coerceIn(1, prefs.gridCols)
+            val h = ceil(it.minHeight / ch).toInt().coerceIn(1, prefs.gridRows)
+            "${it.loadLabel(pm)}  ·  $app  ·  ${w}x$h"
+        }
+        // A bounded list: an unbounded dialog taller than the screen mis-reports which row was tapped
+        val list = android.widget.ListView(context)
+        list.adapter = android.widget.ArrayAdapter(context, android.R.layout.simple_list_item_1, labels)
+        val dialog = AlertDialog.Builder(context)
             .setTitle(R.string.grid_add_widget)
-            .setItems(labels) { _, which -> startAddWidget(providers[which], page, x, y) }
-            .show()
+            .setView(list)
+            .create()
+        list.setOnItemClickListener { _, _, which, _ ->
+            dialog.dismiss()
+            startAddWidget(providers[which], page, x, y)
+        }
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.9f).toInt(),
+            (resources.displayMetrics.heightPixels * 0.7f).toInt(),
+        )
     }
 
     private fun startAddWidget(info: AppWidgetProviderInfo, page: Int, x: Int, y: Int) {

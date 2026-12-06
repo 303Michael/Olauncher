@@ -202,6 +202,8 @@ class MainActivity : AppCompatActivity() {
         // Home button for recents feature disabled
         // val alreadyHome = navController.currentDestination?.id == R.id.mainFragment
         backToHomeScreen()
+        viewModel.homePage = 0
+        viewModel.goFirstPage.call()
         // if (alreadyHome && isResumed && prefs.homeButtonShowRecents)
         //     viewModel.showRecentApps.call()
         super.onNewIntent(intent)
