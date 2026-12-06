@@ -16,6 +16,12 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 ## Next
 - New grid home (pages, dock, widgets): see the plan; app list stays swipe-up plus a persistent edge strip
 
+## Planned (agreed)
+- Grid home step 2 remainder: dock dragging, add/delete/reorder pages, pinned shortcuts as home icons
+- Font settings: typeface, size and weight for home icon labels, the app list, and navigation text (letter strip, dots), ideally one place in Settings
+- Classic text apps as a placeable widget: today it is 8 text rows (homeApp1-8, stored as appName1..8 prefs) plus clock and date, built into HomeFragment. Plan: a built-in widget type in the grid (like an app or widget item) that can be moved and resized, with its own settings (which apps, count, font, size, alignment, optional clock/date). Not a real Android AppWidget, so no RemoteViews limits. Then the built-in classic fixtures can go.
+- Strip out unused Olauncher features and tidy the Settings screen (inventory first: list every setting and feature, mark keep/remove)
+
 ## Later / ideas
 - Stock-style home: a dock at the bottom plus multiple home screens you swipe left/right between.
   This is a large change: Olauncher's home is a text list with no icons and no pages, and its left/right

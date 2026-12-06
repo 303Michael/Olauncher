@@ -100,10 +100,13 @@ class GridHome(
         }
     }
 
-    private fun startDrag(item: GridItem, view: View) {
+    private var dragFromDock = false
+
+    private fun startDrag(item: GridItem, view: View, fromDock: Boolean = false) {
         if (placing() || dragItem != null || view.width == 0 || view.height == 0) return
         dragItem = item
         dragView = view
+        dragFromDock = fromDock
         needCancel = true
         dragStartX = lastX; dragStartY = lastY; dragMoved = false
         val bmp = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
@@ -129,6 +132,28 @@ class GridHome(
 
     private fun overRemove() = lastY <= removeBar.bottom
 
+    private fun dockTop(): Float {
+        val a = IntArray(2); val b = IntArray(2)
+        dockRow.getLocationOnScreen(a); getLocationOnScreen(b)
+        return (a[1] - b[1]).toFloat()
+    }
+
+    private fun overDock(): Boolean {
+        val item = dragItem ?: return false
+        return prefs.dockEnabled && item.type != "widget" && dockRow.visibility == View.VISIBLE && lastY >= dockTop()
+    }
+
+    // Where in the dock the dragged icon would be inserted
+    private fun dockIndex(): Int {
+        val others = store.dock.take(prefs.dockSlots).filter { it !== dragItem }
+        val slots = others.size + 1
+        val inner = dockRow.width - dockRow.paddingLeft - dockRow.paddingRight
+        val w = inner.toFloat() / slots
+        return ((lastX - dockRow.left - dockRow.paddingLeft) / w).toInt().coerceIn(0, others.size)
+    }
+
+    private fun dockHasRoom() = dragFromDock || store.dock.size < prefs.dockSlots
+
     // Page, column, row the dragged item would drop into, or null when not valid
     private fun dragTarget(): IntArray? {
         val item = dragItem ?: return null
@@ -151,7 +176,20 @@ class GridHome(
         val h = highlight ?: return
         val t = dragTarget()
         val pv = pages[pager.currentItem]
-        if (t == null || pv == null || overRemove()) {
+        if (overDock() && !overRemove()) {
+            removeBar.alpha = 0.7f
+            val others = store.dock.take(prefs.dockSlots).count { it !== item }
+            val slots = others + 1
+            val inner = dockRow.width - dockRow.paddingLeft - dockRow.paddingRight
+            val w = inner.toFloat() / slots
+            val lp = h.layoutParams
+            lp.width = w.toInt(); lp.height = dockRow.height
+            h.layoutParams = lp
+            h.translationX = dockRow.left + dockRow.paddingLeft + dockIndex() * w
+            h.translationY = dockTop()
+            h.setBackgroundColor(if (dockHasRoom()) 0x55FFFFFF else 0x55FF4040)
+            h.visibility = View.VISIBLE
+        } else if (t == null || pv == null || overRemove()) {
             h.visibility = View.GONE
             removeBar.alpha = if (overRemove()) 1f else 0.7f
         } else {
@@ -183,11 +221,21 @@ class GridHome(
             if (overRemove()) {
                 if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
                 store.items.remove(item)
+                store.dock.remove(item)
                 store.save()
+            } else if (overDock()) {
+                if (dockHasRoom()) {
+                    val idx = dockIndex()
+                    store.items.remove(item)
+                    store.dock.remove(item)
+                    store.dock.add(idx.coerceAtMost(store.dock.size), item)
+                    store.save()
+                }
             } else {
                 val t = dragTarget()
                 if (t != null && store.isFree(t[0], t[1], t[2], item.sx, item.sy, item)) {
                     item.page = t[0]; item.x = t[1]; item.y = t[2]
+                    if (dragFromDock) { store.dock.remove(item); store.items.add(item) }
                     store.save()
                 }
             }
@@ -196,6 +244,7 @@ class GridHome(
         highlight?.let { removeView(it) }
         removeView(removeBar)
         ghost = null; highlight = null; dragView = null; dragItem = null
+        renderDock()
         pages.values.forEach { it.render() }
         // A long-press on a widget released without moving opens resize mode
         if (justHeld) startResize(item)
@@ -816,7 +865,7 @@ class GridHome(
             icon.setImageDrawable(AppIcons.load(context, model))
             icon.contentDescription = item.label
             icon.setOnClickListener { viewModel.selectedApp(model, Constants.FLAG_LAUNCH_APP) }
-            icon.setOnLongClickListener { confirmRemove(item, fromDock = true); true }
+            icon.setOnLongClickListener { startDrag(item, icon, fromDock = true); true }
             dockRow.addView(icon, LinearLayout.LayoutParams(0, dp(prefs.gridIconDp), 1f))
         }
     }
