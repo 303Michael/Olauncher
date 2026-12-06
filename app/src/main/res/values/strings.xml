@@ -141,6 +141,12 @@
     <string name="widget_home">Widget home (preview)</string>
     <string name="grid_empty_hint">Long-press to add apps and widgets</string>
     <string name="grid_add_app">Add app</string>
+    <string name="grid_to_home">Home</string>
+    <string name="grid_widgets">Widgets</string>
+    <string name="grid_place_app">Tap a spot to place %1$s</string>
+    <string name="grid_cancel">Cancel</string>
+    <string name="grid_to_dock">Dock</string>
+    <string name="grid_no_widgets">This app has no widgets</string>
     <string name="grid_add_widget">Add widget</string>
     <string name="grid_add_to_dock">Add app to dock</string>
     <string name="grid_all_apps">All apps</string>

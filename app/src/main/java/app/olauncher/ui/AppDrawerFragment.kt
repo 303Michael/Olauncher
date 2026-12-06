@@ -148,12 +148,39 @@ class AppDrawerFragment : BaseFragment() {
         return result
     }
 
+    private fun canPlace() = prefs.homeStyle == 1 && flag == Constants.FLAG_LAUNCH_APP
+
+    private fun showWidgetsFor(app: AppModel) {
+        val ctx = requireContext()
+        val awm = android.appwidget.AppWidgetManager.getInstance(ctx)
+        val providers = awm.getInstalledProvidersForPackage(app.appPackage, app.user)
+            .filter { it.widgetCategory and android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 }
+        if (providers.isEmpty()) {
+            ctx.showToast(getString(R.string.grid_no_widgets))
+            return
+        }
+        val pm = ctx.packageManager
+        androidx.appcompat.app.AlertDialog.Builder(ctx)
+            .setTitle(app.appLabel)
+            .setItems(providers.map { it.loadLabel(pm).toString() }.toTypedArray()) { _, which ->
+                viewModel.placeWidget = providers[which]
+                viewModel.placeApp = null
+                findNavController().popBackStack(R.id.mainFragment, false)
+            }.show()
+    }
+
     private fun initAdapter() {
         adapter = AppDrawerAdapter(
             flag,
             prefs.appLabelAlignment,
             minTapWidthDp = prefs.tapMinWidthDp,
             displayMode = prefs.drawerDisplay,
+            appToHomeListener = if (canPlace()) { app ->
+                viewModel.placeApp = app
+                viewModel.placeWidget = null
+                findNavController().popBackStack(R.id.mainFragment, false)
+            } else null,
+            appWidgetsListener = if (canPlace()) { app -> showWidgetsFor(app) } else null,
             appClickListener = { appModel ->
                 viewModel.selectedApp(appModel, flag)
                 if (flag == Constants.FLAG_LAUNCH_APP || flag == Constants.FLAG_HIDDEN_APPS)

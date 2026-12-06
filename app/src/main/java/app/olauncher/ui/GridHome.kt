@@ -76,6 +76,93 @@ class GridHome(
 
     private fun dp(v: Int) = (v * density).toInt()
 
+    // ---- placing something chosen in the app list ----
+
+    private val tapSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private val banner = LinearLayout(context)
+    private val bannerText = TextView(context)
+    private val bannerDock = TextView(context)
+    private var placeDownX = 0f
+    private var placeDownY = 0f
+    private var placeDown = false
+
+    private fun placing() = viewModel.placeApp != null || viewModel.placeWidget != null
+
+    private fun buildBanner() {
+        banner.orientation = LinearLayout.HORIZONTAL
+        banner.gravity = Gravity.CENTER_VERTICAL
+        banner.setBackgroundColor(0xE6202020.toInt())
+        banner.setPadding(dp(16), dp(10), dp(8), dp(10))
+        bannerText.setTextColor(0xFFFFFFFF.toInt())
+        bannerText.textSize = 14f
+        banner.addView(bannerText, LinearLayout.LayoutParams(0, -2, 1f))
+        for ((tv, label) in listOf(bannerDock to R.string.grid_to_dock, TextView(context) to R.string.grid_cancel)) {
+            tv.setText(label)
+            tv.setTextColor(0xFFFFFFFF.toInt())
+            tv.textSize = 14f
+            tv.setPadding(dp(14), dp(8), dp(14), dp(8))
+            banner.addView(tv)
+        }
+        bannerDock.setOnClickListener { placeInDock() }
+        (banner.getChildAt(2) as TextView).setOnClickListener { clearPlacement() }
+        banner.visibility = View.GONE
+        addView(banner, LayoutParams(-1, -2, Gravity.TOP))
+    }
+
+    private fun refreshPlacement() {
+        val app = viewModel.placeApp
+        val widget = viewModel.placeWidget
+        if (app == null && widget == null) { banner.visibility = View.GONE; return }
+        val name = app?.appLabel ?: widget!!.loadLabel(context.packageManager).toString()
+        bannerText.text = context.getString(R.string.grid_place_app, name)
+        bannerDock.visibility = if (app != null && prefs.dockEnabled) View.VISIBLE else View.GONE
+        banner.visibility = View.VISIBLE
+        banner.bringToFront()
+    }
+
+    private fun clearPlacement() {
+        viewModel.placeApp = null
+        viewModel.placeWidget = null
+        refreshPlacement()
+    }
+
+    private fun placeInDock() {
+        val app = viewModel.placeApp ?: return
+        if (store.dock.size >= prefs.dockSlots) {
+            Toast.makeText(context, R.string.grid_dock_full, Toast.LENGTH_SHORT).show()
+            return
+        }
+        store.dock.add(GridItem.fromApp(app))
+        store.save()
+        clearPlacement()
+        renderDock()
+    }
+
+    private fun placeAt(rawX: Float, rawY: Float) {
+        val page = pager.currentItem
+        val pv = pages[page] ?: return
+        val loc = IntArray(2)
+        pv.getLocationOnScreen(loc)
+        val cx = ((rawX - loc[0]) / pv.cellW()).toInt().coerceIn(0, prefs.gridCols - 1)
+        val cy = ((rawY - loc[1]) / pv.cellH()).toInt().coerceIn(0, prefs.gridRows - 1)
+        val app = viewModel.placeApp
+        val widget = viewModel.placeWidget
+        if (app != null) {
+            val spot = store.findFree(page, 1, 1, cx, cy)
+            if (spot == null) {
+                Toast.makeText(context, R.string.grid_no_room, Toast.LENGTH_SHORT).show()
+                return
+            }
+            store.items.add(GridItem.fromApp(app, page, spot[0], spot[1]))
+            store.save()
+            clearPlacement()
+            pv.render()
+        } else if (widget != null) {
+            clearPlacement()
+            startAddWidget(widget, page, cx, cy)
+        }
+    }
+
     init {
         content.orientation = LinearLayout.VERTICAL
         // Read before the pager reports page 0 on creation, which would overwrite it
@@ -116,10 +203,13 @@ class GridHome(
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             content.setPadding(0, max(bars.top, dp(28)) + dp(12), 0, max(bars.bottom, dp(12)))
+            banner.setPadding(dp(16), max(bars.top, dp(28)) + dp(8), dp(8), dp(10))
             insets
         }
         content.setPadding(0, dp(40), 0, dp(16))
 
+        buildBanner()
+        refreshPlacement()
         updateDots(0)
         renderDock()
     }
@@ -140,6 +230,7 @@ class GridHome(
 
     fun onResume() {
         consumePendingPick()
+        refreshPlacement()
         renderDock()
         pages.values.forEach { it.render() }
     }
@@ -182,6 +273,27 @@ class GridHome(
     private var ignoreGesture = false
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (placing()) {
+            val inPager = ev.y >= pager.top && ev.y <= pager.bottom &&
+                !(strip.visibility == View.VISIBLE && strip.hitsStrip(ev.x - strip.left, ev.y - strip.top))
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    placeDownX = ev.rawX; placeDownY = ev.rawY
+                    placeDown = inPager && !(banner.visibility == View.VISIBLE && ev.y <= banner.bottom)
+                }
+                MotionEvent.ACTION_UP -> if (placeDown &&
+                    abs(ev.rawX - placeDownX) < tapSlop && abs(ev.rawY - placeDownY) < tapSlop
+                ) {
+                    placeDown = false
+                    val cancel = MotionEvent.obtain(ev)
+                    cancel.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                    placeAt(ev.rawX, ev.rawY)
+                    return true
+                }
+            }
+        }
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.x; downY = ev.y
@@ -422,6 +534,7 @@ class GridHome(
     // ---- menus ----
 
     private fun showPageMenu(page: Int, x: Int, y: Int) {
+        if (placing()) return
         val labels = mutableListOf(
             context.getString(R.string.grid_add_app),
             context.getString(R.string.grid_add_widget),
@@ -442,6 +555,7 @@ class GridHome(
     }
 
     private fun showDockMenu() {
+        if (placing()) return
         val labels = arrayOf(
             context.getString(R.string.grid_add_to_dock),
             context.getString(R.string.grid_all_apps),
@@ -464,6 +578,7 @@ class GridHome(
     }
 
     private fun confirmRemove(item: GridItem, fromDock: Boolean = false) {
+        if (placing()) return
         AlertDialog.Builder(context)
             .setItems(arrayOf(context.getString(R.string.grid_remove))) { _, _ ->
                 if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)

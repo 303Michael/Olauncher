@@ -38,6 +38,8 @@ class AppDrawerAdapter(
     private val privateSpaceSettingsListener: () -> Unit = {},
     private val minTapWidthDp: Int = 112,
     private val displayMode: Int = 0,
+    private val appToHomeListener: ((AppModel) -> Unit)? = null,
+    private val appWidgetsListener: ((AppModel) -> Unit)? = null,
 ) : ListAdapter<AppModel, RecyclerView.ViewHolder>(DIFF_CALLBACK), Filterable {
 
     companion object {
@@ -144,7 +146,9 @@ class AppDrawerAdapter(
                     appDeleteListener,
                     appInfoListener,
                     appHideListener,
-                    appRenameListener
+                    appRenameListener,
+                    appToHomeListener,
+                    appWidgetsListener,
                 )
             }
         } catch (e: Exception) {
@@ -299,6 +303,8 @@ class AppDrawerAdapter(
             appInfoListener: (AppModel) -> Unit,
             appHideListener: (AppModel, Int) -> Unit,
             appRenameListener: (AppModel, String) -> Unit,
+            toHomeListener: ((AppModel) -> Unit)? = null,
+            widgetsListener: ((AppModel) -> Unit)? = null,
         ) = with(binding) {
             appHideLayout.visibility = View.GONE
             renameLayout.visibility = View.GONE
@@ -333,7 +339,34 @@ class AppDrawerAdapter(
 
             appTitle.setOnClickListener { clickListener(appModel) }
 
+            appToHome.isVisible = toHomeListener != null
+            appWidgets.isVisible = widgetsListener != null && appModel is AppModel.App
+            appToHome.setOnClickListener { toHomeListener?.invoke(appModel) }
+            appWidgets.setOnClickListener { widgetsListener?.invoke(appModel) }
+
+            // Long-press then drag sends the app to the home screen to be placed
+            var longFired = false
+            var startX = 0f
+            var startY = 0f
+            val slop = android.view.ViewConfiguration.get(root.context).scaledTouchSlop * 2
+            appTitle.setOnTouchListener { _, e ->
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { startX = e.rawX; startY = e.rawY; longFired = false }
+                    android.view.MotionEvent.ACTION_MOVE ->
+                        if (longFired && toHomeListener != null &&
+                            (Math.abs(e.rawX - startX) > slop || Math.abs(e.rawY - startY) > slop)
+                        ) {
+                            longFired = false
+                            toHomeListener(appModel)
+                        }
+                }
+                false
+            }
+
             appTitle.setOnLongClickListener {
+                longFired = true
+                // Stop the list from scrolling away the drag that may follow
+                appTitle.parent?.requestDisallowInterceptTouchEvent(true)
                 if (appModel.appPackage.isNotEmpty()) {
                     appDelete.alpha = when (
                         appModel is AppModel.PinnedShortcut || !root.context.isSystemApp(appModel.appPackage, appModel.user)
