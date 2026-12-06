@@ -399,6 +399,10 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         row(R.string.dock_slots, { prefs.dockSlots.toString() }) {
             stepper(R.string.dock_slots, { prefs.dockSlots }, { v -> prefs.dockSlots = v }, 3, 7, 1, it)
         }
+        row(R.string.app_search_setting, { onOff(prefs.appSearch) }) {
+            prefs.appSearch = !prefs.appSearch
+            it.text = onOff(prefs.appSearch)
+        }
         row(R.string.font_setting, { getString(Fonts.options.first { o -> o.key == prefs.fontFamily }.label) }) {
             showFontPicker()
         }

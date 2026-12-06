@@ -141,6 +141,8 @@
     <string name="widget_home">Widget home (preview)</string>
     <string name="grid_empty_hint">Long-press to add apps and widgets</string>
     <string name="grid_add_app">Add app</string>
+    <string name="search_apps">Search apps</string>
+    <string name="app_search_setting">App search box</string>
     <string name="font_setting">Font</string>
     <string name="font_scale_home">Home label size (%)</string>
     <string name="font_scale_list">App list size (%)</string>

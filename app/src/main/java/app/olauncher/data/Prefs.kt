@@ -25,6 +25,7 @@ class Prefs(context: Context) {
     private val GRID_ROWS = "GRID_ROWS"
     private val GRID_ICON_DP = "GRID_ICON_DP"
     private val FONT_FAMILY = "FONT_FAMILY"
+    private val APP_SEARCH = "APP_SEARCH"
     private val FONT_SCALE_HOME = "FONT_SCALE_HOME"
     private val FONT_SCALE_LIST = "FONT_SCALE_LIST"
     private val FONT_SCALE_NAV = "FONT_SCALE_NAV"
@@ -210,6 +211,11 @@ class Prefs(context: Context) {
     var fontScaleNav: Int
         get() = prefs.getInt(FONT_SCALE_NAV, 100)
         set(value) = prefs.edit { putInt(FONT_SCALE_NAV, value).apply() }
+
+    // Search box at the top of the app list; flows that need it (rename) show it regardless
+    var appSearch: Boolean
+        get() = prefs.getBoolean(APP_SEARCH, true)
+        set(value) = prefs.edit { putBoolean(APP_SEARCH, value).apply() }
 
     var gridIconDp: Int
         get() = prefs.getInt(GRID_ICON_DP, 52)
