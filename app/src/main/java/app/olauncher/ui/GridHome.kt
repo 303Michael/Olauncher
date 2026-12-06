@@ -879,9 +879,11 @@ class GridHome(
             context.getString(R.string.grid_add_widget),
             context.getString(R.string.grid_all_apps),
             context.getString(R.string.grid_settings),
+            context.getString(R.string.grid_pages),
         )
         AlertDialog.Builder(context).setItems(labels.toTypedArray()) { _, which ->
             when (which) {
+                4 -> showPagesMenu(page)
                 0 -> {
                     viewModel.pendingTarget = intArrayOf(page, x, y)
                     cb.pickApp(Constants.FLAG_PICK_GRID)
@@ -891,6 +893,62 @@ class GridHome(
                 3 -> cb.openSettings()
             }
         }.show()
+    }
+
+    // ---- pages: add, delete, reorder ----
+
+    private fun showPagesMenu(page: Int) {
+        val n = prefs.homePages
+        val labels = ArrayList<String>()
+        val actions = ArrayList<() -> Unit>()
+        labels.add(context.getString(R.string.grid_page_add)); actions.add { addPageAfter(page) }
+        if (page > 0) { labels.add(context.getString(R.string.grid_page_left)); actions.add { swapPages(page, page - 1) } }
+        if (page < n - 1) { labels.add(context.getString(R.string.grid_page_right)); actions.add { swapPages(page, page + 1) } }
+        if (n > 1) { labels.add(context.getString(R.string.grid_page_delete)); actions.add { confirmDeletePage(page) } }
+        AlertDialog.Builder(context).setItems(labels.toTypedArray()) { _, which -> actions[which]() }.show()
+    }
+
+    private fun pagesChanged(goTo: Int) {
+        store.save()
+        val target = goTo.coerceIn(0, prefs.homePages - 1)
+        viewModel.homePage = target
+        pages.clear()
+        pager.adapter?.notifyDataSetChanged()
+        pager.setCurrentItem(target, false)
+        updateDots(target)
+        pager.post { pages.values.forEach { it.render() } }
+    }
+
+    private fun addPageAfter(page: Int) {
+        if (prefs.homePages >= 6) {
+            Toast.makeText(context, R.string.grid_page_max, Toast.LENGTH_SHORT).show()
+            return
+        }
+        store.items.filter { it.page > page }.forEach { it.page++ }
+        prefs.homePages = prefs.homePages + 1
+        pagesChanged(page + 1)
+    }
+
+    private fun swapPages(a: Int, b: Int) {
+        store.items.forEach {
+            if (it.page == a) it.page = b else if (it.page == b) it.page = a
+        }
+        pagesChanged(b)
+    }
+
+    private fun confirmDeletePage(page: Int) {
+        AlertDialog.Builder(context)
+            .setMessage(R.string.grid_page_delete_confirm)
+            .setPositiveButton(R.string.grid_delete) { _, _ ->
+                val gone = store.items.filter { it.page == page }
+                gone.filter { it.type == "widget" }.forEach { host.deleteAppWidgetId(it.widgetId) }
+                store.items.removeAll(gone.toSet())
+                store.items.filter { it.page > page }.forEach { it.page-- }
+                prefs.homePages = prefs.homePages - 1
+                pagesChanged(page)
+            }
+            .setNegativeButton(R.string.grid_cancel, null)
+            .show()
     }
 
     private fun showDockMenu() {

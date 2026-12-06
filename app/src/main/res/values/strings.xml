@@ -141,6 +141,14 @@
     <string name="widget_home">Widget home (preview)</string>
     <string name="grid_empty_hint">Long-press to add apps and widgets</string>
     <string name="grid_add_app">Add app</string>
+    <string name="grid_pages">Pages</string>
+    <string name="grid_delete">Delete</string>
+    <string name="grid_page_add">Add page after this one</string>
+    <string name="grid_page_left">Move this page left</string>
+    <string name="grid_page_right">Move this page right</string>
+    <string name="grid_page_delete">Delete this page</string>
+    <string name="grid_page_delete_confirm">Delete this page and everything on it?</string>
+    <string name="grid_page_max">At most 6 pages</string>
     <string name="grid_resize_hint">Drag the handles to resize</string>
     <string name="grid_done">Done</string>
     <string name="grid_to_home">Home</string>
