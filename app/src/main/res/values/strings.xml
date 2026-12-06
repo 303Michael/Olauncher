@@ -141,6 +141,8 @@
     <string name="widget_home">Widget home (preview)</string>
     <string name="grid_empty_hint">Long-press to add apps and widgets</string>
     <string name="grid_add_app">Add app</string>
+    <string name="grid_resize_hint">Drag the handles to resize</string>
+    <string name="grid_done">Done</string>
     <string name="grid_to_home">Home</string>
     <string name="grid_widgets">Widgets</string>
     <string name="grid_place_app">Tap a spot to place %1$s</string>

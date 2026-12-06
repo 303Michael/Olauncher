@@ -87,6 +87,9 @@ class GridHome(
     private var lastX = 0f
     private var lastY = 0f
     private var edgeSide = 0
+    private var dragStartX = 0f
+    private var dragStartY = 0f
+    private var dragMoved = false
     private val edgeRun = object : Runnable {
         override fun run() {
             val next = pager.currentItem + edgeSide
@@ -102,6 +105,7 @@ class GridHome(
         dragItem = item
         dragView = view
         needCancel = true
+        dragStartX = lastX; dragStartY = lastY; dragMoved = false
         val bmp = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
         try { view.draw(android.graphics.Canvas(bmp)) } catch (_: Exception) {}
         ghost = ImageView(context).apply {
@@ -141,6 +145,7 @@ class GridHome(
     private fun moveDrag() {
         val item = dragItem ?: return
         val g = ghost ?: return
+        if (abs(lastX - dragStartX) > tapSlop * 2 || abs(lastY - dragStartY) > tapSlop * 2) dragMoved = true
         g.translationX = lastX - g.layoutParams.width / 2f
         g.translationY = lastY - g.layoutParams.height / 2f
         val h = highlight ?: return
@@ -173,7 +178,8 @@ class GridHome(
         val item = dragItem ?: return
         removeCallbacks(edgeRun)
         edgeSide = 0
-        if (drop) {
+        val justHeld = drop && !dragMoved && item.type == "widget"
+        if (drop && !justHeld) {
             if (overRemove()) {
                 if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
                 store.items.remove(item)
@@ -191,6 +197,127 @@ class GridHome(
         removeView(removeBar)
         ghost = null; highlight = null; dragView = null; dragItem = null
         pages.values.forEach { it.render() }
+        // A long-press on a widget released without moving opens resize mode
+        if (justHeld) startResize(item)
+    }
+
+    // ---- resizing a widget ----
+
+    private var rzItem: GridItem? = null
+    private var rzFrame: View? = null
+    private val rzHandles = ArrayList<View>()
+    private var rzBar: LinearLayout? = null
+    private var rzActive = -1
+
+    private fun rzOrigin(): Pair<IntArray, IntArray>? {
+        val pv = pages[rzItem?.page ?: return null] ?: return null
+        val a = IntArray(2); val b = IntArray(2)
+        pv.getLocationOnScreen(a); getLocationOnScreen(b)
+        return a to b
+    }
+
+    private fun startResize(item: GridItem) {
+        if (item.page != pager.currentItem) return
+        rzItem = item
+        val frame = View(context)
+        frame.background = android.graphics.drawable.GradientDrawable().apply {
+            setStroke(dp(2), 0xFFFFFFFF.toInt()); setColor(0x22FFFFFF)
+        }
+        addView(frame, LayoutParams(1, 1))
+        rzFrame = frame
+        repeat(4) {
+            val h = View(context)
+            h.background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0xFFFFFFFF.toInt()); setStroke(dp(2), 0xFF202020.toInt())
+            }
+            addView(h, LayoutParams(dp(26), dp(26)))
+            rzHandles.add(h)
+        }
+        val bar = LinearLayout(context)
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.setBackgroundColor(0xE6202020.toInt())
+        bar.setPadding(dp(16), max(dp(28), 0) + dp(16), dp(8), dp(10))
+        val t = TextView(context).apply { setText(R.string.grid_resize_hint); setTextColor(0xFFFFFFFF.toInt()); textSize = 14f }
+        bar.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+        for ((label, action) in listOf<Pair<Int, () -> Unit>>(
+            R.string.grid_remove to { rzRemove() },
+            R.string.grid_done to { endResize() },
+        )) {
+            val tv = TextView(context)
+            tv.setText(label); tv.setTextColor(0xFFFFFFFF.toInt()); tv.textSize = 14f
+            tv.setPadding(dp(14), dp(8), dp(14), dp(8))
+            tv.setOnClickListener { action() }
+            bar.addView(tv)
+        }
+        addView(bar, LayoutParams(-1, -2, Gravity.TOP))
+        rzBar = bar
+        rzLayout()
+    }
+
+    private fun rzLayout() {
+        val item = rzItem ?: return
+        val pv = pages[item.page] ?: return
+        val (a, b) = rzOrigin() ?: return
+        val l = a[0] - b[0] + item.x * pv.cellW()
+        val t = a[1] - b[1] + item.y * pv.cellH()
+        val w = item.sx * pv.cellW()
+        val h = item.sy * pv.cellH()
+        rzFrame?.let {
+            val lp = it.layoutParams; lp.width = w.toInt(); lp.height = h.toInt(); it.layoutParams = lp
+            it.translationX = l; it.translationY = t
+        }
+        val hs = dp(13)
+        val centers = listOf(l to t + h / 2, l + w / 2 to t, l + w to t + h / 2, l + w / 2 to t + h)
+        rzHandles.forEachIndexed { i, v -> v.translationX = centers[i].first - hs; v.translationY = centers[i].second - hs }
+    }
+
+    private fun rzHit(): Int {
+        var best = -1
+        var bestD = dp(36).toFloat()
+        rzHandles.forEachIndexed { i, v ->
+            val cx = v.translationX + dp(13); val cy = v.translationY + dp(13)
+            val d = Math.hypot((lastX - cx).toDouble(), (lastY - cy).toDouble()).toFloat()
+            if (d < bestD) { bestD = d; best = i }
+        }
+        return best
+    }
+
+    private fun rzMove() {
+        val item = rzItem ?: return
+        val pv = pages[item.page] ?: return
+        val (a, b) = rzOrigin() ?: return
+        val cx = Math.round((lastX + b[0] - a[0]) / pv.cellW())
+        val cy = Math.round((lastY + b[1] - a[1]) / pv.cellH())
+        var l = item.x; var t = item.y
+        var r = item.x + item.sx; var bt = item.y + item.sy
+        when (rzActive) {
+            0 -> l = cx.coerceIn(0, r - 1)
+            1 -> t = cy.coerceIn(0, bt - 1)
+            2 -> r = cx.coerceIn(l + 1, prefs.gridCols)
+            3 -> bt = cy.coerceIn(t + 1, prefs.gridRows)
+        }
+        if (store.isFree(item.page, l, t, r - l, bt - t, item)) {
+            item.x = l; item.y = t; item.sx = r - l; item.sy = bt - t
+            rzLayout()
+        }
+    }
+
+    private fun endResize() {
+        rzFrame?.let { removeView(it) }
+        rzHandles.forEach { removeView(it) }
+        rzBar?.let { removeView(it) }
+        rzFrame = null; rzBar = null; rzHandles.clear()
+        rzItem = null; rzActive = -1
+        store.save()
+        pages.values.forEach { it.render() }
+    }
+
+    private fun rzRemove() {
+        val item = rzItem ?: return
+        host.deleteAppWidgetId(item.widgetId)
+        store.items.remove(item)
+        endResize()
     }
 
     // ---- placing something chosen in the app list ----
@@ -391,6 +518,35 @@ class GridHome(
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         lastX = ev.x; lastY = ev.y
+        if (rzItem != null) {
+            val inBar = rzBar?.let { ev.y <= it.bottom } == true
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    rzActive = if (inBar) -1 else rzHit()
+                    if (inBar) return super.dispatchTouchEvent(ev)
+                    if (rzActive == -1) {
+                        // Tapping outside the frame finishes resizing
+                        val f = rzFrame
+                        val outside = f == null || lastX < f.translationX || lastX > f.translationX + f.layoutParams.width ||
+                            lastY < f.translationY || lastY > f.translationY + f.layoutParams.height
+                        if (outside) endResize()
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> { if (rzActive != -1) rzMove(); return true }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (inBar && rzActive == -1) return super.dispatchTouchEvent(ev)
+                    if (rzActive != -1) {
+                        rzActive = -1
+                        store.save()
+                        pages.values.forEach { it.render() }
+                        rzLayout()
+                    }
+                    return true
+                }
+            }
+            return inBar && super.dispatchTouchEvent(ev)
+        }
         if (dragItem != null) {
             if (needCancel) {
                 needCancel = false
