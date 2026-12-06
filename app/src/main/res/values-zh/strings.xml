@@ -33,25 +33,13 @@
     <string name="status_bar">显示状态栏</string>
     <string name="rename">重命名</string>
     <string name="appearance">外观</string>
-    <string name="gestures">手势</string>
     <string name="theme_mode">主题模式</string>
     <string name="system_default">系统</string>
     <string name="dark">深色</string>
     <string name="light">浅色</string>
-    <string name="welcome_to_olauncher_settings">欢迎来到设置！
-        \n\n请记住，如果您有任何问题，我们的“关于”页面有答案。</string>
     <string name="rate_us_message">您好，您不会再看到此消息。\n\n如果您觉得 Olauncher 有用，能否留下 5 星评价？这对我们意义重大。谢谢！</string>
     <string name="keyboard_message">您好，键盘是在 Olauncher 中查找和启动应用程序的最快方式。我们能否请您再保持开启几天，然后再做决定？\n\n选择权永远在您手中。</string>
-    <string name="digital_wellbeing_message">如果您想为某些应用程序设置时间限制，Android 的数字健康功能可以帮助您做到这一点。
-        \n\n请在手机设置中搜索数字健康并启用它。</string>
-    <string name="app_usage_message">要在主屏幕上显示/隐藏您的屏幕时间，请允许或拒绝应用程序使用权限。
-        \n\n注意：不收集应用程序使用数据。所有数据都在您的设备上处理。</string>
-    <string name="pro_message">Olauncher 还有一个名为 Pro Launcher 的专业版。它具有额外的功能，如天气、部件、字体、文件夹、AMOLED 壁纸等。
-        \n\n这也是支持 Olauncher 开发者的最佳方式。快来看看吧！</string>
-    <string name="wallpaper_message">Olauncher每天提供美丽的新壁纸。让你的主屏幕每天焕然一新，免费！
-        \n\n想试试吗？</string>
     <string name="close">关闭</string>
-    <string name="date_only">仅限日期</string>
     <string name="bottom_off">底部：关</string>
     <string name="app_not_found">找不到应用程序</string>
     <string name="swipe_left_app_enabled">左滑应用已启用</string>

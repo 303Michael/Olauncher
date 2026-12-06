@@ -17,27 +17,15 @@
     <string name="status_bar">Statuslinje øverst</string>
     <string name="rename">Endre navn</string>
     <string name="appearance">Utseende</string>
-    <string name="gestures">Bevegelser</string>
     <string name="theme_mode">Temamodus</string>
     <string name="system_default">System</string>
     <string name="dark">Mørk</string>
     <string name="light">Lys</string>
-    <string name="welcome_to_olauncher_settings">Velkommen til innstillingene!
-        \n\nHusk at hvis du har spørsmål, finner du svar på vår Om-side.</string>
     <string name="rate_us_message">Hei, du vil ikke se denne meldingen igjen.
         \n\nHvis du synes Olauncher er nyttig, kan du legge igjen en 5-stjerners vurdering? Det vil bety mye for oss. Takk!</string>
-    <string name="share_message">Vi trenger din hjelp! Vi mener alle bør vite om Olauncher og fordelene ved det, men vi klarer det ikke alene.
-        \n\nKan du dele Olauncher med venner, familie og følgere? Takk for støtten din! ❤</string>
     <string name="keyboard_message">Hei, tastaturet er den raskeste måten å finne og åpne apper på i Olauncher. Kan vi be deg la det stå på i noen dager til før du bestemmer deg?
         \n\nValget er alltid ditt.</string>
-    <string name="app_usage_message">For å vise/skjule skjermtiden din på startskjermen må du tillate eller avslå tillatelsen for appbruk.
-        \n\nMerk: Ingen data om appbruk samles inn. Alt behandles på enheten din.</string>
-    <string name="pro_message">Olauncher har også en pro-versjon som heter Pro Launcher. Den har ekstra funksjoner som vær, widgeter, skrifttyper, mapper, AMOLED-bakgrunner og mer.
-        \n\nDet er også den beste måten å støtte utviklerne av Olauncher på. Sjekk den ut!</string>
-    <string name="wallpaper_message">Olauncher tilbyr vakre nye bakgrunnsbilder daglig. Gi startskjermen din et nytt utseende hver dag, helt gratis!
-        \n\nVil du prøve det?</string>
     <string name="close">Lukk</string>
-    <string name="date_only">Kun dato</string>
     <string name="bottom_off">Nederst: Av</string>
     <string name="hidden_apps_message">Merk: Trykk på \'Olauncher\' øverst på denne innstillingssiden for å finne de skjulte appene dine.\n\nFlere detaljer finnes på vår Om-side.</string>
     <string name="not_working"><u>Fungerer det ikke?</u></string>
@@ -59,8 +47,6 @@
     <string name="hidden_apps">Skjulte apper</string>
     <string name="adapter_show">Vis</string>
     <string name="adapter_hide">Skjul</string>
-    <string name="review_message">Olauncher er gratis og vil alltid være det. Den har ingen reklame, samler ikke inn data og reduserer skjermtiden din, noe som gir et sunnere liv.
-        \n\nVi håper du liker den. Fortell oss hva du synes.</string>
     <string name="notification_bar">Varslingslinje</string>
     <string name="private_space">Privat område</string>
     <string name="invalid_pin_request">Ugyldig festeforespørsel</string>

@@ -19,23 +19,13 @@
     <string name="status_bar">Tampilkan bilah status</string>
     <string name="rename">Ganti nama</string>
     <string name="appearance">Tampilan</string>
-    <string name="gestures">Gerakan</string>
     <string name="theme_mode">Mode tema</string>
     <string name="system_default">Sistem</string>
     <string name="dark">Gelap</string>
     <string name="light">Terang</string>
-    <string name="welcome_to_olauncher_settings">Selamat datang di pengaturan!
-        \n\nIngat, jika Anda memiliki pertanyaan, halaman Tentang kami memiliki jawabannya.</string>
     <string name="rate_us_message">Hai, Anda tidak akan melihat pesan ini lagi.\n\nJika Olauncher bermanfaat bagi Anda, bisakah Anda memberikan ulasan bintang 5? Itu sangat berarti bagi kami. Terima kasih!</string>
     <string name="keyboard_message">Hai, keyboard adalah cara tercepat untuk menemukan dan membuka aplikasi di Olauncher. Bisakah kami meminta Anda untuk tetap mengaktifkannya selama beberapa hari lagi lalu memutuskan?\n\nPilihan selalu ada di tangan Anda.</string>
-    <string name="digital_wellbeing_message">Jika Anda ingin menetapkan batas waktu untuk aplikasi tertentu, fitur Digital Wellbeing Android dapat membantu Anda melakukannya.
-        \n\nSilakan cari Digital Wellbeing di pengaturan ponsel Anda dan aktifkan.</string>
-    <string name="app_usage_message">Untuk menampilkan/menyembunyikan waktu layar di layar utama, izinkan atau tolak izin penggunaan aplikasi.
-        \n\nCatatan: Tidak ada data penggunaan aplikasi yang dikumpulkan. Semua diproses di perangkat Anda.</string>
-    <string name="wallpaper_message">Olauncher menawarkan wallpaper baru yang indah setiap hari. Berikan tampilan baru pada layar utama Anda setiap hari, secara gratis!
-        \n\nIngin mencobanya?</string>
     <string name="close">Tutup</string>
-    <string name="date_only">Tanggal saja</string>
     <string name="bottom_off">Bawah: Mati</string>
     <string name="hidden_apps_message">Catatan: Ketuk \'Olauncher\' di bagian atas halaman Pengaturan ini untuk menemukan aplikasi tersembunyi Anda.\n\nRincian lebih lanjut tersedia di halaman Tentang kami.</string>
     <string name="not_working"><u>Tidak bekerja?</u></string>

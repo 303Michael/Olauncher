@@ -17,27 +17,15 @@
     <string name="status_bar">Γραμμή κατάστασης επάνω</string>
     <string name="rename">Μετονομασία</string>
     <string name="appearance">Εμφάνιση</string>
-    <string name="gestures">Χειρονομίες</string>
     <string name="theme_mode">Λειτουργία θέματος</string>
     <string name="system_default">Σύστημα</string>
     <string name="dark">Σκούρο</string>
     <string name="light">Ανοιχτόχρωμο</string>
-    <string name="welcome_to_olauncher_settings">Καλώς ήρθατε στις ρυθμίσεις!
-        \n\nΘυμηθείτε, αν έχετε οποιεσδήποτε ερωτήσεις, η σελίδα Σχετικά έχει την απάντηση.</string>
     <string name="rate_us_message">Γεια σας, δεν θα ξαναδείτε αυτό το μήνυμα.
         \n\nΑν βρίσκετε το Olauncher χρήσιμο, θα μπορούσατε να αφήσετε μια αξιολόγηση 5 αστέρων; Θα σημαίνει πολλά για εμάς. Ευχαριστούμε!</string>
-    <string name="share_message">Χρειαζόμαστε τη βοήθειά σας! Πιστεύουμε ότι όλοι πρέπει να γνωρίζουν για το Olauncher και τα οφέλη του, αλλά δεν μπορούμε να το κάνουμε μόνοι μας.
-        \n\nΘα μπορούσατε να μοιραστείτε το Olauncher με τους φίλους, την οικογένεια και τους ακολούθους σας; Ευχαριστούμε για την υποστήριξή σας! ❤</string>
     <string name="keyboard_message">Γεια σας, το πληκτρολόγιο είναι ο ταχύτερος τρόπος για να βρείτε και να ανοίξετε εφαρμογές στο Olauncher. Μπορούμε να σας ζητήσουμε να το αφήσετε ενεργό για λίγες ακόμη ημέρες και μετά να αποφασίσετε;
         \n\nΗ επιλογή είναι πάντα δική σας.</string>
-    <string name="app_usage_message">Για να εμφανίσετε/αποκρύψετε τον χρόνο οθόνης στην αρχική οθόνη, επιτρέψτε ή απορρίψτε την άδεια χρήσης εφαρμογών.
-        \n\nΣημείωση: Δεν συλλέγονται δεδομένα χρήσης εφαρμογών. Όλα επεξεργάζονται στη συσκευή σας.</string>
-    <string name="pro_message">Το Olauncher διαθέτει επίσης μια έκδοση pro με το όνομα Pro Launcher. Έχει επιπλέον λειτουργίες όπως καιρός, widgets, γραμματοσειρές, φάκελοι, ταπετσαρίες AMOLED και άλλα.
-        \n\nΕίναι επίσης ο καλύτερος τρόπος να υποστηρίξετε τους προγραμματιστές του Olauncher. Ρίξτε μια ματιά!</string>
-    <string name="wallpaper_message">Το Olauncher προσφέρει καθημερινά όμορφες νέες ταπετσαρίες. Δώστε στην αρχική σας οθόνη μια νέα εμφάνιση κάθε μέρα, δωρεάν!
-        \n\nΘέλετε να το δοκιμάσετε;</string>
     <string name="close">Κλείσιμο</string>
-    <string name="date_only">Μόνο ημερομηνία</string>
     <string name="bottom_off">Κάτω: Ανενεργό</string>
     <string name="hidden_apps_message">Σημείωση: Πατήστε στο \'Olauncher\' στην κορυφή αυτής της σελίδας Ρυθμίσεων για να βρείτε τις κρυφές εφαρμογές σας.\n\nΠερισσότερες λεπτομέρειες διαθέσιμες στη σελίδα Σχετικά.</string>
     <string name="not_working"><u>Δεν λειτουργεί;</u></string>
@@ -59,8 +47,6 @@
     <string name="hidden_apps">Κρυφές εφαρμογές</string>
     <string name="adapter_show">Εμφάνιση</string>
     <string name="adapter_hide">Απόκρυψη</string>
-    <string name="review_message">Το Olauncher είναι δωρεάν και θα παραμείνει πάντα. Δεν έχει διαφημίσεις, δεν συλλέγει δεδομένα και μειώνει τον χρόνο οθόνης σας, οδηγώντας σε μια πιο υγιή ζωή.
-        \n\nΕλπίζουμε να το απολαύσετε. Πείτε μας τη γνώμη σας.</string>
     <string name="notification_bar">Γραμμή ειδοποιήσεων</string>
     <string name="private_space">Ιδιωτικός χώρος</string>
     <string name="invalid_pin_request">Μη έγκυρο αίτημα καρφιτσώματος</string>

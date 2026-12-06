@@ -17,27 +17,15 @@
     <string name="status_bar">Stavový řádek nahoře</string>
     <string name="rename">Přejmenovat</string>
     <string name="appearance">Vzhled</string>
-    <string name="gestures">Gesta</string>
     <string name="theme_mode">Motiv</string>
     <string name="system_default">Systémový</string>
     <string name="dark">Tmavý</string>
     <string name="light">Světlý</string>
-    <string name="welcome_to_olauncher_settings">Vítejte v nastavení!
-        \n\nPamatujte, pokud máte jakékoli otázky, na stránce O aplikaci najdete odpovědi.</string>
     <string name="rate_us_message">Ahoj, tuto zprávu už znovu neuvidíte.
         \n\nPokud vám Olauncher přijde užitečný, mohli byste nám prosím nechat pětihvězdičkové hodnocení? Bude to pro nás moc znamenat. Děkujeme!</string>
-    <string name="share_message">Potřebujeme vaši pomoc! Věříme, že by měl o Olauncheru a jeho výhodách vědět každý, ale sami to nezvládneme.
-        \n\nMohli byste prosím sdílet Olauncher se svými přáteli, rodinou a sledujícími? Děkujeme za vaši podporu! ❤</string>
     <string name="keyboard_message">Ahoj, klávesnice je nejrychlejší způsob, jak v Olauncheru najít a spustit aplikace. Můžeme vás požádat, abyste ji nechali zapnutou ještě pár dní a pak se rozhodli?
         \n\nVolba je vždy na vás.</string>
-    <string name="app_usage_message">Chcete-li zobrazit nebo skrýt dobu používání obrazovky na domovské obrazovce, povolte nebo zakažte prosím oprávnění k používání aplikací.
-        \n\nPoznámka: Žádná data o používání aplikací se nesbírají. Vše se zpracovává přímo ve vašem zařízení.</string>
-    <string name="pro_message">Olauncher má také verzi Pro s názvem Pro Launcher. Obsahuje další funkce jako počasí, widgety, písma, složky, AMOLED tapety a další.
-        \n\nJe to také nejlepší způsob, jak podpořit vývojáře Olauncheru. Podívejte se na ni!</string>
-    <string name="wallpaper_message">Olauncher nabízí denně nové krásné tapety zdarma. Dejte své domovské obrazovce každý den nový vzhled, zdarma!
-        \n\nChcete to vyzkoušet?</string>
     <string name="close">Zavřít</string>
-    <string name="date_only">Pouze datum</string>
     <string name="bottom_off">Dole: Vypnuto</string>
     <string name="hidden_apps_message">Poznámka: Klepněte na \'Olauncher\' v horní části stránky Nastavení a najdete své skryté aplikace.\n\nVíce podrobností najdete na stránce O aplikaci.</string>
     <string name="not_working"><u>Nefunguje to?</u></string>
@@ -59,8 +47,6 @@
     <string name="hidden_apps">Skryté aplikace</string>
     <string name="adapter_show">Zobrazit</string>
     <string name="adapter_hide">Skrýt</string>
-    <string name="review_message">Olauncher je zdarma a vždy bude. Nemá reklamy, nesbírá žádná data a zkracuje dobu strávenou u obrazovky, což vede ke zdravějšímu životu.
-        \n\nDoufáme, že se vám bude líbit. Řekněte nám, co si myslíte.</string>
     <string name="notification_bar">Panel oznámení</string>
     <string name="private_space">Soukromý prostor</string>
     <string name="invalid_pin_request">Neplatný požadavek na připnutí</string>

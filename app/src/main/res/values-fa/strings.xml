@@ -24,7 +24,6 @@
     <string name="status_bar">نوار وضعیت در بالا</string>
     <string name="rename">تغییر نام</string>
     <string name="appearance">ظاهر</string>
-    <string name="gestures">حرکت‌ها</string>
     <string name="theme_mode">حالت تم</string>
     <string name="system_default">سیستم</string>
     <string name="dark">تاریک</string>
@@ -34,7 +33,6 @@
     <!--         \n\nIf you have a moment to spare, could you please share Olauncher with others? Olauncher needs people. More importantly, people need Olauncher.</string>-->
     <string name="keyboard_message">سلام، صفحه‌کلید سریع‌ترین راه برای یافتن و اجرای برنامه‌ها در Olauncher است. می‌توانیم از شما خواهش کنیم این گزینه را چند روز دیگر روشن نگه دارید و سپس تصمیم بگیرید؟\n\nانتخاب همیشه با شماست.</string>
     <string name="close">بستن</string>
-    <string name="date_only">فقط تاریخ</string>
     <string name="bottom_off">پایین: خاموش</string>
     <string name="hidden_apps_message">نکته: برای یافتن برنامه‌های پنهان خود، روی «Olauncher» در بالای این صفحهٔ «تنظیمات» ضربه بزنید.\n\nجزئیات بیشتر در صفحهٔ «درباره» ما موجود است.</string>
     <string name="not_working"><u>کار نمی‌کند؟</u></string>

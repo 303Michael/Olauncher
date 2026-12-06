@@ -17,27 +17,15 @@
     <string name="status_bar">Tilapalkki ylhäällä</string>
     <string name="rename">Nimeä uudelleen</string>
     <string name="appearance">Ulkoasu</string>
-    <string name="gestures">Eleet</string>
     <string name="theme_mode">Teematila</string>
     <string name="system_default">Järjestelmä</string>
     <string name="dark">Tumma</string>
     <string name="light">Vaalea</string>
-    <string name="welcome_to_olauncher_settings">Tervetuloa asetuksiin!
-        \n\nMuista, että jos sinulla on kysyttävää, Tietoja-sivulta löytyy vastaus.</string>
     <string name="rate_us_message">Hei, et näe tätä viestiä enää uudelleen.
         \n\nJos Olauncher on ollut sinulle hyödyllinen, voisitko jättää 5 tähden arvostelun? Se merkitsisi meille paljon. Kiitos!</string>
-    <string name="share_message">Tarvitsemme apuasi! Uskomme, että kaikkien pitäisi tietää Olauncherista ja sen hyödyistä, mutta emme voi tehdä sitä yksin.
-        \n\nVoisitko jakaa Olauncherin ystävillesi, perheellesi ja seuraajillesi? Kiitos tuestasi! ❤</string>
     <string name="keyboard_message">Hei, näppäimistö on nopein tapa löytää ja avata sovelluksia Olauncherissa. Voisitko pitää sen päällä vielä muutaman päivän ja päättää sitten?
         \n\nValinta on aina sinun.</string>
-    <string name="app_usage_message">Näyttääksesi/piilottaaksesi ruutuajan aloitusnäytöllä, salli tai kiellä sovellusten käyttöoikeus.
-        \n\nHuomio: Sovellusten käyttötietoja ei kerätä. Kaikki käsitellään laitteellasi.</string>
-    <string name="pro_message">Olauncherista on olemassa myös pro-versio nimeltä Pro Launcher. Siinä on lisäominaisuuksia, kuten sää, widgetit, fontit, kansiot, AMOLED-taustakuvat ja muuta.
-        \n\nSe on myös paras tapa tukea Olauncherin kehittäjiä. Tutustu siihen!</string>
-    <string name="wallpaper_message">Olauncher tarjoaa kauniita uusia taustakuvia päivittäin. Anna aloitusnäytöllesi uusi ilme joka päivä, ilmaiseksi!
-        \n\nHaluatko kokeilla?</string>
     <string name="close">Sulje</string>
-    <string name="date_only">Vain päivämäärä</string>
     <string name="bottom_off">Alaosa: Pois</string>
     <string name="hidden_apps_message">Huomio: Napauta \'Olauncher\' tämän asetussivun yläreunassa löytääksesi piilotetut sovelluksesi.\n\nLisätietoja Tietoja-sivulla.</string>
     <string name="not_working"><u>Eikö toimi?</u></string>
@@ -59,8 +47,6 @@
     <string name="hidden_apps">Piilotetut sovellukset</string>
     <string name="adapter_show">Näytä</string>
     <string name="adapter_hide">Piilota</string>
-    <string name="review_message">Olauncher on ilmainen ja tulee aina olemaan. Siinä ei ole mainoksia, se ei kerää tietoja ja se vähentää ruutuaikaa, mikä johtaa terveellisempään elämään.
-        \n\nToivottavasti pidät siitä. Kerro meille mielipiteesi.</string>
     <string name="notification_bar">Ilmoituspalkki</string>
     <string name="private_space">Yksityinen tila</string>
     <string name="invalid_pin_request">Virheellinen kiinnityspyyntö</string>

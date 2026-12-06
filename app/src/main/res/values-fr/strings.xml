@@ -19,23 +19,13 @@
     <string name="status_bar">Barre d\'état en haut</string>
     <string name="rename">Renommer</string>
     <string name="appearance">Apparence</string>
-    <string name="gestures">Gestes</string>
     <string name="theme_mode">Thème d\'affichage</string>
     <string name="system_default">Système</string>
     <string name="dark">Sombre</string>
     <string name="light">Clair</string>
-    <string name="welcome_to_olauncher_settings">Bienvenue dans les paramètres !
-        \n\nN\'oubliez pas, si vous avez des questions, notre page À propos a la réponse.</string>
     <string name="rate_us_message">Bonjour, vous ne verrez plus ce message.\n\nSi vous trouvez Olauncher utile, pourriez-vous laisser un avis 5 étoiles ? Cela compterait énormément pour nous. Merci !</string>
     <string name="keyboard_message">Bonjour, le clavier est le moyen le plus rapide de trouver et de lancer des applications dans Olauncher. Pouvons-nous vous demander de le laisser activé quelques jours de plus avant de décider ?\n\nLe choix vous appartient toujours.</string>
-    <string name="digital_wellbeing_message">Si vous souhaitez définir des limites de temps pour certaines applications, la fonctionnalité Digital Wellbeing d\'Android peut vous aider à le faire.
-        \n\nVeuillez rechercher Digital Wellbeing dans les paramètres de votre téléphone et l\'activer.</string>
-    <string name="app_usage_message">Pour afficher/masquer le temps d\'écran sur l\'écran d\'accueil, autorisez ou refusez l\'autorisation d\'utilisation de l\'application.
-        \n\nRemarque : Aucune donnée d\'utilisation de l\'application n\'est collectée. Tout est traité sur votre appareil.</string>
-    <string name="pro_message">Olauncher a également une version pro appelée Pro Launcher. Elle dispose de fonctionnalités supplémentaires telles que la météo, les widgets, les polices, les dossiers, les fonds d\'écran AMOLED, etc.
-        \n\nC\'est aussi le meilleur moyen de soutenir les développeurs d\'Olauncher. Jetez-y un œil !</string>
     <string name="close">Fermer</string>
-    <string name="date_only">Date uniquement</string>
     <string name="bottom_off">Bas : Désactivé</string>
     <string name="hidden_apps_message">Remarque : Appuyez sur \'Olauncher\' en haut de cette page Paramètres pour trouver vos applications cachées.\n\nPlus de détails sont disponibles sur notre page À propos.</string>
     <string name="not_working"><u>Ne fonctionne pas?</u></string>

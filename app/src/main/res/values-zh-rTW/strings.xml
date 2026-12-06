@@ -18,7 +18,6 @@
     <string name="status_bar">狀態列</string>
     <string name="rename">重新命名</string>
     <string name="appearance">外觀</string>
-    <string name="gestures">手勢</string>
     <string name="theme_mode">主題模式</string>
     <string name="system_default">系統預設</string>
     <string name="dark">深色</string>
@@ -26,7 +25,6 @@
     <string name="rate_us_message">嗨，這則訊息不會再顯示。\n\n如果覺得 Olauncher 實用，能否給我們 5 星評價？這對我們意義重大，謝謝！</string>
     <string name="keyboard_message">嗨，在 Olauncher 中，使用鍵盤搜尋並開啟應用程式是最快的方式。可以請您先讓這項功能維持開啟幾天，再決定是否關閉嗎？\n\n選擇權一直都在您手上。</string>
     <string name="close">關閉</string>
-    <string name="date_only">僅顯示日期</string>
     <string name="bottom_off">底部對齊：關閉</string>
     <string name="hidden_apps_message">注意：輕觸此設定頁面頂端的 [Olauncher]，即可找到隱藏的應用程式。\n\n如需更多詳細資料，請前往 [關於與常見問題] 頁面。</string>
     <string name="not_working"><u>無法正常運作？</u></string>

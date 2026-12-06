@@ -33,7 +33,6 @@
     <string name="status_bar">Durum çubuğunu göster</string>
     <string name="rename">Yeniden isimlendir</string>
     <string name="appearance">Görünüm</string>
-    <string name="gestures">Hareketler</string>
     <string name="theme_mode">Tema modu</string>
     <string name="system_default">Sistem</string>
     <string name="dark">Koyu</string>
@@ -41,24 +40,13 @@
     <string name="rate_us_message">Merhaba, bu mesajı bir daha görmeyeceksiniz.\n\nOlauncher\'ı faydalı buluyorsanız, 5 yıldızlı bir değerlendirme bırakır mısınız? Bu bizim için çok şey ifade eder. Teşekkür ederiz!</string>
     <string name="keyboard_message">Merhaba, klavye, Olauncher\'da uygulamaları bulmanın ve başlatmanın en hızlı yoludur. Birkaç gün daha kullanıp karar vermenizi rica ederiz.
         \n\nSeçim her zaman sizindir.</string>
-    <string name="digital_wellbeing_message">Belirli uygulamalar için zaman sınırları belirlemek istiyorsanız Android\'in Dijital Denge özelliği bunu yapmanıza yardımcı olacaktır.
-        \n\nLütfen telefon ayarlarınızda Dijital Denge\'yi arayın ve etkinleştirin.</string>
-    <string name="app_usage_message">Ana ekranınızda ekran sürenizi göstermek/gizlemek için lütfen uygulama kullanım iznini onaylayın veya reddedin.
-        \n\nNot: Uygulama kullanım verileri toplanmaz. Her şey cihazınızda işlenir.</string>
-    <string name="pro_message">Olauncher\'ın Pro Launcher adında bir pro versiyonu da var. Hava durumu, widget\'lar, yazı tipleri, klasörler, AMOLED duvar kağıtları gibi ekstra özelliklere sahip.
-        \n\nAyrıca Olauncher geliştiricilerini desteklemenin en iyi yoludur. Mutlaka inceleyin!</string>
-    <string name="wallpaper_message">Olauncher, ana ekranınıza taze bir görünüm kazandırmak için her gün yeni duvar kağıtları sunuyor. Hem de ücretsiz!
-        \n\nDenemek ister misiniz?</string>
     <string name="close">Kapat</string>
-    <string name="date_only">Sadece tarih</string>
     <string name="bottom_off">Alt: Kapalı</string>
     <string name="app_not_found">Uygulama bulunamadı</string>
     <string name="swipe_left_app_enabled">Sola kaydırma uygulaması etkin</string>
     <string name="swipe_right_app_enabled">Sağa kaydırma uygulaması etkin</string>
     <string name="swipe_left_app_disabled">Sola kaydırma uygulaması devre dışı</string>
     <string name="swipe_right_app_disabled">Sağa kaydırma uygulaması devre dışı</string>
-    <string name="review_message">Olauncher tamamen ücretsizdir ve her zaman ücretsiz olacaktır. Reklam yok, veri toplamaz ve en önemlisi ekran sürenizi azaltmanıza ve daha sağlıklı bir dijital yaşam sürmenize yardımcı olur.
-        \n\nUmarım hoşunuza gider. Düşüncelerinizi mutlaka bizimle paylaşın!</string>
     <string name="notification_bar">Bildirim çubuğu</string>
     <string name="private_space">Özel alan</string>
     <string name="invalid_pin_request">Geçersiz sabitleme isteği</string>

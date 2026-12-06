@@ -18,27 +18,15 @@
     <string name="status_bar">Statusfält överst</string>
     <string name="rename">Byt namn</string>
     <string name="appearance">Utseende</string>
-    <string name="gestures">Gester</string>
     <string name="theme_mode">Tema</string>
     <string name="system_default">System</string>
     <string name="dark">Mörkt</string>
     <string name="light">Ljust</string>
-    <string name="welcome_to_olauncher_settings">Välkommen till inställningarna!
-        \n\nKom ihåg, om du har några frågor har vår sida Om oss svaret.</string>
     <string name="rate_us_message">Hejsan, du kommer inte att se detta meddelande igen.
         \n\nOm du tycker att Olauncher är användbar, skulle du vänligen kunna lämna en 5-stjärnig recension? Det skulle göra oss väldigt glada. Tack!</string>
     <string name="keyboard_message">Hejsan, tangentbordet är det snabbaste sättet att hitta och starta appar i Olauncher. Får vi be dig att behålla denna På i några dagar till innan du bestämmer dig?
         \n\nValet är alltid ditt.</string>
-    <string name="digital_wellbeing_message">Om du vill ställa in tidsgränser för vissa appar, kan Digitalt välmående-funktionen i Android hjälpa dig att göra det.
-        \n\nVänligen sök efter Digitalt välmående i dina telefoninställningar och aktivera den.</string>
-    <string name="app_usage_message">För att visa/dölja din skärmtid på startsidan, vänligen tillåt eller neka appanvändningsbehörigheten.
-        \n\nObs: Inga data om appanvändning samlas in. Allt bearbetas på din enhet.</string>
-    <string name="pro_message">Olauncher har också en pro-version som kallas Pro Launcher. Den har extra funktioner som väder, widgets, typsnitt, mappar, AMOLED-bakgrunder och så vidare.
-        \n\nDet är också det bästa sättet att stödja utvecklarna av Olauncher. Kolla in det!</string>
-    <string name="wallpaper_message">Olauncher erbjuder vackra nya bakgrundsbilder varje dag. Ge din hemskärm ett fräscht utseende varje dag, gratis!
-        \n\nVill du prova?</string>
     <string name="close">Stäng</string>
-    <string name="date_only">Endast datum</string>
     <string name="bottom_off">Botten: Av</string>
     <string name="hidden_apps_message">Observera: Tryck på \'Olauncher\' högst upp på denna Inställningar-sida för att hitta dina dolda appar.\n\nMer information finns på vår Om-sida.</string>
     <string name="not_working"><u>Fungerar inte?</u></string>

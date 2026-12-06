@@ -19,23 +19,13 @@
     <string name="status_bar">Barra di stato in alto</string>
     <string name="rename">Rinomina</string>
     <string name="appearance">Aspetto</string>
-    <string name="gestures">Gesti</string>
     <string name="theme_mode">Modalità tema</string>
     <string name="system_default">Sistema</string>
     <string name="dark">Scuro</string>
     <string name="light">Chiaro</string>
-    <string name="welcome_to_olauncher_settings">Benvenuto nelle impostazioni!
-        \n\nRicorda, se hai domande, la nostra pagina Informazioni ha la risposta.</string>
     <string name="rate_us_message">Ciao, non vedrai più questo messaggio.\n\nSe trovi utile Olauncher, potresti lasciare una recensione a 5 stelle? Significherebbe moltissimo per noi. Grazie!</string>
     <string name="keyboard_message">Ciao, la tastiera è il modo più veloce per trovare e avviare le app in Olauncher. Possiamo chiederti di tenerla attiva ancora per qualche giorno e poi decidere?\n\nLa scelta è sempre tua.</string>
-    <string name="digital_wellbeing_message">Se desideri impostare limiti di tempo per determinate app, la funzionalità Benessere digitale di Android può aiutarti a farlo.
-        \n\nCerca Benessere digitale nelle impostazioni del telefono e attivalo.</string>
-    <string name="pro_message">Olauncher ha anche una versione pro chiamata Pro Launcher. Ha funzionalità extra come meteo, widget, font, cartelle, sfondi AMOLED, e così via.
-        \n\nÈ anche il modo migliore per supportare gli sviluppatori di Olauncher. Dai un\'occhiata!</string>
-    <string name="wallpaper_message">Olauncher offre bellissimi sfondi nuovi ogni giorno. Dai un aspetto fresco alla tua schermata principale ogni giorno, gratuitamente!
-        \n\nVuoi provarlo?</string>
     <string name="close">Chiudi</string>
-    <string name="date_only">Solo data</string>
     <string name="bottom_off">In basso: spento</string>
     <string name="hidden_apps_message">Nota: tocca \'Olauncher\' nella parte superiore di questa pagina Impostazioni per trovare le tue app nascoste.\n\nUlteriori dettagli sono disponibili nella nostra pagina Informazioni.</string>
     <string name="not_working"><u>Problemi?</u></string>

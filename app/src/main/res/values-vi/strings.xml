@@ -17,27 +17,15 @@
     <string name="status_bar">Thanh trạng thái ở trên</string>
     <string name="rename">Đổi tên</string>
     <string name="appearance">Giao diện</string>
-    <string name="gestures">Cử chỉ</string>
     <string name="theme_mode">Chế độ giao diện</string>
     <string name="system_default">Hệ thống</string>
     <string name="dark">Tối</string>
     <string name="light">Sáng</string>
-    <string name="welcome_to_olauncher_settings">Chào mừng bạn đến với phần cài đặt!
-        \n\nHãy nhớ rằng, nếu bạn có bất kỳ câu hỏi nào, trang Giới thiệu sẽ có câu trả lời.</string>
     <string name="rate_us_message">Xin chào, bạn sẽ không thấy lại thông báo này nữa.
         \n\nNếu bạn thấy Olauncher hữu ích, bạn có thể để lại đánh giá 5 sao không? Điều đó thực sự có ý nghĩa rất lớn với chúng tôi. Cảm ơn bạn!</string>
-    <string name="share_message">Chúng tôi cần sự giúp đỡ của bạn! Chúng tôi tin rằng mọi người nên biết về Olauncher và những lợi ích của nó, nhưng chúng tôi không thể tự làm một mình.
-        \n\nBạn có thể chia sẻ Olauncher với bạn bè, gia đình và người theo dõi của bạn không? Cảm ơn bạn đã ủng hộ! ❤</string>
     <string name="keyboard_message">Xin chào, bàn phím là cách nhanh nhất để tìm và mở ứng dụng trong Olauncher. Chúng tôi có thể xin bạn giữ tính năng này bật thêm vài ngày rồi quyết định sau không?
         \n\nLựa chọn luôn là của bạn.</string>
-    <string name="app_usage_message">Để hiện/ẩn thời gian sử dụng màn hình trên màn hình chính, vui lòng cho phép hoặc từ chối quyền sử dụng ứng dụng.
-        \n\nLưu ý: Không có dữ liệu sử dụng ứng dụng nào được thu thập. Mọi thứ đều được xử lý trên thiết bị của bạn.</string>
-    <string name="pro_message">Olauncher cũng có phiên bản pro gọi là Pro Launcher. Nó có thêm các tính năng như thời tiết, widget, phông chữ, thư mục, hình nền AMOLED, v.v.
-        \n\nĐây cũng là cách tốt nhất để hỗ trợ các nhà phát triển của Olauncher. Hãy xem thử!</string>
-    <string name="wallpaper_message">Olauncher cung cấp những hình nền mới đẹp mắt mỗi ngày, hoàn toàn miễn phí. Hãy cho màn hình chính của bạn một diện mạo mới mỗi ngày, miễn phí!
-        \n\nBạn có muốn thử không?</string>
     <string name="close">Đóng</string>
-    <string name="date_only">Chỉ ngày</string>
     <string name="bottom_off">Dưới cùng: Tắt</string>
     <string name="hidden_apps_message">Lưu ý: Nhấn vào \'Olauncher\' ở đầu trang Cài đặt này để tìm các ứng dụng ẩn của bạn.\n\nCó thêm chi tiết trên trang Giới thiệu của chúng tôi.</string>
     <string name="not_working"><u>Không hoạt động?</u></string>
@@ -59,8 +47,6 @@
     <string name="hidden_apps">Ứng dụng ẩn</string>
     <string name="adapter_show">Hiện</string>
     <string name="adapter_hide">Ẩn</string>
-    <string name="review_message">Olauncher miễn phí và sẽ luôn miễn phí. Ứng dụng không có quảng cáo, không thu thập dữ liệu và giúp giảm thời gian sử dụng màn hình, mang lại cuộc sống lành mạnh hơn.
-        \n\nChúng tôi hy vọng bạn thích nó. Hãy cho chúng tôi biết bạn nghĩ gì.</string>
     <string name="notification_bar">Thanh thông báo</string>
     <string name="private_space">Không gian riêng tư</string>
     <string name="invalid_pin_request">Yêu cầu ghim không hợp lệ</string>

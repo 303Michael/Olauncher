@@ -17,7 +17,6 @@
     <string name="status_bar">הצגת שורת המצב</string>
     <string name="rename">שינוי שם</string>
     <string name="appearance">מראה</string>
-    <string name="gestures">מחוות</string>
     <string name="theme_mode">ערכת נושא</string>
     <string name="system_default">מערכת</string>
     <string name="dark">כהה</string>
@@ -25,7 +24,6 @@
     <string name="rate_us_message">היי, לא תראו הודעה זו שוב.\n\nאם Olauncher מועיל לכם, האם תוכלו להשאיר ביקורת של 5 כוכבים? זה יעזור לנו מאוד. תודה!</string>
     <string name="keyboard_message">היי, המקלדת היא הדרך המהירה ביותר למצוא ולפתוח יישומים ב־Olauncher. האם נוכל לבקש מכם להשאיר את ההגדרה הזאת פעילה עוד כמה ימים ואז להחליט?\n\nהבחירה תמיד שלכם.</string>
     <string name="close">סגירה</string>
-    <string name="date_only">תאריך בלבד</string>
     <string name="bottom_off">הצגה למטה: כבוי</string>
     <string name="hidden_apps_message">הערה: כדי להגיע ליישומים המוסתרים, יש ללחוץ על הכיתוב \'Olauncher\' שנמצא בראש עמוד ההגדרות.\n\nפרטים נוספים אפשר למצוא בעמוד \"מידע כללי\" שלנו.</string>
     <string name="not_working"><u>לא עובד?</u></string>

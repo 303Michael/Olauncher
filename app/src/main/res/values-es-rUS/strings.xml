@@ -19,21 +19,13 @@
     <string name="status_bar">Mostrar barra de estado</string>
     <string name="rename">Renombrar</string>
     <string name="appearance">Estilo</string>
-    <string name="gestures">Gestos</string>
     <string name="theme_mode">Tema</string>
     <string name="system_default">Sistema</string>
     <string name="dark">Oscuro</string>
     <string name="light">Claro</string>
-    <string name="welcome_to_olauncher_settings">¡Bienvenido a la configuración!
-        \n\nRecuerda, si tienes alguna pregunta, nuestra página Acerca de tiene la respuesta.</string>
     <string name="rate_us_message">Hola, no volverá a ver este mensaje.\n\nSi Olauncher le está resultando útil, ¿podría dejarnos una reseña de 5 estrellas? Significaría muchísimo para nosotros. ¡Gracias!</string>
     <string name="keyboard_message">Hola, el teclado es la forma más rápida de encontrar y abrir aplicaciones en Olauncher. ¿Podemos pedirle que lo mantenga activado por unos días más y luego decida?\n\nLa decisión siempre es suya.</string>
-    <string name="digital_wellbeing_message">Si desea establecer límites de tiempo para determinadas aplicaciones, la función Bienestar Digital de Android puede ayudarle a hacerlo.
-        \n\nBusque Bienestar Digital en la configuración de su teléfono y habilítelo.</string>
-    <string name="app_usage_message">Para mostrar/ocultar el tiempo de pantalla en la pantalla de inicio, permita o deniegue el permiso de uso de la aplicación.
-        \n\nNota: No se recopilan datos de uso de la aplicación. Todo se procesa en su dispositivo.</string>
     <string name="close">Cerrar</string>
-    <string name="date_only">Sólo fecha</string>
     <string name="bottom_off">Abajo: No</string>
     <string name="hidden_apps_message">Nota: Toque \'Olauncher\' en la parte superior de esta página de Configuración para encontrar sus aplicaciones ocultas.\n\nMás detalles disponibles en nuestra página Acerca de.</string>
     <string name="not_working"><u>¿No funciona?</u></string>
