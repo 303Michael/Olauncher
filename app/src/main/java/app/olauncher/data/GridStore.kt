@@ -99,6 +99,15 @@ class GridStore(private val prefs: Prefs) {
     }
 
     /** First free spot of size sx by sy on a page, trying (startX, startY) first. */
+    /** True if the sx x sy block at x,y on that page overlaps nothing except [ignore]. */
+    fun isFree(page: Int, x: Int, y: Int, sx: Int, sy: Int, ignore: GridItem?): Boolean {
+        if (x < 0 || y < 0 || x + sx > prefs.gridCols || y + sy > prefs.gridRows) return false
+        return items.none {
+            it !== ignore && it.page == page &&
+                x < it.x + it.sx && it.x < x + sx && y < it.y + it.sy && it.y < y + sy
+        }
+    }
+
     fun findFree(page: Int, sx: Int, sy: Int, startX: Int, startY: Int): IntArray? {
         val cols = prefs.gridCols
         val rows = prefs.gridRows

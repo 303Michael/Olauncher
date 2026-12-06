@@ -76,6 +76,123 @@ class GridHome(
 
     private fun dp(v: Int) = (v * density).toInt()
 
+    // ---- moving items already on the pages ----
+
+    private var dragItem: GridItem? = null
+    private var dragView: View? = null
+    private var ghost: ImageView? = null
+    private var highlight: View? = null
+    private val removeBar = TextView(context)
+    private var needCancel = false
+    private var lastX = 0f
+    private var lastY = 0f
+    private var edgeSide = 0
+    private val edgeRun = object : Runnable {
+        override fun run() {
+            val next = pager.currentItem + edgeSide
+            if (dragItem != null && edgeSide != 0 && next in 0 until prefs.homePages) {
+                pager.setCurrentItem(next, true)
+                postDelayed(this, 900)
+            }
+        }
+    }
+
+    private fun startDrag(item: GridItem, view: View) {
+        if (placing() || dragItem != null || view.width == 0 || view.height == 0) return
+        dragItem = item
+        dragView = view
+        needCancel = true
+        val bmp = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+        try { view.draw(android.graphics.Canvas(bmp)) } catch (_: Exception) {}
+        ghost = ImageView(context).apply {
+            setImageBitmap(bmp)
+            alpha = 0.85f
+            scaleX = 1.1f; scaleY = 1.1f
+        }
+        addView(ghost, LayoutParams(view.width, view.height))
+        highlight = View(context).also { addView(it, LayoutParams(1, 1)) }
+        removeBar.setText(R.string.grid_remove)
+        removeBar.gravity = Gravity.CENTER
+        removeBar.setTextColor(0xFFFFFFFF.toInt())
+        removeBar.setBackgroundColor(0xE6202020.toInt())
+        removeBar.textSize = 16f
+        removeBar.setPadding(0, max(dp(28), 0) + dp(24), 0, dp(16))
+        addView(removeBar, LayoutParams(-1, -2, Gravity.TOP))
+        view.alpha = 0.25f
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        moveDrag()
+    }
+
+    private fun overRemove() = lastY <= removeBar.bottom
+
+    // Page, column, row the dragged item would drop into, or null when not valid
+    private fun dragTarget(): IntArray? {
+        val item = dragItem ?: return null
+        val pv = pages[pager.currentItem] ?: return null
+        val a = IntArray(2); val b = IntArray(2)
+        pv.getLocationOnScreen(a); getLocationOnScreen(b)
+        val fx = lastX + b[0] - a[0]
+        val fy = lastY + b[1] - a[1]
+        val cx = Math.round(fx / pv.cellW() - item.sx / 2f).coerceIn(0, prefs.gridCols - item.sx)
+        val cy = Math.round(fy / pv.cellH() - item.sy / 2f).coerceIn(0, prefs.gridRows - item.sy)
+        return intArrayOf(pager.currentItem, cx, cy)
+    }
+
+    private fun moveDrag() {
+        val item = dragItem ?: return
+        val g = ghost ?: return
+        g.translationX = lastX - g.layoutParams.width / 2f
+        g.translationY = lastY - g.layoutParams.height / 2f
+        val h = highlight ?: return
+        val t = dragTarget()
+        val pv = pages[pager.currentItem]
+        if (t == null || pv == null || overRemove()) {
+            h.visibility = View.GONE
+            removeBar.alpha = if (overRemove()) 1f else 0.7f
+        } else {
+            removeBar.alpha = 0.7f
+            val a = IntArray(2); val b = IntArray(2)
+            pv.getLocationOnScreen(a); getLocationOnScreen(b)
+            val lp = h.layoutParams
+            lp.width = (pv.cellW() * item.sx).toInt(); lp.height = (pv.cellH() * item.sy).toInt()
+            h.layoutParams = lp
+            h.translationX = a[0] - b[0] + t[1] * pv.cellW()
+            h.translationY = a[1] - b[1] + t[2] * pv.cellH()
+            h.setBackgroundColor(if (store.isFree(t[0], t[1], t[2], item.sx, item.sy, item)) 0x55FFFFFF else 0x55FF4040)
+            h.visibility = View.VISIBLE
+        }
+        val side = if (lastX < dp(36)) -1 else if (lastX > width - dp(36)) 1 else 0
+        if (side != edgeSide) {
+            removeCallbacks(edgeRun)
+            edgeSide = side
+            if (side != 0) postDelayed(edgeRun, 500)
+        }
+    }
+
+    private fun endDrag(drop: Boolean) {
+        val item = dragItem ?: return
+        removeCallbacks(edgeRun)
+        edgeSide = 0
+        if (drop) {
+            if (overRemove()) {
+                if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
+                store.items.remove(item)
+                store.save()
+            } else {
+                val t = dragTarget()
+                if (t != null && store.isFree(t[0], t[1], t[2], item.sx, item.sy, item)) {
+                    item.page = t[0]; item.x = t[1]; item.y = t[2]
+                    store.save()
+                }
+            }
+        }
+        ghost?.let { removeView(it) }
+        highlight?.let { removeView(it) }
+        removeView(removeBar)
+        ghost = null; highlight = null; dragView = null; dragItem = null
+        pages.values.forEach { it.render() }
+    }
+
     // ---- placing something chosen in the app list ----
 
     private val tapSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
@@ -273,6 +390,22 @@ class GridHome(
     private var ignoreGesture = false
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        lastX = ev.x; lastY = ev.y
+        if (dragItem != null) {
+            if (needCancel) {
+                needCancel = false
+                val c = MotionEvent.obtain(ev)
+                c.action = MotionEvent.ACTION_CANCEL
+                super.dispatchTouchEvent(c)
+                c.recycle()
+            }
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> moveDrag()
+                MotionEvent.ACTION_UP -> endDrag(true)
+                MotionEvent.ACTION_CANCEL -> endDrag(false)
+            }
+            return true
+        }
         if (placing()) {
             val inPager = ev.y >= pager.top && ev.y <= pager.bottom &&
                 !(strip.visibility == View.VISIBLE && strip.hitsStrip(ev.x - strip.left, ev.y - strip.top))
@@ -391,7 +524,8 @@ class GridHome(
                     widgetItemAt(ev.x, ev.y)?.let { item ->
                         val r = Runnable {
                             widgetLongPressFired = true
-                            confirmRemove(item)
+                            val v = (0 until childCount).map { getChildAt(it) }.firstOrNull { it.tag === item }
+                            if (v != null) startDrag(item, v) else confirmRemove(item)
                         }
                         widgetLongPress = r
                         postDelayed(r, android.view.ViewConfiguration.getLongPressTimeout().toLong())
@@ -501,7 +635,7 @@ class GridHome(
             }
             col.contentDescription = item.label
             col.setOnClickListener { viewModel.selectedApp(model, Constants.FLAG_LAUNCH_APP) }
-            col.setOnLongClickListener { confirmRemove(item); true }
+            col.setOnLongClickListener { startDrag(item, col); true }
             return col
         }
 
