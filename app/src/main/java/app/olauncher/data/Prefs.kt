@@ -20,6 +20,17 @@ class Prefs(context: Context) {
     private val TAP_MIN_WIDTH = "TAP_MIN_WIDTH"
     private val DRAWER_DISPLAY = "DRAWER_DISPLAY"
     private val ICON_PACK = "ICON_PACK"
+    private val HOME_STYLE = "HOME_STYLE"
+    private val GRID_COLS = "GRID_COLS"
+    private val GRID_ROWS = "GRID_ROWS"
+    private val GRID_ICON_DP = "GRID_ICON_DP"
+    private val GRID_LABELS = "GRID_LABELS"
+    private val DOCK_ENABLED = "DOCK_ENABLED"
+    private val DOCK_SLOTS = "DOCK_SLOTS"
+    private val HOME_PAGES = "HOME_PAGES"
+    private val SWIPE_UP_LIST = "SWIPE_UP_LIST"
+    private val EDGE_STRIP_HOME = "EDGE_STRIP_HOME"
+    private val GRID_LAYOUT = "GRID_LAYOUT"
     private val SCRUBBER_BOTTOM = "SCRUBBER_BOTTOM"
     private val AUTO_SHOW_KEYBOARD = "AUTO_SHOW_KEYBOARD"
     private val KEYBOARD_MESSAGE = "KEYBOARD_MESSAGE"
@@ -164,6 +175,52 @@ class Prefs(context: Context) {
     var dailyWallpaperUrl: String
         get() = prefs.getString(DAILY_WALLPAPER_URL, "").toString()
         set(value) = prefs.edit { putString(DAILY_WALLPAPER_URL, value).apply() }
+
+    // 0 = classic text home, 1 = grid home with pages, dock and widgets
+    var homeStyle: Int
+        get() = prefs.getInt(HOME_STYLE, 0)
+        set(value) = prefs.edit { putInt(HOME_STYLE, value).apply() }
+
+    var gridCols: Int
+        get() = prefs.getInt(GRID_COLS, 5)
+        set(value) = prefs.edit { putInt(GRID_COLS, value).apply() }
+
+    var gridRows: Int
+        get() = prefs.getInt(GRID_ROWS, 6)
+        set(value) = prefs.edit { putInt(GRID_ROWS, value).apply() }
+
+    var gridIconDp: Int
+        get() = prefs.getInt(GRID_ICON_DP, 52)
+        set(value) = prefs.edit { putInt(GRID_ICON_DP, value).apply() }
+
+    var gridLabels: Boolean
+        get() = prefs.getBoolean(GRID_LABELS, true)
+        set(value) = prefs.edit { putBoolean(GRID_LABELS, value).apply() }
+
+    var dockEnabled: Boolean
+        get() = prefs.getBoolean(DOCK_ENABLED, true)
+        set(value) = prefs.edit { putBoolean(DOCK_ENABLED, value).apply() }
+
+    var dockSlots: Int
+        get() = prefs.getInt(DOCK_SLOTS, 5)
+        set(value) = prefs.edit { putInt(DOCK_SLOTS, value).apply() }
+
+    var homePages: Int
+        get() = prefs.getInt(HOME_PAGES, 2)
+        set(value) = prefs.edit { putInt(HOME_PAGES, value).apply() }
+
+    var swipeUpOpensList: Boolean
+        get() = prefs.getBoolean(SWIPE_UP_LIST, true)
+        set(value) = prefs.edit { putBoolean(SWIPE_UP_LIST, value).apply() }
+
+    var edgeStripOnHome: Boolean
+        get() = prefs.getBoolean(EDGE_STRIP_HOME, true)
+        set(value) = prefs.edit { putBoolean(EDGE_STRIP_HOME, value).apply() }
+
+    // JSON of everything placed on the grid home (see GridStore); lives here so backups include it
+    var gridLayout: String
+        get() = prefs.getString(GRID_LAYOUT, "").toString()
+        set(value) = prefs.edit { putString(GRID_LAYOUT, value).apply() }
 
     // Package name of the chosen icon pack, empty for the system icons
     var iconPack: String

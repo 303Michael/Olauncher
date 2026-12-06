@@ -47,6 +47,7 @@ class WaveSideBar @JvmOverloads constructor(
     var topPercent = 30
     var bottomPercent = 90
     var onLetterSelected: ((String) -> Unit)? = null
+    var onReleased: (() -> Unit)? = null
     var onRangeChanged: ((top: Int, bottom: Int) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
@@ -203,6 +204,7 @@ class WaveSideBar @JvmOverloads constructor(
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPressRunnable)
+                if (event.actionMasked == MotionEvent.ACTION_UP && !longPressed && selected >= 0) onReleased?.invoke()
                 touchY = -1f
                 selected = -1
                 invalidate()
@@ -245,6 +247,11 @@ class WaveSideBar @JvmOverloads constructor(
         // Consume everything while editing so the list underneath doesn't scroll.
         return true
     }
+
+    val isEditing get() = editMode
+
+    fun hitsStrip(x: Float, y: Float) =
+        x >= stripLeft() && x <= stripRight() && y >= stripTop() && y <= stripBottom()
 
     private fun update(y: Float) {
         touchY = min(max(y, stripTop()), stripBottom())

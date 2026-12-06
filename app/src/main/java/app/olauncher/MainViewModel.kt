@@ -41,6 +41,11 @@ import java.util.concurrent.TimeUnit
 
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
+
+    // Grid home: where a picked app should land. Held here because the home view is
+    // destroyed while the app list is open.
+    var pendingPick: AppModel? = null
+    var pendingTarget: IntArray? = null // page, x, y
     private val appContext by lazy { application.applicationContext }
     private val prefs = Prefs(appContext)
 
@@ -81,6 +86,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     else -> {}
                 }
             }
+
+            Constants.FLAG_PICK_GRID, Constants.FLAG_PICK_DOCK -> pendingPick = appModel
 
             Constants.FLAG_HIDDEN_APPS -> {
                 if (appModel is AppModel.App) {

@@ -1,0 +1,499 @@
+package app.olauncher.ui
+
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.Context
+import android.content.Intent
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.ViewPager2
+import app.olauncher.MainViewModel
+import app.olauncher.R
+import app.olauncher.data.AppModel
+import app.olauncher.data.Constants
+import app.olauncher.data.GridItem
+import app.olauncher.data.GridStore
+import app.olauncher.data.Prefs
+import app.olauncher.helper.getColorFromAttr
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
+
+/**
+ * The grid home: swipeable pages of apps and widgets, an optional dock, and an edge A-Z
+ * strip that opens the app list at a letter. Lives inside HomeFragment when Home style is Grid.
+ */
+class GridHome(
+    context: Context,
+    private val prefs: Prefs,
+    private val viewModel: MainViewModel,
+    private val host: AppWidgetHost,
+    private val cb: Callbacks,
+) : FrameLayout(context) {
+
+    interface Callbacks {
+        fun pickApp(flag: Int)
+        fun openAllApps()
+        fun openAppsAtLetter(letter: String)
+        fun openSettings()
+        fun launchBind(intent: Intent)
+        fun launchConfigure(intent: Intent)
+        fun swipeLeft()
+        fun swipeRight()
+        fun swipeDown()
+    }
+
+    private val store = GridStore(prefs)
+    private val awm = AppWidgetManager.getInstance(context)
+    private val density = resources.displayMetrics.density
+    private val textColor = context.getColorFromAttr(R.attr.primaryColor)
+    private val pages = HashMap<Int, PageView>()
+    private val pager = ViewPager2(context)
+    private val dots = TextView(context)
+    private val dockRow = LinearLayout(context)
+    private val strip = WaveSideBar(context)
+    private val content = LinearLayout(context)
+    private var lastLetter: String? = null
+
+    // Widget being added: its id and where it should go
+    private var pendingId = -1
+    private var pendingInfo: AppWidgetProviderInfo? = null
+    private var pendingCell = intArrayOf(0, 0, 0)
+
+    private fun dp(v: Int) = (v * density).toInt()
+
+    init {
+        content.orientation = LinearLayout.VERTICAL
+        pager.adapter = PageAdapter()
+        pager.offscreenPageLimit = 1
+        pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) = updateDots(position)
+        })
+        content.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        dots.gravity = Gravity.CENTER
+        dots.setTextColor(textColor)
+        dots.textSize = 12f
+        dots.alpha = 0.6f
+        content.addView(dots, LinearLayout.LayoutParams(-1, dp(20)))
+
+        dockRow.gravity = Gravity.CENTER
+        dockRow.setPadding(dp(12), dp(4), dp(12), dp(4))
+        dockRow.setOnLongClickListener { showDockMenu(); true }
+        content.addView(dockRow, LinearLayout.LayoutParams(-1, dp(72)))
+
+        addView(content, LayoutParams(-1, -1))
+
+        strip.topPercent = prefs.scrubberTop
+        strip.bottomPercent = prefs.scrubberBottom
+        strip.onRangeChanged = { t, b -> prefs.scrubberTop = t; prefs.scrubberBottom = b }
+        strip.onLetterSelected = { lastLetter = it }
+        strip.onReleased = { lastLetter?.let { cb.openAppsAtLetter(it) } }
+        strip.visibility = View.GONE
+        addView(strip, LayoutParams(dp(220), -1, Gravity.END))
+
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            content.setPadding(0, max(bars.top, dp(28)) + dp(12), 0, max(bars.bottom, dp(12)))
+            insets
+        }
+        content.setPadding(0, dp(40), 0, dp(16))
+
+        updateDots(0)
+        renderDock()
+    }
+
+    // ---- public hooks used by HomeFragment ----
+
+    fun setLetters(apps: List<AppModel>?) {
+        val letters = LinkedHashSet<String>()
+        for (app in apps.orEmpty()) {
+            if (app is AppModel.PrivateSpaceHeader) break
+            if (app.appLabel.isEmpty()) continue
+            val c = app.appLabel.first()
+            letters.add(if (c.isLetter()) c.uppercaseChar().toString() else "#")
+        }
+        strip.letters = letters.toList()
+        strip.visibility = if (prefs.edgeStripOnHome && letters.isNotEmpty()) View.VISIBLE else View.GONE
+    }
+
+    fun onResume() {
+        consumePendingPick()
+        renderDock()
+        pages.values.forEach { it.render() }
+    }
+
+    fun onBindResult(ok: Boolean) {
+        val info = pendingInfo
+        if (ok && info != null) configureOrFinish(info) else if (pendingId != -1) host.deleteAppWidgetId(pendingId)
+    }
+
+    fun onConfigureResult(ok: Boolean) {
+        if (ok) finishWidget() else if (pendingId != -1) host.deleteAppWidgetId(pendingId)
+    }
+
+    private fun consumePendingPick() {
+        val app = viewModel.pendingPick ?: return
+        viewModel.pendingPick = null
+        val target = viewModel.pendingTarget ?: return
+        viewModel.pendingTarget = null
+        if (target[0] < 0) {
+            store.dock.add(GridItem.fromApp(app))
+        } else {
+            val spot = store.findFree(target[0], 1, 1, target[1], target[2])
+            if (spot == null) {
+                Toast.makeText(context, R.string.grid_no_room, Toast.LENGTH_SHORT).show()
+                return
+            }
+            store.items.add(GridItem.fromApp(app, target[0], spot[0], spot[1]))
+        }
+        store.save()
+    }
+
+    // ---- gestures: swipe up/down, and left/right when there is a single page ----
+
+    private var downX = 0f
+    private var downY = 0f
+    private var ignoreGesture = false
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = ev.x; downY = ev.y
+                ignoreGesture = strip.isEditing ||
+                    (strip.visibility == View.VISIBLE && strip.hitsStrip(ev.x - strip.left, ev.y - strip.top)) ||
+                    pages[pager.currentItem]?.widgetAt(ev.x, ev.y - pager.top) == true
+            }
+
+            MotionEvent.ACTION_UP -> if (!ignoreGesture) {
+                val dx = ev.x - downX
+                val dy = ev.y - downY
+                val far = dp(80)
+                if (abs(dy) > far && abs(dy) > abs(dx) * 1.5f) {
+                    if (dy < 0) { if (prefs.swipeUpOpensList) cb.openAllApps() } else cb.swipeDown()
+                } else if (prefs.homePages == 1 && abs(dx) > far && abs(dx) > abs(dy) * 1.5f) {
+                    if (dx < 0) cb.swipeLeft() else cb.swipeRight()
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    // ---- pages ----
+
+    private fun updateDots(current: Int) {
+        val n = prefs.homePages
+        dots.text = if (n > 1) (0 until n).joinToString("  ") { if (it == current) "●" else "○" } else ""
+    }
+
+    private inner class PageAdapter : RecyclerView.Adapter<PageAdapter.VH>() {
+        inner class VH(val page: PageView) : RecyclerView.ViewHolder(page)
+
+        override fun getItemCount() = prefs.homePages
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val p = PageView()
+            p.layoutParams = ViewGroup.LayoutParams(-1, -1)
+            return VH(p)
+        }
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            holder.page.index = position
+            pages[position] = holder.page
+            holder.page.render()
+        }
+
+        override fun onViewRecycled(holder: VH) {
+            if (pages[holder.page.index] === holder.page) pages.remove(holder.page.index)
+        }
+    }
+
+    private inner class PageView : ViewGroup(context) {
+        var index = 0
+        private var touchX = 0f
+        private var touchY = 0f
+        private val lastWidgetSize = HashMap<Int, Pair<Int, Int>>()
+        private val hint = TextView(context).apply {
+            setText(R.string.grid_empty_hint)
+            setTextColor(textColor)
+            alpha = 0.5f
+            gravity = Gravity.CENTER
+            textSize = 14f
+        }
+
+        private val cols get() = prefs.gridCols
+        private val rows get() = prefs.gridRows
+        fun cellW() = width.toFloat() / cols
+        fun cellH() = height.toFloat() / rows
+
+        init {
+            setOnLongClickListener {
+                val cx = (touchX / cellW()).toInt().coerceIn(0, cols - 1)
+                val cy = (touchY / cellH()).toInt().coerceIn(0, rows - 1)
+                showPageMenu(index, cx, cy)
+                true
+            }
+        }
+
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                touchX = ev.x; touchY = ev.y
+            }
+            return false
+        }
+
+        fun widgetAt(x: Float, y: Float): Boolean {
+            for (i in 0 until childCount) {
+                val c = getChildAt(i)
+                if (c is AppWidgetHostView && x >= c.left && x <= c.right && y >= c.top && y <= c.bottom) return true
+            }
+            return false
+        }
+
+        fun render() {
+            removeAllViews()
+            val visible = store.items.filter {
+                it.page == index && it.x + it.sx <= cols && it.y + it.sy <= rows
+            }
+            for (item in visible) {
+                val v = if (item.type == "widget") widgetView(item) else appView(item)
+                if (v != null) addView(v)
+            }
+            hint.visibility = if (childCount == 0) View.VISIBLE else View.GONE
+            addView(hint)
+            requestLayout()
+        }
+
+        override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+            val w = MeasureSpec.getSize(widthSpec)
+            val h = MeasureSpec.getSize(heightSpec)
+            setMeasuredDimension(w, h)
+            for (i in 0 until childCount) {
+                val c = getChildAt(i)
+                val item = c.tag as? GridItem
+                if (item == null) {
+                    c.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST))
+                } else {
+                    c.measure(
+                        MeasureSpec.makeMeasureSpec((cellW() * item.sx).toInt(), MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec((cellH() * item.sy).toInt(), MeasureSpec.EXACTLY),
+                    )
+                }
+            }
+        }
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            for (i in 0 until childCount) {
+                val c = getChildAt(i)
+                val item = c.tag as? GridItem
+                if (item == null) {
+                    val x = (width - c.measuredWidth) / 2
+                    val y = (height - c.measuredHeight) / 2
+                    c.layout(x, y, x + c.measuredWidth, y + c.measuredHeight)
+                } else {
+                    val x = (cellW() * item.x).toInt()
+                    val y = (cellH() * item.y).toInt()
+                    c.layout(x, y, x + c.measuredWidth, y + c.measuredHeight)
+                    if (c is AppWidgetHostView) {
+                        val size = Pair((c.measuredWidth / density).toInt(), (c.measuredHeight / density).toInt())
+                        if (lastWidgetSize[item.widgetId] != size) {
+                            lastWidgetSize[item.widgetId] = size
+                            c.updateAppWidgetSize(null, size.first, size.second, size.first, size.second)
+                        }
+                    }
+                }
+            }
+        }
+
+        private fun appView(item: GridItem): View {
+            val model = item.toAppModel(context)
+            val col = LinearLayout(context)
+            col.orientation = LinearLayout.VERTICAL
+            col.gravity = Gravity.CENTER
+            col.tag = item
+            val icon = ImageView(context)
+            icon.setImageDrawable(AppIcons.load(context, model))
+            col.addView(icon, LinearLayout.LayoutParams(dp(prefs.gridIconDp), dp(prefs.gridIconDp)))
+            if (prefs.gridLabels) {
+                val label = TextView(context)
+                label.text = item.label
+                label.setTextColor(textColor)
+                label.textSize = 11f
+                label.maxLines = 1
+                label.ellipsize = android.text.TextUtils.TruncateAt.END
+                label.gravity = Gravity.CENTER
+                label.setPadding(dp(2), dp(2), dp(2), 0)
+                col.addView(label, LinearLayout.LayoutParams(-2, -2))
+            }
+            col.contentDescription = item.label
+            col.setOnClickListener { viewModel.selectedApp(model, Constants.FLAG_LAUNCH_APP) }
+            col.setOnLongClickListener { confirmRemove(item); true }
+            return col
+        }
+
+        private fun widgetView(item: GridItem): View? {
+            val info = awm.getAppWidgetInfo(item.widgetId) ?: return null
+            val hv = host.createView(context.applicationContext, item.widgetId, info)
+            hv.setAppWidget(item.widgetId, info)
+            hv.tag = item
+            hv.setOnLongClickListener { confirmRemove(item); true }
+            return hv
+        }
+    }
+
+    // ---- dock ----
+
+    private fun renderDock() {
+        dockRow.removeAllViews()
+        dockRow.visibility = if (prefs.dockEnabled) View.VISIBLE else View.GONE
+        if (!prefs.dockEnabled) return
+        for (item in store.dock.take(prefs.dockSlots)) {
+            val model = item.toAppModel(context)
+            val icon = ImageView(context)
+            icon.setImageDrawable(AppIcons.load(context, model))
+            icon.contentDescription = item.label
+            icon.setOnClickListener { viewModel.selectedApp(model, Constants.FLAG_LAUNCH_APP) }
+            icon.setOnLongClickListener { confirmRemove(item, fromDock = true); true }
+            dockRow.addView(icon, LinearLayout.LayoutParams(0, dp(prefs.gridIconDp), 1f))
+        }
+    }
+
+    // ---- menus ----
+
+    private fun showPageMenu(page: Int, x: Int, y: Int) {
+        val labels = mutableListOf(
+            context.getString(R.string.grid_add_app),
+            context.getString(R.string.grid_add_widget),
+            context.getString(R.string.grid_all_apps),
+            context.getString(R.string.grid_settings),
+        )
+        AlertDialog.Builder(context).setItems(labels.toTypedArray()) { _, which ->
+            when (which) {
+                0 -> {
+                    viewModel.pendingTarget = intArrayOf(page, x, y)
+                    cb.pickApp(Constants.FLAG_PICK_GRID)
+                }
+                1 -> showWidgetPicker(page, x, y)
+                2 -> cb.openAllApps()
+                3 -> cb.openSettings()
+            }
+        }.show()
+    }
+
+    private fun showDockMenu() {
+        val labels = arrayOf(
+            context.getString(R.string.grid_add_to_dock),
+            context.getString(R.string.grid_all_apps),
+            context.getString(R.string.grid_settings),
+        )
+        AlertDialog.Builder(context).setItems(labels) { _, which ->
+            when (which) {
+                0 -> {
+                    if (store.dock.size >= prefs.dockSlots) {
+                        Toast.makeText(context, R.string.grid_dock_full, Toast.LENGTH_SHORT).show()
+                    } else {
+                        viewModel.pendingTarget = intArrayOf(-1, 0, 0)
+                        cb.pickApp(Constants.FLAG_PICK_DOCK)
+                    }
+                }
+                1 -> cb.openAllApps()
+                2 -> cb.openSettings()
+            }
+        }.show()
+    }
+
+    private fun confirmRemove(item: GridItem, fromDock: Boolean = false) {
+        AlertDialog.Builder(context)
+            .setItems(arrayOf(context.getString(R.string.grid_remove))) { _, _ ->
+                if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
+                if (fromDock) store.dock.remove(item) else store.items.remove(item)
+                store.save()
+                renderDock()
+                pages.values.forEach { it.render() }
+            }.show()
+    }
+
+    // ---- widgets ----
+
+    private fun showWidgetPicker(page: Int, x: Int, y: Int) {
+        val pm = context.packageManager
+        val providers = awm.installedProviders
+            .filter { it.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 }
+            .sortedBy { it.loadLabel(pm).lowercase() }
+        val labels = providers.map {
+            val app = try { pm.getApplicationLabel(pm.getApplicationInfo(it.provider.packageName, 0)) } catch (_: Exception) { "" }
+            "${it.loadLabel(pm)}  ·  $app"
+        }.toTypedArray()
+        AlertDialog.Builder(context)
+            .setTitle(R.string.grid_add_widget)
+            .setItems(labels) { _, which -> startAddWidget(providers[which], page, x, y) }
+            .show()
+    }
+
+    private fun startAddWidget(info: AppWidgetProviderInfo, page: Int, x: Int, y: Int) {
+        val id = host.allocateAppWidgetId()
+        pendingId = id; pendingInfo = info; pendingCell = intArrayOf(page, x, y)
+        if (awm.bindAppWidgetIdIfAllowed(id, info.provider)) {
+            configureOrFinish(info)
+        } else {
+            cb.launchBind(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+            })
+        }
+    }
+
+    private fun configureOrFinish(info: AppWidgetProviderInfo) {
+        val configure = info.configure
+        if (configure == null) {
+            finishWidget()
+            return
+        }
+        try {
+            cb.launchConfigure(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
+                component = configure
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingId)
+            })
+        } catch (e: Exception) {
+            finishWidget() // some widgets can't be set up by a third-party home; keep their defaults
+        }
+    }
+
+    private fun finishWidget() {
+        val info = pendingInfo ?: return
+        val page = pages[pendingCell[0]]
+        val cw = page?.cellW()?.takeIf { it > 0 } ?: (resources.displayMetrics.widthPixels / prefs.gridCols.toFloat())
+        val ch = page?.cellH()?.takeIf { it > 0 } ?: (resources.displayMetrics.heightPixels * 0.7f / prefs.gridRows)
+        val sx = ceil(info.minWidth / cw).toInt().coerceIn(1, prefs.gridCols)
+        val sy = ceil(info.minHeight / ch).toInt().coerceIn(1, prefs.gridRows)
+        val spot = store.findFree(pendingCell[0], sx, sy, pendingCell[1], pendingCell[2])
+        if (spot == null) {
+            host.deleteAppWidgetId(pendingId)
+            Toast.makeText(context, R.string.grid_no_room, Toast.LENGTH_SHORT).show()
+            return
+        }
+        store.items.add(
+            GridItem(
+                type = "widget", page = pendingCell[0], x = spot[0], y = spot[1], sx = sx, sy = sy,
+                pkg = info.provider.packageName, widgetId = pendingId,
+            )
+        )
+        store.save()
+        pages.values.forEach { it.render() }
+        pendingId = -1
+        pendingInfo = null
+    }
+}

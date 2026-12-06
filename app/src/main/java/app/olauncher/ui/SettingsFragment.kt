@@ -15,6 +15,7 @@ import android.view.LayoutInflater
 import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.bundleOf
@@ -90,6 +91,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         binding.tapWidthValue.text = prefs.tapMinWidthDp.toString()
         populateDrawerDisplay()
         populateIconPack()
+        populateHomeGridSettings()
         populateBoldFont()
         populateAlignment()
         populateStatusBar()
@@ -322,6 +324,96 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             Toast.makeText(requireContext(), getString(R.string.backup_saved, name), Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(requireContext(), R.string.backup_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // Grid home settings, built in code: one tappable row per setting
+    private fun populateHomeGridSettings() {
+        val box = binding.homeGridSettings
+        box.removeAllViews()
+        val ctx = requireContext()
+        val color = ctx.getColorFromAttr(R.attr.primaryColor)
+        fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+        fun row(@androidx.annotation.StringRes label: Int, value: () -> String, onTap: (TextView) -> Unit) {
+            val frame = android.widget.FrameLayout(ctx)
+            val title = TextView(ctx, null, 0, R.style.TextSmall).apply {
+                setText(label)
+                setTextColor(color)
+                setPadding(0, dp(8), 0, dp(8))
+            }
+            frame.addView(title, android.widget.FrameLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+            val v = TextView(ctx, null, 0, R.style.TextSmallBold).apply {
+                text = value()
+                setPadding(dp(24), dp(8), dp(8), dp(8))
+                setOnClickListener { onTap(this) }
+            }
+            frame.addView(v, android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.END or android.view.Gravity.BOTTOM).apply { marginEnd = dp(4) })
+            box.addView(frame, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12); bottomMargin = dp(4) })
+        }
+
+        fun onOff(b: Boolean) = getString(if (b) R.string.on else R.string.off)
+        fun stepper(@androidx.annotation.StringRes title: Int, get: () -> Int, set: (Int) -> Unit, min: Int, max: Int, step: Int, tv: TextView) {
+            var current: DialogTextSizeBinding? = null
+            val dialog = ctx.createDialog(title, R.string.okay) { container ->
+                DialogTextSizeBinding.inflate(layoutInflater, container, false).also { current = it }.root
+            }
+            current?.apply {
+                textSizeCurrent.text = get().toString()
+                val change = { delta: Int ->
+                    val value = (get() + delta).coerceIn(min, max)
+                    set(value)
+                    textSizeCurrent.text = value.toString()
+                    tv.text = value.toString()
+                }
+                textSizeMinus.setOnClickListener { change(-step) }
+                textSizePlus.setOnClickListener { change(step) }
+            }
+            showDialog(dialog)
+        }
+
+        row(R.string.home_style, { getString(if (prefs.homeStyle == 1) R.string.home_style_grid else R.string.home_style_classic) }) {
+            prefs.homeStyle = if (prefs.homeStyle == 1) 0 else 1
+            it.text = getString(if (prefs.homeStyle == 1) R.string.home_style_grid else R.string.home_style_classic)
+        }
+        row(R.string.home_pages, { prefs.homePages.toString() }) {
+            stepper(R.string.home_pages, { prefs.homePages }, { v -> prefs.homePages = v }, 1, 6, 1, it)
+        }
+        row(R.string.grid_columns, { prefs.gridCols.toString() }) {
+            stepper(R.string.grid_columns, { prefs.gridCols }, { v -> prefs.gridCols = v }, 3, 7, 1, it)
+        }
+        row(R.string.grid_rows, { prefs.gridRows.toString() }) {
+            stepper(R.string.grid_rows, { prefs.gridRows }, { v -> prefs.gridRows = v }, 3, 9, 1, it)
+        }
+        row(R.string.grid_icon_size, { prefs.gridIconDp.toString() }) {
+            stepper(R.string.grid_icon_size, { prefs.gridIconDp }, { v -> prefs.gridIconDp = v }, 32, 80, 4, it)
+        }
+        row(R.string.grid_labels, { onOff(prefs.gridLabels) }) {
+            prefs.gridLabels = !prefs.gridLabels
+            it.text = onOff(prefs.gridLabels)
+        }
+        row(R.string.dock_enabled, { onOff(prefs.dockEnabled) }) {
+            prefs.dockEnabled = !prefs.dockEnabled
+            it.text = onOff(prefs.dockEnabled)
+        }
+        row(R.string.dock_slots, { prefs.dockSlots.toString() }) {
+            stepper(R.string.dock_slots, { prefs.dockSlots }, { v -> prefs.dockSlots = v }, 3, 7, 1, it)
+        }
+        row(R.string.swipe_up_list, { onOff(prefs.swipeUpOpensList) }) {
+            if (prefs.swipeUpOpensList && !prefs.edgeStripOnHome) {
+                Toast.makeText(ctx, R.string.keep_one_access, Toast.LENGTH_SHORT).show()
+            } else {
+                prefs.swipeUpOpensList = !prefs.swipeUpOpensList
+                it.text = onOff(prefs.swipeUpOpensList)
+            }
+        }
+        row(R.string.edge_strip, { onOff(prefs.edgeStripOnHome) }) {
+            if (prefs.edgeStripOnHome && !prefs.swipeUpOpensList) {
+                Toast.makeText(ctx, R.string.keep_one_access, Toast.LENGTH_SHORT).show()
+            } else {
+                prefs.edgeStripOnHome = !prefs.edgeStripOnHome
+                it.text = onOff(prefs.edgeStripOnHome)
+            }
         }
     }
 

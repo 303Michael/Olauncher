@@ -235,7 +235,7 @@ class AppDrawerAdapter(
     // Insert an A-Z section header before each new first letter. Only the main
     // launch list gets headers, and none go into the Private Space section.
     private fun withLetterHeaders(apps: MutableList<AppModel>): MutableList<AppModel> {
-        if (flag != Constants.FLAG_LAUNCH_APP) return apps
+        if (flag != Constants.FLAG_LAUNCH_APP && flag != Constants.FLAG_PICK_GRID && flag != Constants.FLAG_PICK_DOCK) return apps
         val result = mutableListOf<AppModel>()
         var lastLetter: String? = null
         var inPrivateSpace = false

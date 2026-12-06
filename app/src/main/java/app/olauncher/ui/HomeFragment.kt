@@ -1,8 +1,11 @@
 package app.olauncher.ui
 
 import android.app.admin.DevicePolicyManager
+import android.app.Activity
+import android.appwidget.AppWidgetHost
 import android.content.Context
 import android.content.Intent
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.pm.LauncherApps
 import android.content.res.Configuration
 import android.os.BatteryManager
@@ -57,9 +60,59 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
 
+    // Grid home (pages, dock, widgets). Null while the classic text home is in use.
+    private var gridHome: GridHome? = null
+    private val appWidgetHost by lazy { AppWidgetHost(requireContext().applicationContext, 1024) }
+
+    // Registered here (not inside GridHome) so the results survive the home view being rebuilt
+    private val bindLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        gridHome?.onBindResult(it.resultCode == Activity.RESULT_OK)
+    }
+    private val configureLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        gridHome?.onConfigureResult(it.resultCode == Activity.RESULT_OK)
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentHomeBinding.inflate(inflater, container, false)
+        val homePrefs = Prefs(requireContext())
+        if (homePrefs.homeStyle == 1) {
+            // The classic views stay inflated but detached, so the shared code keeps working
+            val vm = ViewModelProvider(requireActivity())[MainViewModel::class.java]
+            val grid = GridHome(requireContext(), homePrefs, vm, appWidgetHost, gridCallbacks())
+            gridHome = grid
+            return grid
+        }
+        gridHome = null
         return binding.root
+    }
+
+    private fun gridCallbacks() = object : GridHome.Callbacks {
+        override fun pickApp(flag: Int) = showAppList(flag)
+        override fun openAllApps() = showAppList(Constants.FLAG_LAUNCH_APP)
+        override fun openAppsAtLetter(letter: String) = showAppList(Constants.FLAG_LAUNCH_APP, letter = letter)
+        override fun openSettings() {
+            try {
+                findNavController().navigate(R.id.action_mainFragment_to_settingsFragment)
+                viewModel.firstOpen(false)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+        override fun launchBind(intent: Intent) = bindLauncher.launch(intent)
+        override fun launchConfigure(intent: Intent) = configureLauncher.launch(intent)
+        override fun swipeLeft() = openSwipeLeftApp()
+        override fun swipeRight() = openSwipeRightApp()
+        override fun swipeDown() = expandNotificationDrawer(requireContext())
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (gridHome != null) appWidgetHost.startListening()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (gridHome != null) appWidgetHost.stopListening()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -73,13 +126,17 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
         initObservers()
         setHomeAlignment(prefs.homeAlignment)
-        initSwipeTouchListener()
+        if (gridHome == null) {
+            initSwipeTouchListener()
+        } else {
+            viewModel.appList.observe(viewLifecycleOwner) { gridHome?.setLetters(it) }
+        }
         initClickListeners()
     }
 
     override fun onResume() {
         super.onResume()
-        populateHomeScreen(false)
+        if (gridHome != null) gridHome?.onResume() else populateHomeScreen(false)
         viewModel.isOlauncherDefault()
         if (prefs.showStatusBar) showStatusBar()
         else hideStatusBar()
@@ -535,14 +592,15 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         )
     }
 
-    private fun showAppList(flag: Int, rename: Boolean = false, includeHiddenApps: Boolean = false) {
+    private fun showAppList(flag: Int, rename: Boolean = false, includeHiddenApps: Boolean = false, letter: String? = null) {
         viewModel.getAppList(includeHiddenApps)
         try {
             findNavController().navigate(
                 R.id.action_mainFragment_to_appListFragment,
                 bundleOf(
                     Constants.Key.FLAG to flag,
-                    Constants.Key.RENAME to rename
+                    Constants.Key.RENAME to rename,
+                    Constants.Key.LETTER to letter
                 )
             )
         } catch (e: Exception) {
@@ -724,6 +782,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
     override fun onDestroyView() {
         super.onDestroyView()
+        gridHome = null
         _binding = null
     }
 }

@@ -1,0 +1,121 @@
+package app.olauncher.data
+
+import android.content.Context
+import app.olauncher.helper.getUserHandleFromString
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** One thing on the grid home: an app, a pinned shortcut, or a widget. */
+data class GridItem(
+    val type: String, // "app", "shortcut" or "widget"
+    var page: Int = 0,
+    var x: Int = 0,
+    var y: Int = 0,
+    var sx: Int = 1,
+    var sy: Int = 1,
+    val pkg: String = "",
+    val cls: String = "",
+    val user: String = "",
+    val label: String = "",
+    val shortcutId: String = "",
+    val widgetId: Int = -1,
+) {
+    fun toJson() = JSONObject().apply {
+        put("t", type); put("p", page); put("x", x); put("y", y); put("sx", sx); put("sy", sy)
+        put("pkg", pkg); put("cls", cls); put("user", user); put("label", label)
+        put("sid", shortcutId); put("wid", widgetId)
+    }
+
+    fun toAppModel(context: Context): AppModel =
+        if (type == "shortcut")
+            AppModel.PinnedShortcut(label, null, pkg, shortcutId, false, getUserHandleFromString(context, user))
+        else
+            AppModel.App(label, null, pkg, cls.ifEmpty { null }, false, getUserHandleFromString(context, user))
+
+    companion object {
+        fun fromJson(o: JSONObject) = GridItem(
+            type = o.optString("t"), page = o.optInt("p"), x = o.optInt("x"), y = o.optInt("y"),
+            sx = o.optInt("sx", 1), sy = o.optInt("sy", 1), pkg = o.optString("pkg"),
+            cls = o.optString("cls"), user = o.optString("user"), label = o.optString("label"),
+            shortcutId = o.optString("sid"), widgetId = o.optInt("wid", -1),
+        )
+
+        fun fromApp(app: AppModel, page: Int = 0, x: Int = 0, y: Int = 0) = GridItem(
+            type = if (app is AppModel.PinnedShortcut) "shortcut" else "app",
+            page = page, x = x, y = y, pkg = app.appPackage,
+            cls = (app as? AppModel.App)?.activityClassName.orEmpty(),
+            user = app.user.toString(), label = app.appLabel,
+            shortcutId = (app as? AppModel.PinnedShortcut)?.shortcutId.orEmpty(),
+        )
+    }
+}
+
+/**
+ * Everything placed on the grid home, stored as JSON in the main prefs file so backup and
+ * restore include it. Items on pages or cells outside the current settings are kept, only hidden.
+ */
+class GridStore(private val prefs: Prefs) {
+    val items = mutableListOf<GridItem>()
+    val dock = mutableListOf<GridItem>()
+
+    init {
+        load()
+    }
+
+    private fun load() {
+        val raw = prefs.gridLayout
+        if (raw.isBlank()) {
+            // First run: start the dock from the classic home apps
+            for (i in 1..4) {
+                val pkg = prefs.getAppPackage(i)
+                if (pkg.isEmpty()) continue
+                dock.add(
+                    GridItem(
+                        type = if (prefs.getIsShortcut(i)) "shortcut" else "app",
+                        pkg = pkg, cls = prefs.getAppActivityClassName(i), user = prefs.getAppUser(i),
+                        label = prefs.getAppName(i), shortcutId = prefs.getShortcutId(i),
+                    )
+                )
+            }
+            save()
+            return
+        }
+        try {
+            val root = JSONObject(raw)
+            val a = root.optJSONArray("items") ?: JSONArray()
+            for (i in 0 until a.length()) items.add(GridItem.fromJson(a.getJSONObject(i)))
+            val d = root.optJSONArray("dock") ?: JSONArray()
+            for (i in 0 until d.length()) dock.add(GridItem.fromJson(d.getJSONObject(i)))
+        } catch (_: Exception) {
+            items.clear(); dock.clear()
+        }
+    }
+
+    fun save() {
+        val root = JSONObject()
+        root.put("items", JSONArray(items.map { it.toJson() }))
+        root.put("dock", JSONArray(dock.map { it.toJson() }))
+        prefs.gridLayout = root.toString()
+    }
+
+    /** First free spot of size sx by sy on a page, trying (startX, startY) first. */
+    fun findFree(page: Int, sx: Int, sy: Int, startX: Int, startY: Int): IntArray? {
+        val cols = prefs.gridCols
+        val rows = prefs.gridRows
+        if (sx > cols || sy > rows) return null
+        val taken = Array(rows) { BooleanArray(cols) }
+        for (it in items) {
+            if (it.page != page) continue
+            for (yy in it.y until minOf(rows, it.y + it.sy))
+                for (xx in it.x until minOf(cols, it.x + it.sx)) taken[yy][xx] = true
+        }
+        fun fits(x: Int, y: Int): Boolean {
+            if (x + sx > cols || y + sy > rows) return false
+            for (yy in y until y + sy) for (xx in x until x + sx) if (taken[yy][xx]) return false
+            return true
+        }
+        if (fits(startX, startY)) return intArrayOf(startX, startY)
+        for (y in 0 until rows) for (x in 0 until cols) if (fits(x, y)) return intArrayOf(x, y)
+        return null
+    }
+}

@@ -52,6 +52,7 @@ class AppDrawerFragment : BaseFragment() {
     private var currentPrivateSpaceAvailable: Boolean = false
 
     private val viewModel: MainViewModel by activityViewModels()
+    private var pendingLetter: String? = null
     private var _binding: FragmentAppDrawerBinding? = null
     private val binding get() = _binding!!
 
@@ -70,6 +71,7 @@ class AppDrawerFragment : BaseFragment() {
         arguments?.let {
             flag = it.getInt(Constants.Key.FLAG, Constants.FLAG_LAUNCH_APP)
             canRename = it.getBoolean(Constants.Key.RENAME, false)
+            pendingLetter = it.getString(Constants.Key.LETTER)
         }
 
         initViews()
@@ -268,6 +270,13 @@ class AppDrawerFragment : BaseFragment() {
                 val positions = adapter.letterPositions()
                 b.waveSideBar.letters = positions.keys.toList()
                 b.waveSideBar.visibility = if (positions.isEmpty()) View.GONE else View.VISIBLE
+                // Opened from the home edge strip: jump to the chosen letter, once
+                pendingLetter?.let { letter ->
+                    positions[letter]?.let { pos ->
+                        linearLayoutManager.scrollToPositionWithOffset(pos, 0)
+                        pendingLetter = null
+                    }
+                }
             }
         }
         binding.recyclerView.adapter = adapter

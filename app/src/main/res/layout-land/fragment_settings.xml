@@ -493,6 +493,12 @@
                     android:text="@string/widget_home"
                     android:textColor="?attr/primaryColor" />
 
+                <LinearLayout
+                    android:id="@+id/homeGridSettings"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
             </LinearLayout>
 
             <LinearLayout
