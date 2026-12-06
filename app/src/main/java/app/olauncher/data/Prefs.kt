@@ -14,7 +14,6 @@ class Prefs(context: Context) {
     private val FIRST_SETTINGS_OPEN = "FIRST_SETTINGS_OPEN"
     private val FIRST_HIDE = "FIRST_HIDE"
     private val USER_STATE = "USER_STATE"
-    private val LOCK_MODE = "LOCK_MODE"
     private val HOME_APPS_NUM = "HOME_APPS_NUM"
     private val SCRUBBER_TOP = "SCRUBBER_TOP"
     private val TAP_MIN_WIDTH = "TAP_MIN_WIDTH"
@@ -157,14 +156,6 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(FIRST_HIDE, true)
         set(value) = prefs.edit { putBoolean(FIRST_HIDE, value).apply() }
 
-    var userState: String
-        get() = prefs.getString(USER_STATE, Constants.UserState.START).toString()
-        set(value) = prefs.edit { putString(USER_STATE, value).apply() }
-
-    var lockModeOn: Boolean
-        get() = prefs.getBoolean(LOCK_MODE, false)
-        set(value) = prefs.edit { putBoolean(LOCK_MODE, value).apply() }
-
     var autoShowKeyboard: Boolean
         get() = prefs.getBoolean(AUTO_SHOW_KEYBOARD, false)
         set(value) = prefs.edit { putBoolean(AUTO_SHOW_KEYBOARD, value).apply() }
@@ -176,10 +167,6 @@ class Prefs(context: Context) {
     var dailyWallpaper: Boolean
         get() = prefs.getBoolean(DAILY_WALLPAPER, false)
         set(value) = prefs.edit { putBoolean(DAILY_WALLPAPER, value).apply() }
-
-    var dailyWallpaperUrl: String
-        get() = prefs.getString(DAILY_WALLPAPER_URL, "").toString()
-        set(value) = prefs.edit { putString(DAILY_WALLPAPER_URL, value).apply() }
 
     var gridCols: Int
         get() = prefs.getInt(GRID_COLS, 5)
@@ -274,18 +261,6 @@ class Prefs(context: Context) {
         get() = prefs.getInt(SCRUBBER_BOTTOM, 90)
         set(value) = prefs.edit { putInt(SCRUBBER_BOTTOM, value).apply() }
 
-    var homeAppsNum: Int
-        get() = prefs.getInt(HOME_APPS_NUM, 4)
-        set(value) = prefs.edit { putInt(HOME_APPS_NUM, value).apply() }
-
-    var homeAlignment: Int
-        get() = prefs.getInt(HOME_ALIGNMENT, Gravity.START)
-        set(value) = prefs.edit { putInt(HOME_ALIGNMENT, value).apply() }
-
-    var homeBottomAlignment: Boolean
-        get() = prefs.getBoolean(HOME_BOTTOM_ALIGNMENT, false)
-        set(value) = prefs.edit { putBoolean(HOME_BOTTOM_ALIGNMENT, value).apply() }
-
     var appLabelAlignment: Int
         get() = prefs.getInt(APP_LABEL_ALIGNMENT, Gravity.START)
         set(value) = prefs.edit { putInt(APP_LABEL_ALIGNMENT, value).apply() }
@@ -293,10 +268,6 @@ class Prefs(context: Context) {
     var showStatusBar: Boolean
         get() = prefs.getBoolean(STATUS_BAR, false)
         set(value) = prefs.edit { putBoolean(STATUS_BAR, value).apply() }
-
-    var dateTimeVisibility: Int
-        get() = prefs.getInt(DATE_TIME_VISIBILITY, Constants.DateTime.ON)
-        set(value) = prefs.edit { putInt(DATE_TIME_VISIBILITY, value).apply() }
 
     var swipeLeftEnabled: Boolean
         get() = prefs.getBoolean(SWIPE_LEFT_ENABLED, true)
@@ -318,25 +289,9 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(BOLD_FONT, false)
         set(value) = prefs.edit { putBoolean(BOLD_FONT, value).apply() }
 
-    var proMessageShown: Boolean
-        get() = prefs.getBoolean(PRO_MESSAGE_SHOWN, false)
-        set(value) = prefs.edit { putBoolean(PRO_MESSAGE_SHOWN, value).apply() }
-
-    var hideSetDefaultLauncher: Boolean
-        get() = prefs.getBoolean(HIDE_SET_DEFAULT_LAUNCHER, false)
-        set(value) = prefs.edit { putBoolean(HIDE_SET_DEFAULT_LAUNCHER, value).apply() }
-
-    var screenTimeLastUpdated: Long
-        get() = prefs.getLong(SCREEN_TIME_LAST_UPDATED, 0L)
-        set(value) = prefs.edit { putLong(SCREEN_TIME_LAST_UPDATED, value).apply() }
-
     var launcherRestartTimestamp: Long
         get() = prefs.getLong(LAUNCHER_RESTART_TIMESTAMP, 0L)
         set(value) = prefs.edit { putLong(LAUNCHER_RESTART_TIMESTAMP, value).apply() }
-
-    var shownOnDayOfYear: Int
-        get() = prefs.getInt(SHOWN_ON_DAY_OF_YEAR, 0)
-        set(value) = prefs.edit { putInt(SHOWN_ON_DAY_OF_YEAR, value).apply() }
 
     // Home button for recents feature disabled
     // var homeButtonShowRecents: Boolean
@@ -354,22 +309,6 @@ class Prefs(context: Context) {
     var toShowHintCounter: Int
         get() = prefs.getInt(SHOW_HINT_COUNTER, 1)
         set(value) = prefs.edit { putInt(SHOW_HINT_COUNTER, value).apply() }
-
-    var aboutClicked: Boolean
-        get() = prefs.getBoolean(ABOUT_CLICKED, false)
-        set(value) = prefs.edit { putBoolean(ABOUT_CLICKED, value).apply() }
-
-    var rateClicked: Boolean
-        get() = prefs.getBoolean(RATE_CLICKED, false)
-        set(value) = prefs.edit { putBoolean(RATE_CLICKED, value).apply() }
-
-    var wallpaperMsgShown: Boolean
-        get() = prefs.getBoolean(WALLPAPER_MSG_SHOWN, false)
-        set(value) = prefs.edit { putBoolean(WALLPAPER_MSG_SHOWN, value).apply() }
-
-    var shareShownTime: Long
-        get() = prefs.getLong(SHARE_SHOWN_TIME, 0L)
-        set(value) = prefs.edit { putLong(SHARE_SHOWN_TIME, value).apply() }
 
     var appName1: String
         get() = prefs.getString(APP_NAME_1, "").toString()
@@ -530,42 +469,6 @@ class Prefs(context: Context) {
     var appUserSwipeRight: String
         get() = prefs.getString(APP_USER_SWIPE_RIGHT, "").toString()
         set(value) = prefs.edit { putString(APP_USER_SWIPE_RIGHT, value).apply() }
-
-    var clockAppPackage: String
-        get() = prefs.getString(CLOCK_APP_PACKAGE, "").toString()
-        set(value) = prefs.edit { putString(CLOCK_APP_PACKAGE, value).apply() }
-
-    var clockAppUser: String
-        get() = prefs.getString(CLOCK_APP_USER, "").toString()
-        set(value) = prefs.edit { putString(CLOCK_APP_USER, value).apply() }
-
-    var clockAppClassName: String?
-        get() = prefs.getString(CLOCK_APP_CLASS_NAME, "").toString()
-        set(value) = prefs.edit { putString(CLOCK_APP_CLASS_NAME, value).apply() }
-
-    var calendarAppPackage: String
-        get() = prefs.getString(CALENDAR_APP_PACKAGE, "").toString()
-        set(value) = prefs.edit { putString(CALENDAR_APP_PACKAGE, value).apply() }
-
-    var calendarAppUser: String
-        get() = prefs.getString(CALENDAR_APP_USER, "").toString()
-        set(value) = prefs.edit { putString(CALENDAR_APP_USER, value).apply() }
-
-    var calendarAppClassName: String?
-        get() = prefs.getString(CALENDAR_APP_CLASS_NAME, "").toString()
-        set(value) = prefs.edit { putString(CALENDAR_APP_CLASS_NAME, value).apply() }
-
-    var screenTimeAppPackage: String
-        get() = prefs.getString(SCREEN_TIME_APP_PACKAGE, "").toString()
-        set(value) = prefs.edit { putString(SCREEN_TIME_APP_PACKAGE, value).apply() }
-
-    var screenTimeAppUser: String
-        get() = prefs.getString(SCREEN_TIME_APP_USER, "").toString()
-        set(value) = prefs.edit { putString(SCREEN_TIME_APP_USER, value).apply() }
-
-    var screenTimeAppClassName: String?
-        get() = prefs.getString(SCREEN_TIME_APP_CLASS_NAME, "").toString()
-        set(value) = prefs.edit { putString(SCREEN_TIME_APP_CLASS_NAME, value).apply() }
 
     var isShortcut1: Boolean
         get() = prefs.getBoolean(IS_SHORTCUT_1, false)
@@ -795,9 +698,6 @@ class Prefs(context: Context) {
         for (i in 1..8) {
             if (getAppPackage(i) == packageName) setAppActivityClassName(i, activityClassName)
         }
-        if (clockAppPackage == packageName) clockAppClassName = activityClassName
-        if (calendarAppPackage == packageName) calendarAppClassName = activityClassName
-        if (screenTimeAppPackage == packageName) screenTimeAppClassName = activityClassName
         if (appPackageSwipeLeft == packageName) appActivityClassNameSwipeLeft = activityClassName
         if (appPackageSwipeRight == packageName) appActivityClassNameRight = activityClassName
     }

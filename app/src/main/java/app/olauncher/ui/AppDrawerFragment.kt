@@ -45,7 +45,6 @@ class AppDrawerFragment : BaseFragment() {
     private var cachedIsCjkKeyboard: Boolean? = null
 
     private var flag = Constants.FLAG_LAUNCH_APP
-    private var canRename = false
     private var currentAppList: List<AppModel>? = null
     private var currentPrivateSpaceApps: List<AppModel>? = null
     private var currentPrivateSpaceLocked: Boolean = true
@@ -70,7 +69,6 @@ class AppDrawerFragment : BaseFragment() {
         prefs = Prefs(requireContext())
         arguments?.let {
             flag = it.getInt(Constants.Key.FLAG, Constants.FLAG_LAUNCH_APP)
-            canRename = it.getBoolean(Constants.Key.RENAME, false)
             pendingLetter = it.getString(Constants.Key.LETTER)
         }
 
@@ -79,7 +77,6 @@ class AppDrawerFragment : BaseFragment() {
         initSearch()
         initAdapter()
         initObservers()
-        initClickListeners()
     }
 
     private fun initTapPreview() {
@@ -99,15 +96,13 @@ class AppDrawerFragment : BaseFragment() {
         binding.recyclerView.postDelayed({ _binding?.tapOverlay?.flash() }, 500)
     }
 
-    private fun searchVisible() = prefs.appSearch || canRename
+    private fun searchVisible() = prefs.appSearch
 
     private fun initViews() {
         binding.searchRow.visibility = if (searchVisible()) View.VISIBLE else View.GONE
         binding.bottomSpace.visibility = if (searchVisible()) View.VISIBLE else View.GONE
         if (flag == Constants.FLAG_HIDDEN_APPS)
             binding.search.queryHint = getString(R.string.hidden_apps)
-        else if (flag in Constants.FLAG_SET_HOME_APP_1..Constants.FLAG_SET_CALENDAR_APP)
-            binding.search.queryHint = "Please select an app"
         try {
             searchTextView = binding.search.findViewById(R.id.search_src_text)
             searchTextView?.gravity = prefs.appLabelAlignment
@@ -132,8 +127,6 @@ class AppDrawerFragment : BaseFragment() {
                 try {
                     adapter.allowAutoLaunch = !isSearchComposing()
                     adapter.filter.filter(newText)
-                    binding.appRename.visibility =
-                        if (canRename && newText.isNotBlank()) View.VISIBLE else View.GONE
                     return true
                 } catch (e: Exception) {
                     e.printStackTrace()
@@ -300,7 +293,7 @@ class AppDrawerFragment : BaseFragment() {
                 val scrollRange = super.scrollVerticallyBy(dx, recycler, state)
                 val overScroll = dx - scrollRange
                 if (overScroll < -10 && binding.recyclerView.scrollState == RecyclerView.SCROLL_STATE_DRAGGING)
-                    checkMessageAndExit()
+                    closeDrawer()
                 return scrollRange
             }
         }
@@ -386,29 +379,6 @@ class AppDrawerFragment : BaseFragment() {
         adapter.filter.filter(binding.search.query)
     }
 
-    private fun initClickListeners() {
-        binding.appRename.setOnClickListener {
-            val name = binding.search.query.toString().trim()
-            if (name.isEmpty()) {
-                requireContext().showToast(getString(R.string.type_a_new_app_name_first))
-                binding.search.showKeyboard()
-                return@setOnClickListener
-            }
-
-            when (flag) {
-                Constants.FLAG_SET_HOME_APP_1 -> prefs.appName1 = name
-                Constants.FLAG_SET_HOME_APP_2 -> prefs.appName2 = name
-                Constants.FLAG_SET_HOME_APP_3 -> prefs.appName3 = name
-                Constants.FLAG_SET_HOME_APP_4 -> prefs.appName4 = name
-                Constants.FLAG_SET_HOME_APP_5 -> prefs.appName5 = name
-                Constants.FLAG_SET_HOME_APP_6 -> prefs.appName6 = name
-                Constants.FLAG_SET_HOME_APP_7 -> prefs.appName7 = name
-                Constants.FLAG_SET_HOME_APP_8 -> prefs.appName8 = name
-            }
-            closeDrawer()
-        }
-    }
-
     private fun getRecyclerViewOnScrollListener(): RecyclerView.OnScrollListener {
         return object : RecyclerView.OnScrollListener() {
 
@@ -434,12 +404,6 @@ class AppDrawerFragment : BaseFragment() {
                 }
             }
         }
-    }
-
-    private fun checkMessageAndExit() {
-        if (!closeDrawer()) return
-        if (flag == Constants.FLAG_LAUNCH_APP)
-            viewModel.checkForMessages.call()
     }
 
     // Pops only the drawer. A plain popBackStack() from a late overscroll frame could pop the

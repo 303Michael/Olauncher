@@ -16,18 +16,18 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 ## Done recently
 - Grid home: placement, drag, resize, dock dragging, page add/delete/reorder, pinned shortcuts straight to home
 - Font settings, optional app search box, tap-width preview, Olauncher promo/classic home/widget home removed, grid limits 9 cols / 12 rows / 9 dock
+- Double tap to lock removed entirely (accessibility service, device admin, setting, strings)
+- Dead-code sweep: promo/review/share nag dialogs, daily wallpaper worker, screen time, classic home slots, unused strings in all languages
+- Settings regrouped into Home / App list / Appearance / Gestures & backup
 
 ## Earlier plan
 - New grid home (pages, dock, widgets): see the plan; app list stays swipe-up plus a persistent edge strip
 
 ## Planned (agreed)
 - Classic text apps as a placeable widget: the classic home is gone (code is in git history, tag `checkpoint-classic-home`). Plan: a built-in widget type in the grid that can be moved and resized, showing N text rows of chosen apps plus optional clock/date, with its own settings (which apps, count, font, size, alignment). Not a real Android AppWidget, so no RemoteViews limits.
-- Settings regroup: Home / App list and appearance / Gestures and backup
-- Dead-code sweep after the classic home removal (unused prefs, view-model bits, constants, strings)
-- Double tap to lock on the grid home (the setting exists, but the grid home does not act on it yet)
 
 ## Possible features
-- Daily wallpaper (removed with the Olauncher cleanup; could come back as its own feature)
+- Daily wallpaper (removed with the Olauncher cleanup; could come back as its own feature; INTERNET permission was dropped, add it back then)
 - Status bar auto-hide: with the status bar setting on, fade it out a set number of seconds after returning to the home screen (experiment; unsure how well it behaves)
 - Custom font file (.ttf/.otf) import
 - Folders, gestures, movable app-list icon, edge strip that opens the list on touch (Niagara-like)

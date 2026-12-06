@@ -164,14 +164,13 @@ class HomeFragment : BaseFragment() {
         )
     }
 
-    private fun showAppList(flag: Int, rename: Boolean = false, includeHiddenApps: Boolean = false, letter: String? = null) {
+    private fun showAppList(flag: Int, includeHiddenApps: Boolean = false, letter: String? = null) {
         viewModel.getAppList(includeHiddenApps)
         try {
             findNavController().navigate(
                 R.id.action_mainFragment_to_appListFragment,
                 bundleOf(
                     Constants.Key.FLAG to flag,
-                    Constants.Key.RENAME to rename,
                     Constants.Key.LETTER to letter
                 )
             )
@@ -179,8 +178,7 @@ class HomeFragment : BaseFragment() {
             findNavController().navigate(
                 R.id.appListFragment,
                 bundleOf(
-                    Constants.Key.FLAG to flag,
-                    Constants.Key.RENAME to rename
+                    Constants.Key.FLAG to flag
                 )
             )
             e.printStackTrace()
