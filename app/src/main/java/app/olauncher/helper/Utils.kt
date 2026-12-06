@@ -40,6 +40,7 @@ import app.olauncher.R
 import app.olauncher.data.AppModel
 import app.olauncher.data.Constants
 import app.olauncher.data.Prefs
+import app.olauncher.data.GridStore
 import app.olauncher.data.shortcutIdentity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -150,6 +151,10 @@ private suspend fun getPinnedShortcuts(
 ): List<AppModel.PinnedShortcut> =
     withContext(Dispatchers.IO) {
         val pinnedShortcuts = mutableListOf<AppModel.PinnedShortcut>()
+        val gridPlaced: List<Pair<String, String>> =
+            if (prefs.homeStyle == 1) GridStore(prefs).let { st ->
+                (st.items + st.dock).filter { it.type == "shortcut" }.map { it.pkg to it.shortcutId }
+            } else emptyList()
         val shortcuts = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
         if (shortcuts?.hasShortcutHostPermission() == true) {
             val query = LauncherApps.ShortcutQuery().apply {
@@ -164,7 +169,9 @@ private suspend fun getPinnedShortcuts(
                             shortcut.id,
                             profile.toString()
                         )
-                        if (shortcut.isPinned && pinnedShortcuts.none { it.identity == identity }) {
+                        // With the grid home, shortcuts already placed on the home screen stay out of the app list
+                        val onGrid = gridPlaced.any { it.first == shortcut.`package` && it.second == shortcut.id }
+                        if (shortcut.isPinned && !onGrid && pinnedShortcuts.none { it.identity == identity }) {
                             val label = prefs.getAppRenameLabel(identity)
                                 .ifBlank { prefs.getAppRenameLabel(shortcut.id) }
                                 .takeIf { it.isNotBlank() }

@@ -29,6 +29,8 @@ import app.olauncher.data.GridItem
 import app.olauncher.data.GridStore
 import app.olauncher.data.Prefs
 import app.olauncher.helper.getColorFromAttr
+import app.olauncher.helper.deletePinnedShortcut
+import app.olauncher.helper.getUserHandleFromString
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -132,6 +134,14 @@ class GridHome(
 
     private fun overRemove() = lastY <= removeBar.bottom
 
+    // Removing a shortcut from the home also unpins it, so it does not reappear in the app list
+    private fun unpinIfShortcut(item: GridItem) {
+        if (item.type != "shortcut") return
+        try {
+            context.deletePinnedShortcut(item.pkg, item.shortcutId, getUserHandleFromString(context, item.user))
+        } catch (_: Exception) {}
+    }
+
     private fun dockTop(): Float {
         val a = IntArray(2); val b = IntArray(2)
         dockRow.getLocationOnScreen(a); getLocationOnScreen(b)
@@ -220,6 +230,7 @@ class GridHome(
         if (drop && !justHeld) {
             if (overRemove()) {
                 if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
+                unpinIfShortcut(item)
                 store.items.remove(item)
                 store.dock.remove(item)
                 store.save()
@@ -942,6 +953,7 @@ class GridHome(
             .setPositiveButton(R.string.grid_delete) { _, _ ->
                 val gone = store.items.filter { it.page == page }
                 gone.filter { it.type == "widget" }.forEach { host.deleteAppWidgetId(it.widgetId) }
+                gone.forEach { unpinIfShortcut(it) }
                 store.items.removeAll(gone.toSet())
                 store.items.filter { it.page > page }.forEach { it.page-- }
                 prefs.homePages = prefs.homePages - 1
@@ -979,6 +991,7 @@ class GridHome(
         AlertDialog.Builder(context)
             .setItems(arrayOf(context.getString(R.string.grid_remove))) { _, _ ->
                 if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
+                unpinIfShortcut(item)
                 if (fromDock) store.dock.remove(item) else store.items.remove(item)
                 store.save()
                 renderDock()
