@@ -5,9 +5,41 @@ import app.olauncher.helper.getUserHandleFromString
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One thing on the grid home: an app, a pinned shortcut, or a widget. */
+/** One row of a text-links widget: an app, a pinned shortcut, a web link or a phone number. */
+data class LinkRow(
+    val kind: String, // "app", "shortcut", "url" or "phone"
+    var label: String,
+    val pkg: String = "",
+    val cls: String = "",
+    val user: String = "",
+    val shortcutId: String = "",
+    var target: String = "", // the address or number for "url" and "phone"
+) {
+    fun toJson() = JSONObject().apply {
+        put("k", kind); put("label", label); put("pkg", pkg); put("cls", cls)
+        put("user", user); put("sid", shortcutId); put("tg", target)
+    }
+
+    fun toAppModel(context: Context): AppModel = GridItem(
+        type = kind, pkg = pkg, cls = cls, user = user, label = label, shortcutId = shortcutId,
+    ).toAppModel(context)
+
+    companion object {
+        fun fromJson(o: JSONObject) = LinkRow(
+            kind = o.optString("k"), label = o.optString("label"), pkg = o.optString("pkg"),
+            cls = o.optString("cls"), user = o.optString("user"), shortcutId = o.optString("sid"),
+            target = o.optString("tg"),
+        )
+
+        fun fromApp(app: AppModel) = GridItem.fromApp(app).let {
+            LinkRow(it.type, it.label, it.pkg, it.cls, it.user, it.shortcutId)
+        }
+    }
+}
+
+/** One thing on the grid home: an app, a pinned shortcut, a widget, or a text-links widget. */
 data class GridItem(
-    val type: String, // "app", "shortcut" or "widget"
+    val type: String, // "app", "shortcut", "widget" or "links"
     var page: Int = 0,
     var x: Int = 0,
     var y: Int = 0,
@@ -19,11 +51,17 @@ data class GridItem(
     val label: String = "",
     val shortcutId: String = "",
     val widgetId: Int = -1,
+    val links: MutableList<LinkRow> = mutableListOf(), // "links" type only
+    var align: Int = 0, // "links" type: 0 left, 1 center, 2 right
+    var textSp: Int = 18, // "links" type
 ) {
     fun toJson() = JSONObject().apply {
         put("t", type); put("p", page); put("x", x); put("y", y); put("sx", sx); put("sy", sy)
         put("pkg", pkg); put("cls", cls); put("user", user); put("label", label)
         put("sid", shortcutId); put("wid", widgetId)
+        if (type == "links") {
+            put("links", JSONArray(links.map { it.toJson() })); put("al", align); put("tsp", textSp)
+        }
     }
 
     fun toAppModel(context: Context): AppModel =
@@ -38,6 +76,10 @@ data class GridItem(
             sx = o.optInt("sx", 1), sy = o.optInt("sy", 1), pkg = o.optString("pkg"),
             cls = o.optString("cls"), user = o.optString("user"), label = o.optString("label"),
             shortcutId = o.optString("sid"), widgetId = o.optInt("wid", -1),
+            links = o.optJSONArray("links")?.let { a ->
+                MutableList(a.length()) { LinkRow.fromJson(a.getJSONObject(it)) }
+            } ?: mutableListOf(),
+            align = o.optInt("al", 0), textSp = o.optInt("tsp", 18),
         )
 
         fun fromApp(app: AppModel, page: Int = 0, x: Int = 0, y: Int = 0) = GridItem(

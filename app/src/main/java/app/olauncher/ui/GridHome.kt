@@ -27,6 +27,7 @@ import app.olauncher.data.AppModel
 import app.olauncher.data.Constants
 import app.olauncher.data.GridItem
 import app.olauncher.data.GridStore
+import app.olauncher.data.LinkRow
 import app.olauncher.data.Prefs
 import app.olauncher.helper.getColorFromAttr
 import app.olauncher.helper.deletePinnedShortcut
@@ -150,7 +151,7 @@ class GridHome(
 
     private fun overDock(): Boolean {
         val item = dragItem ?: return false
-        return prefs.dockEnabled && item.type != "widget" && dockRow.visibility == View.VISIBLE && lastY >= dockTop()
+        return prefs.dockEnabled && item.type != "widget" && item.type != "links" && dockRow.visibility == View.VISIBLE && lastY >= dockTop()
     }
 
     // Where in the dock the dragged icon would be inserted
@@ -226,7 +227,7 @@ class GridHome(
         val item = dragItem ?: return
         removeCallbacks(edgeRun)
         edgeSide = 0
-        val justHeld = drop && !dragMoved && item.type == "widget"
+        val justHeld = drop && !dragMoved && (item.type == "widget" || item.type == "links")
         if (drop && !justHeld) {
             if (overRemove()) {
                 if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
@@ -257,8 +258,8 @@ class GridHome(
         ghost = null; highlight = null; dragView = null; dragItem = null
         renderDock()
         pages.values.forEach { it.render() }
-        // A long-press on a widget released without moving opens resize mode
-        if (justHeld) startResize(item)
+        // A long-press on a widget released without moving opens resize mode; on a links widget, its menu
+        if (justHeld) { if (item.type == "links") showLinksMenu(item) else startResize(item) }
     }
 
     // ---- resizing a widget ----
@@ -375,7 +376,7 @@ class GridHome(
 
     private fun rzRemove() {
         val item = rzItem ?: return
-        host.deleteAppWidgetId(item.widgetId)
+        if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
         store.items.remove(item)
         endResize()
     }
@@ -559,6 +560,13 @@ class GridHome(
         viewModel.pendingPick = null
         val target = viewModel.pendingTarget ?: return
         viewModel.pendingTarget = null
+        if (target[0] == -2) {
+            val owner = store.items.getOrNull(target[1]) ?: return
+            owner.links.add(LinkRow.fromApp(app))
+            store.save()
+            post { showLinksEditor(owner) }
+            return
+        }
         if (target[0] < 0) {
             store.dock.add(GridItem.fromApp(app))
         } else {
@@ -781,7 +789,11 @@ class GridHome(
                 it.page == index && it.x + it.sx <= cols && it.y + it.sy <= rows
             }
             for (item in visible) {
-                val v = if (item.type == "widget") widgetView(item) else appView(item)
+                val v = when (item.type) {
+                    "widget" -> widgetView(item)
+                    "links" -> linksView(item)
+                    else -> appView(item)
+                }
                 if (v != null) addView(v)
             }
             hint.visibility = if (childCount == 0) View.VISIBLE else View.GONE
@@ -854,6 +866,36 @@ class GridHome(
             }
             col.contentDescription = item.label
             col.setOnClickListener { viewModel.selectedApp(model, Constants.FLAG_LAUNCH_APP) }
+            col.setOnLongClickListener { startDrag(item, col); true }
+            return col
+        }
+
+        private fun linksView(item: GridItem): View {
+            val col = LinearLayout(context)
+            col.orientation = LinearLayout.VERTICAL
+            col.tag = item
+            col.setPadding(dp(6), dp(4), dp(6), dp(4))
+            val grav = when (item.align) { 1 -> Gravity.CENTER_HORIZONTAL; 2 -> Gravity.END; else -> Gravity.START }
+            fun text(label: String, dim: Boolean): TextView = TextView(context).apply {
+                this.text = label
+                setTextColor(textColor)
+                textSize = item.textSp * prefs.fontScaleHome / 100f
+                typeface = Fonts.typeface(prefs)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = grav or Gravity.CENTER_VERTICAL
+                setPadding(0, dp(5), 0, dp(5))
+                if (dim) alpha = 0.5f
+                setOnLongClickListener { startDrag(item, col); true }
+            }
+            if (item.links.isEmpty()) {
+                col.addView(text(context.getString(R.string.links_empty), true), LinearLayout.LayoutParams(-1, -2))
+            }
+            for (row in item.links) {
+                val tv = text(row.label, false)
+                tv.setOnClickListener { openLink(row) }
+                col.addView(tv, LinearLayout.LayoutParams(-1, -2))
+            }
             col.setOnLongClickListener { startDrag(item, col); true }
             return col
         }
@@ -1011,7 +1053,7 @@ class GridHome(
             .sortedBy { it.loadLabel(pm).lowercase() }
         val cw = resources.displayMetrics.widthPixels / prefs.gridCols.toFloat()
         val ch = resources.displayMetrics.heightPixels * 0.7f / prefs.gridRows
-        val labels = providers.map {
+        val labels = listOf(context.getString(R.string.links_widget_name)) + providers.map {
             val app = try { pm.getApplicationLabel(pm.getApplicationInfo(it.provider.packageName, 0)) } catch (_: Exception) { "" }
             val w = ceil(it.minWidth / cw).toInt().coerceIn(1, prefs.gridCols)
             val h = ceil(it.minHeight / ch).toInt().coerceIn(1, prefs.gridRows)
@@ -1026,13 +1068,171 @@ class GridHome(
             .create()
         list.setOnItemClickListener { _, _, which, _ ->
             dialog.dismiss()
-            startAddWidget(providers[which], page, x, y)
+            if (which == 0) addLinksWidget(page, x, y) else startAddWidget(providers[which - 1], page, x, y)
         }
         dialog.show()
         dialog.window?.setLayout(
             (resources.displayMetrics.widthPixels * 0.9f).toInt(),
             (resources.displayMetrics.heightPixels * 0.7f).toInt(),
         )
+    }
+
+    // ---- text links widget ----
+
+    private fun addLinksWidget(page: Int, x: Int, y: Int) {
+        val sx = minOf(3, prefs.gridCols)
+        val sy = minOf(2, prefs.gridRows)
+        val spot = store.findFree(page, sx, sy, x, y)
+        if (spot == null) {
+            Toast.makeText(context, R.string.grid_no_room, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val item = GridItem(type = "links", page = page, x = spot[0], y = spot[1], sx = sx, sy = sy)
+        store.items.add(item)
+        store.save()
+        pages[page]?.render()
+        showLinksEditor(item)
+    }
+
+    private fun openLink(row: LinkRow) {
+        try {
+            when (row.kind) {
+                "url" -> context.startActivity(
+                    Intent(Intent.ACTION_VIEW, android.net.Uri.parse(row.target)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                "phone" -> context.startActivity(
+                    Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + row.target)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                else -> viewModel.selectedApp(row.toAppModel(context), Constants.FLAG_LAUNCH_APP)
+            }
+        } catch (_: Exception) {
+            Toast.makeText(context, R.string.links_open_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showLinksMenu(item: GridItem) {
+        val labels = arrayOf(
+            context.getString(R.string.links_edit),
+            context.getString(R.string.grid_resize),
+            context.getString(R.string.grid_remove),
+        )
+        AlertDialog.Builder(context).setItems(labels) { _, which ->
+            when (which) {
+                0 -> showLinksEditor(item)
+                1 -> startResize(item)
+                2 -> {
+                    store.items.remove(item)
+                    store.save()
+                    pages.values.forEach { it.render() }
+                }
+            }
+        }.show()
+    }
+
+    private fun showLinksEditor(item: GridItem) {
+        val box = LinearLayout(context)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), dp(8))
+        val scroll = android.widget.ScrollView(context)
+        scroll.addView(box)
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(R.string.links_edit)
+            .setView(scroll)
+            .setPositiveButton(R.string.grid_done, null)
+            .create()
+        dialog.setOnDismissListener {
+            store.save()
+            pages.values.forEach { it.render() }
+        }
+        fillLinksEditor(box, item, dialog)
+        dialog.show()
+    }
+
+    private fun fillLinksEditor(box: LinearLayout, item: GridItem, dialog: AlertDialog) {
+        box.removeAllViews()
+        val ink = context.getColorFromAttr(android.R.attr.textColorPrimary)
+        fun refresh() = fillLinksEditor(box, item, dialog)
+        fun button(label: String, onClick: () -> Unit) = TextView(context).apply {
+            text = label
+            setTextColor(ink)
+            textSize = 16f
+            setPadding(dp(4), dp(10), dp(8), dp(10))
+            setOnClickListener { onClick() }
+        }
+        item.links.forEachIndexed { i, row ->
+            val line = LinearLayout(context)
+            line.gravity = Gravity.CENTER_VERTICAL
+            line.addView(button(row.label) { promptLink(item, row, row.kind) { refresh() } }, LinearLayout.LayoutParams(0, -2, 1f))
+            val moves = listOf<Pair<String, () -> Unit>>(
+                "↑" to { if (i > 0) { item.links.add(i - 1, item.links.removeAt(i)); refresh() } },
+                "↓" to { if (i < item.links.size - 1) { item.links.add(i + 1, item.links.removeAt(i)); refresh() } },
+                "✕" to { item.links.removeAt(i); refresh() },
+            )
+            for ((t, a) in moves) line.addView(button(t, a).apply { setPadding(dp(14), dp(10), dp(14), dp(10)) })
+            box.addView(line)
+        }
+        if (item.links.isEmpty()) box.addView(button(context.getString(R.string.links_empty)) {}.apply { alpha = 0.5f })
+        val gap = View(context)
+        box.addView(gap, LinearLayout.LayoutParams(-1, dp(8)))
+        box.addView(button("+ " + context.getString(R.string.links_add_app)) {
+            viewModel.pendingTarget = intArrayOf(-2, store.items.indexOf(item), 0)
+            dialog.dismiss()
+            cb.pickApp(Constants.FLAG_PICK_GRID)
+        })
+        box.addView(button("+ " + context.getString(R.string.links_add_url)) { promptLink(item, null, "url") { refresh() } })
+        box.addView(button("+ " + context.getString(R.string.links_add_phone)) { promptLink(item, null, "phone") { refresh() } })
+        val sizes = intArrayOf(14, 18, 22, 28, 34)
+        box.addView(button(context.getString(R.string.links_text_size, item.textSp)) {
+            val at = sizes.indexOf(item.textSp)
+            item.textSp = sizes[(at + 1) % sizes.size]
+            refresh()
+        })
+        val aligns = context.resources.getStringArray(R.array.links_alignments)
+        box.addView(button(context.getString(R.string.links_align, aligns[item.align.coerceIn(0, 2)])) {
+            item.align = (item.align + 1) % 3
+            refresh()
+        })
+    }
+
+    /** Ask for the text (and address or number) of a row, adding it to [item] or renaming [existing]. */
+    private fun promptLink(item: GridItem, existing: LinkRow?, kind: String, done: () -> Unit) {
+        val box = LinearLayout(context)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+        val label = android.widget.EditText(context)
+        label.setHint(R.string.links_label)
+        label.setText(existing?.label.orEmpty())
+        label.setSingleLine()
+        box.addView(label)
+        var target: android.widget.EditText? = null
+        if (kind == "url" || kind == "phone") {
+            target = android.widget.EditText(context)
+            target.setHint(if (kind == "url") R.string.links_address else R.string.links_number)
+            target.setText(existing?.target.orEmpty())
+            target.setSingleLine()
+            target.inputType = if (kind == "url") android.text.InputType.TYPE_TEXT_VARIATION_URI
+            else android.text.InputType.TYPE_CLASS_PHONE
+            box.addView(target)
+        }
+        AlertDialog.Builder(context)
+            .setView(box)
+            .setPositiveButton(R.string.links_save) { _, _ ->
+                var addr = target?.text?.toString()?.trim().orEmpty()
+                if (kind == "url" && addr.isNotEmpty() && !addr.contains(":")) addr = "https://$addr"
+                var text = label.text.toString().trim()
+                if (text.isEmpty()) text = if (kind == "app" || kind == "shortcut") existing?.label.orEmpty() else addr
+                if (kind != "app" && kind != "shortcut" && addr.isEmpty()) return@setPositiveButton
+                if (text.isEmpty()) return@setPositiveButton
+                if (existing != null) {
+                    existing.label = text
+                    if (target != null) existing.target = addr
+                } else {
+                    item.links.add(LinkRow(kind, text, target = addr))
+                }
+                done()
+            }
+            .setNegativeButton(R.string.grid_cancel, null)
+            .show()
     }
 
     private fun startAddWidget(info: AppWidgetProviderInfo, page: Int, x: Int, y: Int) {

@@ -1,5 +1,7 @@
 package app.olauncher.helper
 
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
 import android.content.pm.LauncherApps
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
@@ -32,7 +34,7 @@ class PinItemActivity : AppCompatActivity() {
                 handleShortcutRequest(pinItemRequest)
 
             LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET ->
-                showToast(R.string.widgets_not_supported)
+                handleWidgetRequest(pinItemRequest)
 
             else -> showToast(R.string.pin_action_not_supported)
         }
@@ -58,6 +60,50 @@ class PinItemActivity : AppCompatActivity() {
             return true
         }
         return false
+    }
+
+    // A widget pinned from another app (e.g. a contact from Phone): bind it with the same host id the
+    // home screen listens on, then put it on the first page with room.
+    private fun handleWidgetRequest(request: LauncherApps.PinItemRequest) {
+        val info = request.getAppWidgetProviderInfo(this)
+        if (info == null) {
+            showToast(R.string.widgets_not_supported)
+            return
+        }
+        val prefs = Prefs(this)
+        val dm = resources.displayMetrics
+        val cw = dm.widthPixels / prefs.gridCols.toFloat()
+        val ch = dm.heightPixels * 0.7f / prefs.gridRows
+        val sx = kotlin.math.ceil(info.minWidth / cw).toInt().coerceIn(1, prefs.gridCols)
+        val sy = kotlin.math.ceil(info.minHeight / ch).toInt().coerceIn(1, prefs.gridRows)
+        val store = GridStore(prefs)
+        var page = -1
+        var spot: IntArray? = null
+        for (p in 0 until prefs.homePages) {
+            spot = store.findFree(p, sx, sy, 0, 0)
+            if (spot != null) { page = p; break }
+        }
+        if (spot == null) {
+            showToast(R.string.grid_no_room)
+            return
+        }
+        val host = AppWidgetHost(applicationContext, 1024)
+        val id = host.allocateAppWidgetId()
+        val extras = Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, id) }
+        val ok = runCatching { request.accept(extras) }.getOrDefault(false)
+        if (!ok) {
+            host.deleteAppWidgetId(id)
+            showToast(R.string.shortcut_pin_failed)
+            return
+        }
+        store.items.add(
+            GridItem(
+                type = "widget", page = page, x = spot[0], y = spot[1], sx = sx, sy = sy,
+                pkg = info.provider.packageName, widgetId = id,
+            )
+        )
+        store.save()
+        showToast(R.string.shortcut_added_home)
     }
 
     private fun handleShortcutRequest(pinItemRequest: LauncherApps.PinItemRequest) {

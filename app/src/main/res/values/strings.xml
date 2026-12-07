@@ -91,6 +91,25 @@
     <string name="grid_add_to_dock">Add app to dock</string>
     <string name="grid_all_apps">All apps</string>
     <string name="grid_settings">Settings</string>
+    <string name="grid_resize">Resize</string>
+    <string name="links_widget_name">Text links</string>
+    <string name="links_edit">Edit links</string>
+    <string name="links_empty">Hold to edit links</string>
+    <string name="links_add_app">App or shortcut</string>
+    <string name="links_add_url">Web link</string>
+    <string name="links_add_phone">Phone number</string>
+    <string name="links_label">Text shown</string>
+    <string name="links_address">Address, e.g. example.com</string>
+    <string name="links_number">Phone number</string>
+    <string name="links_save">Save</string>
+    <string name="links_open_failed">Could not open that link</string>
+    <string name="links_text_size">Text size: %1$d (tap to change)</string>
+    <string name="links_align">Alignment: %1$s (tap to change)</string>
+    <string-array name="links_alignments">
+        <item>Left</item>
+        <item>Center</item>
+        <item>Right</item>
+    </string-array>
     <string name="grid_remove">Remove</string>
     <string name="grid_no_room">No room on this page</string>
     <string name="grid_dock_full">The dock is full</string>
