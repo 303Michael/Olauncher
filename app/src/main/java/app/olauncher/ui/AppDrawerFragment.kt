@@ -52,6 +52,8 @@ class AppDrawerFragment : BaseFragment() {
 
     private val viewModel: MainViewModel by activityViewModels()
     private var pendingLetter: String? = null
+    private var animateIn = false
+    private var openAnimator: android.animation.Animator? = null
     private var _binding: FragmentAppDrawerBinding? = null
     private val binding get() = _binding!!
 
@@ -70,9 +72,12 @@ class AppDrawerFragment : BaseFragment() {
         arguments?.let {
             flag = it.getInt(Constants.Key.FLAG, Constants.FLAG_LAUNCH_APP)
             pendingLetter = it.getString(Constants.Key.LETTER)
+            animateIn = it.getBoolean(Constants.Key.ANIM, false)
+            it.putBoolean(Constants.Key.ANIM, false) // a rebuilt view (rotation) should not replay it
         }
 
         initViews()
+        if (animateIn) playOpenAnimation()
         initTapPreview()
         initSearch()
         initAdapter()
@@ -97,6 +102,76 @@ class AppDrawerFragment : BaseFragment() {
     }
 
     private fun searchVisible() = prefs.appSearch
+
+    // Only the list layer moves; the A-Z strip stays put because a finger may still be on it
+    private fun playOpenAnimation() {
+        val ctx = requireContext()
+        val mode = prefs.listAnimation
+        if (mode == 0 || ctx.isEinkDisplay() || ctx.isSystemAnimationsDisabled()) return
+        val layer = binding.listLayer
+        val dur = 220L
+        layer.visibility = View.INVISIBLE
+        layer.post {
+            if (_binding == null) return@post
+            layer.visibility = View.VISIBLE
+            val w = layer.width.toFloat()
+            val h = layer.height.toFloat()
+            val ox = viewModel.openOriginX.takeIf { it >= 0 } ?: (w / 2f)
+            val oy = viewModel.openOriginY.takeIf { it >= 0 } ?: h
+            val anim: android.animation.Animator = when (mode) {
+                1 -> android.view.ViewAnimationUtils.createCircularReveal(
+                    layer, ox.toInt().coerceIn(0, w.toInt()), oy.toInt().coerceIn(0, h.toInt()), 0f,
+                    kotlin.math.hypot(maxOf(ox, w - ox), maxOf(oy, h - oy)),
+                )
+                2 -> {
+                    layer.translationX = w
+                    android.animation.ObjectAnimator.ofFloat(layer, View.TRANSLATION_X, w, 0f)
+                }
+                else -> {
+                    layer.alpha = 0f; layer.scaleX = 0.94f; layer.scaleY = 0.94f
+                    android.animation.AnimatorSet().apply {
+                        playTogether(
+                            android.animation.ObjectAnimator.ofFloat(layer, View.ALPHA, 0f, 1f),
+                            android.animation.ObjectAnimator.ofFloat(layer, View.SCALE_X, 0.94f, 1f),
+                            android.animation.ObjectAnimator.ofFloat(layer, View.SCALE_Y, 0.94f, 1f),
+                        )
+                    }
+                }
+            }
+            anim.duration = dur
+            anim.interpolator = android.view.animation.DecelerateInterpolator()
+            anim.addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) {
+                    layer.translationX = 0f; layer.alpha = 1f; layer.scaleX = 1f; layer.scaleY = 1f
+                }
+            })
+            openAnimator = anim
+            anim.start()
+        }
+    }
+
+    // Scrubbing the strip: jump to within two screens of the letter, then glide the rest
+    private fun scrollToLetter(pos: Int) {
+        if (!prefs.smoothStripScroll) {
+            linearLayoutManager.scrollToPositionWithOffset(pos, 0)
+            return
+        }
+        val first = linearLayoutManager.findFirstVisibleItemPosition()
+        val last = linearLayoutManager.findLastVisibleItemPosition()
+        if (first < 0 || last < first) {
+            linearLayoutManager.scrollToPositionWithOffset(pos, 0)
+            return
+        }
+        val reach = (last - first + 1) * 2
+        if (pos - first > reach) linearLayoutManager.scrollToPositionWithOffset(pos - reach, 0)
+        else if (first - pos > reach) linearLayoutManager.scrollToPositionWithOffset(pos + reach, 0)
+        val scroller = object : androidx.recyclerview.widget.LinearSmoothScroller(requireContext()) {
+            override fun getVerticalSnapPreference() = SNAP_TO_START
+            override fun calculateSpeedPerPixel(dm: android.util.DisplayMetrics) = 8f / dm.densityDpi
+        }
+        scroller.targetPosition = pos
+        linearLayoutManager.startSmoothScroll(scroller)
+    }
 
     private fun initViews() {
         binding.searchRow.visibility = if (searchVisible()) View.VISIBLE else View.GONE
@@ -309,7 +384,7 @@ class AppDrawerFragment : BaseFragment() {
             prefs.scrubberBottom = bottom
         }
         binding.waveSideBar.onLetterSelected = { letter ->
-            adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
+            adapter.letterPositions()[letter]?.let { scrollToLetter(it) }
         }
         adapter.onListChanged = {
             // The list can finish committing after the drawer was closed
@@ -426,6 +501,7 @@ class AppDrawerFragment : BaseFragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        openAnimator?.cancel()
         if (viewModel.scrubTarget === _binding?.waveSideBar) viewModel.scrubTarget = null
         if (::adapter.isInitialized) adapter.onListChanged = null
         searchTextView = null

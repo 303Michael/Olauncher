@@ -4,7 +4,8 @@ object Constants {
 
     object Key {
         const val FLAG = "flag"
-        const val LETTER = "letter"
+        const val ANIM = "anim"
+            const val LETTER = "letter"
     }
 
     object Dialog {

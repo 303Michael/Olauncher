@@ -262,6 +262,15 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             stepper(R.string.dock_slots, { prefs.dockSlots }, { v -> prefs.dockSlots = v }, 3, 9, 1, it)
         }
         box = binding.listSettings
+        val animNames = listOf(R.string.anim_classic, R.string.anim_reveal, R.string.anim_slide, R.string.anim_depth)
+        row(R.string.list_animation, { getString(animNames[prefs.listAnimation.coerceIn(0, 3)]) }) {
+            prefs.listAnimation = (prefs.listAnimation + 1) % 4
+            it.text = getString(animNames[prefs.listAnimation])
+        }
+        row(R.string.smooth_strip, { onOff(prefs.smoothStripScroll) }) {
+            prefs.smoothStripScroll = !prefs.smoothStripScroll
+            it.text = onOff(prefs.smoothStripScroll)
+        }
         row(R.string.app_search_setting, { onOff(prefs.appSearch) }) {
             prefs.appSearch = !prefs.appSearch
             it.text = onOff(prefs.appSearch)

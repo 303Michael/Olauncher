@@ -35,6 +35,8 @@ class Prefs(context: Context) {
     private val SWIPE_UP_LIST = "SWIPE_UP_LIST"
     private val EDGE_STRIP_HOME = "EDGE_STRIP_HOME"
     private val EDGE_STRIP_INSTANT = "EDGE_STRIP_INSTANT"
+    private val LIST_ANIM = "LIST_ANIM"
+    private val SMOOTH_STRIP = "SMOOTH_STRIP"
     private val GRID_LAYOUT = "GRID_LAYOUT"
     private val SCRUBBER_BOTTOM = "SCRUBBER_BOTTOM"
     private val AUTO_SHOW_KEYBOARD = "AUTO_SHOW_KEYBOARD"
@@ -228,6 +230,16 @@ class Prefs(context: Context) {
     var edgeStripInstant: Boolean
         get() = prefs.getBoolean(EDGE_STRIP_INSTANT, false)
         set(value) = prefs.edit { putBoolean(EDGE_STRIP_INSTANT, value).apply() }
+
+    // How the app list arrives from the home screen: 0 classic fade, 1 reveal, 2 slide, 3 depth
+    var listAnimation: Int
+        get() = prefs.getInt(LIST_ANIM, 0)
+        set(value) = prefs.edit { putInt(LIST_ANIM, value).apply() }
+
+    // Glide, rather than jump, when scrubbing the A-Z strip
+    var smoothStripScroll: Boolean
+        get() = prefs.getBoolean(SMOOTH_STRIP, false)
+        set(value) = prefs.edit { putBoolean(SMOOTH_STRIP, value).apply() }
 
     var edgeStripOnHome: Boolean
         get() = prefs.getBoolean(EDGE_STRIP_HOME, true)

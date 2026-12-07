@@ -504,9 +504,10 @@ class GridHome(
         strip.onLetterSelected = { lastLetter = it }
         if (prefs.edgeStripInstant) strip.onScrubStart = { letter ->
             viewModel.scrubActive = true
+            viewModel.openOriginX = lastX; viewModel.openOriginY = lastY
             cb.openAppsAtLetter(letter)
         }
-        strip.onReleased = { lastLetter?.let { cb.openAppsAtLetter(it) } }
+        strip.onReleased = { lastLetter?.let { viewModel.openOriginX = lastX; viewModel.openOriginY = lastY; cb.openAppsAtLetter(it) } }
         strip.visibility = View.GONE
         addView(strip, LayoutParams(dp(220), -1, Gravity.END))
 
@@ -670,7 +671,7 @@ class GridHome(
                 val dy = ev.y - downY
                 val far = dp(80)
                 if (abs(dy) > far && abs(dy) > abs(dx) * 1.5f) {
-                    if (dy < 0) { if (prefs.swipeUpOpensList) cb.openAllApps() } else cb.swipeDown()
+                    if (dy < 0) { if (prefs.swipeUpOpensList) { viewModel.openOriginX = ev.x; viewModel.openOriginY = ev.y; cb.openAllApps() } } else cb.swipeDown()
                 } else if (prefs.homePages == 1 && abs(dx) > far && abs(dx) > abs(dy) * 1.5f) {
                     if (dx < 0) cb.swipeLeft() else cb.swipeRight()
                 }

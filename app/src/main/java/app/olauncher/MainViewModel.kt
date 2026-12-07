@@ -34,6 +34,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var placeWidget: android.appwidget.AppWidgetProviderInfo? = null
     // A scrub that began on the home edge strip and carries on in the app list's strip
     var scrubActive = false
+    var openOriginX = -1f // where the finger was when the list was opened; -1 when unknown
+    var openOriginY = -1f
     var scrubTarget: app.olauncher.ui.WaveSideBar? = null
     var homePage = 0 // grid home page currently shown, kept across the home view being rebuilt
     val goFirstPage = SingleLiveEvent<Unit?>()
