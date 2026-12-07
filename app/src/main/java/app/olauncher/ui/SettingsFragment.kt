@@ -288,17 +288,23 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
                 it.text = onOff(prefs.swipeUpOpensList)
             }
         }
-        row(R.string.edge_strip_instant, { onOff(prefs.edgeStripInstant) }) {
-            prefs.edgeStripInstant = !prefs.edgeStripInstant
-            it.text = onOff(prefs.edgeStripInstant)
-        }
-        row(R.string.edge_strip, { onOff(prefs.edgeStripOnHome) }) {
-            if (prefs.edgeStripOnHome && !prefs.swipeUpOpensList) {
-                Toast.makeText(ctx, R.string.keep_one_access, Toast.LENGTH_SHORT).show()
-            } else {
-                prefs.edgeStripOnHome = !prefs.edgeStripOnHome
-                it.text = onOff(prefs.edgeStripOnHome)
+        // One row, three states: Off, open the list when the finger lifts, open it on touch
+        fun stripMode() = getString(
+            if (!prefs.edgeStripOnHome) R.string.edge_strip_off
+            else if (prefs.edgeStripInstant) R.string.edge_strip_touch else R.string.edge_strip_lift
+        )
+        row(R.string.edge_strip, { stripMode() }) {
+            when {
+                !prefs.edgeStripOnHome -> { prefs.edgeStripOnHome = true; prefs.edgeStripInstant = false }
+                !prefs.edgeStripInstant -> prefs.edgeStripInstant = true
+                !prefs.swipeUpOpensList -> {
+                    // Off would leave no way to reach the app list from home
+                    Toast.makeText(ctx, R.string.keep_one_access, Toast.LENGTH_SHORT).show()
+                    prefs.edgeStripInstant = false
+                }
+                else -> { prefs.edgeStripOnHome = false; prefs.edgeStripInstant = false }
             }
+            it.text = stripMode()
         }
     }
 

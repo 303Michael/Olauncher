@@ -130,7 +130,9 @@ This widget has no preview.</string>
     <string name="dock_enabled">Dock</string>
     <string name="dock_slots">Dock size</string>
     <string name="swipe_up_list">Swipe up opens app list</string>
-    <string name="edge_strip_instant">Open list on touch (edge strip)</string>
+    <string name="edge_strip_off">Off</string>
+    <string name="edge_strip_lift">Open list on lift</string>
+    <string name="edge_strip_touch">Open list on touch</string>
     <string name="edge_strip">Edge strip on home</string>
     <string name="keep_one_access">Keep at least one way to open the app list</string>
     <string name="icon_pack">Icon pack</string>
