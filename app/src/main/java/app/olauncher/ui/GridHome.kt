@@ -502,6 +502,10 @@ class GridHome(
         strip.bottomPercent = prefs.scrubberBottom
         strip.onRangeChanged = { t, b -> prefs.scrubberTop = t; prefs.scrubberBottom = b }
         strip.onLetterSelected = { lastLetter = it }
+        if (prefs.edgeStripInstant) strip.onScrubStart = { letter ->
+            viewModel.scrubActive = true
+            cb.openAppsAtLetter(letter)
+        }
         strip.onReleased = { lastLetter?.let { cb.openAppsAtLetter(it) } }
         strip.visibility = View.GONE
         addView(strip, LayoutParams(dp(220), -1, Gravity.END))

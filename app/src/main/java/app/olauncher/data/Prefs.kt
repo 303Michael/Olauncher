@@ -34,6 +34,7 @@ class Prefs(context: Context) {
     private val HOME_PAGES = "HOME_PAGES"
     private val SWIPE_UP_LIST = "SWIPE_UP_LIST"
     private val EDGE_STRIP_HOME = "EDGE_STRIP_HOME"
+    private val EDGE_STRIP_INSTANT = "EDGE_STRIP_INSTANT"
     private val GRID_LAYOUT = "GRID_LAYOUT"
     private val SCRUBBER_BOTTOM = "SCRUBBER_BOTTOM"
     private val AUTO_SHOW_KEYBOARD = "AUTO_SHOW_KEYBOARD"
@@ -222,6 +223,11 @@ class Prefs(context: Context) {
     var swipeUpOpensList: Boolean
         get() = prefs.getBoolean(SWIPE_UP_LIST, true)
         set(value) = prefs.edit { putBoolean(SWIPE_UP_LIST, value).apply() }
+
+    // Open the app list the moment the home strip is touched, instead of when the finger lifts
+    var edgeStripInstant: Boolean
+        get() = prefs.getBoolean(EDGE_STRIP_INSTANT, false)
+        set(value) = prefs.edit { putBoolean(EDGE_STRIP_INSTANT, value).apply() }
 
     var edgeStripOnHome: Boolean
         get() = prefs.getBoolean(EDGE_STRIP_HOME, true)

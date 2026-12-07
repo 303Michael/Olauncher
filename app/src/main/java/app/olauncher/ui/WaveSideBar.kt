@@ -48,6 +48,9 @@ class WaveSideBar @JvmOverloads constructor(
     var bottomPercent = 90
     var onLetterSelected: ((String) -> Unit)? = null
     var onReleased: (() -> Unit)? = null
+    /** When set, touching the strip calls this with the letter under the finger and the gesture is handed on. */
+    var onScrubStart: ((String) -> Unit)? = null
+    private var handedOff = false
     var onRangeChanged: ((top: Int, bottom: Int) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
@@ -193,11 +196,20 @@ class WaveSideBar @JvmOverloads constructor(
                 downX = event.x
                 downY = event.y
                 longPressed = false
+                handedOff = false
+                val start = onScrubStart
+                if (start != null) {
+                    val i = min(letters.size - 1, max(0, ((event.y - stripTop()) / itemHeight()).toInt()))
+                    handedOff = true
+                    start(letters[i])
+                    return true
+                }
                 postDelayed(longPressRunnable, (ViewConfiguration.getLongPressTimeout() * 1.6f).toLong())
                 update(event.y)
             }
 
             MotionEvent.ACTION_MOVE -> {
+                if (handedOff) return true
                 if (abs(event.x - downX) > touchSlop || abs(event.y - downY) > touchSlop)
                     removeCallbacks(longPressRunnable)
                 if (!longPressed) update(event.y)
@@ -205,6 +217,7 @@ class WaveSideBar @JvmOverloads constructor(
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPressRunnable)
+                if (handedOff) { handedOff = false; return true }
                 if (event.actionMasked == MotionEvent.ACTION_UP && !longPressed && selected >= 0) onReleased?.invoke()
                 touchY = -1f
                 selected = -1
@@ -250,6 +263,20 @@ class WaveSideBar @JvmOverloads constructor(
     }
 
     val isEditing get() = editMode
+
+    /** Carry on a scrub that started on another screen's strip: [rawY] is the finger's screen position. */
+    fun forwardScrub(action: Int, rawY: Float) {
+        if (letters.isEmpty() || editMode) return
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            touchY = -1f
+            selected = -1
+            invalidate()
+        } else {
+            val loc = IntArray(2)
+            getLocationOnScreen(loc)
+            update(rawY - loc[1])
+        }
+    }
 
     fun hitsStrip(x: Float, y: Float) =
         x >= stripLeft() && x <= stripRight() && y >= stripTop() && y <= stripBottom()

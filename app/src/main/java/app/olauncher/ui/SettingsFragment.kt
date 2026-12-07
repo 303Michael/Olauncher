@@ -288,6 +288,10 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
                 it.text = onOff(prefs.swipeUpOpensList)
             }
         }
+        row(R.string.edge_strip_instant, { onOff(prefs.edgeStripInstant) }) {
+            prefs.edgeStripInstant = !prefs.edgeStripInstant
+            it.text = onOff(prefs.edgeStripInstant)
+        }
         row(R.string.edge_strip, { onOff(prefs.edgeStripOnHome) }) {
             if (prefs.edgeStripOnHome && !prefs.swipeUpOpensList) {
                 Toast.makeText(ctx, R.string.keep_one_access, Toast.LENGTH_SHORT).show()

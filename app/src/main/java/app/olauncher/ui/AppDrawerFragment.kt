@@ -301,6 +301,7 @@ class AppDrawerFragment : BaseFragment() {
         }
 
         binding.recyclerView.layoutManager = linearLayoutManager
+        viewModel.scrubTarget = binding.waveSideBar
         binding.waveSideBar.topPercent = prefs.scrubberTop
         binding.waveSideBar.bottomPercent = prefs.scrubberBottom
         binding.waveSideBar.onRangeChanged = { top, bottom ->
@@ -425,6 +426,7 @@ class AppDrawerFragment : BaseFragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        if (viewModel.scrubTarget === _binding?.waveSideBar) viewModel.scrubTarget = null
         if (::adapter.isInitialized) adapter.onListChanged = null
         searchTextView = null
         _binding = null
