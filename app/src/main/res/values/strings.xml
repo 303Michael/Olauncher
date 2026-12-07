@@ -94,6 +94,11 @@
     <string name="widget_unavailable">Widget unavailable. Hold to remove.</string>
     <string name="grid_resize">Resize</string>
     <string name="widgets_search">Search widgets</string>
+    <string name="widget_place">Place</string>
+    <string name="widget_back">Back</string>
+    <string name="widget_no_preview">%1$s · %2$s
+This widget has no preview.</string>
+    <string name="links_preview_note">A list of text links you choose: apps, shortcuts and web links. You edit it after placing.</string>
     <string name="links_widget_name">Text links</string>
     <string name="links_edit">Edit links</string>
     <string name="links_empty">Hold to edit links</string>

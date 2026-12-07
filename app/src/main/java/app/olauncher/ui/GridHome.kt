@@ -1145,9 +1145,11 @@ class GridHome(
             .setView(box)
             .create()
         list.setOnChildClickListener { _, _, g, c, _ ->
-            val e = shown[g].second[c]
-            dialog.dismiss()
-            if (e.info == null) addLinksWidget(page, x, y) else startAddWidget(e.info, page, x, y)
+            // Preview on top of the picker: Back leaves the picker as it was, with its search and open groups
+            showWidgetPreview(shown[g].second[c]) {
+                dialog.dismiss()
+                if (it.info == null) addLinksWidget(page, x, y) else startAddWidget(it.info, page, x, y)
+            }
             true
         }
         dialog.show()
@@ -1155,6 +1157,39 @@ class GridHome(
             (resources.displayMetrics.widthPixels * 0.9f).toInt(),
             (resources.displayMetrics.heightPixels * 0.7f).toInt(),
         )
+    }
+
+    private fun showWidgetPreview(e: WidgetEntry, onAdd: (WidgetEntry) -> Unit) {
+        val box = LinearLayout(context)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = Gravity.CENTER_HORIZONTAL
+        box.setPadding(dp(20), dp(8), dp(20), 0)
+        val image = try { e.info?.loadPreviewImage(context, 0) } catch (_: Exception) { null }
+        if (image != null) {
+            val iv = ImageView(context)
+            iv.setImageDrawable(image)
+            iv.adjustViewBounds = true
+            iv.maxHeight = (resources.displayMetrics.heightPixels * 0.45f).toInt()
+            box.addView(iv, LinearLayout.LayoutParams(-2, -2))
+        }
+        val note = TextView(context)
+        note.setTextColor(textColor)
+        note.textSize = 14f
+        note.alpha = 0.8f
+        note.gravity = Gravity.CENTER
+        note.setPadding(0, dp(12), 0, 0)
+        note.text = when {
+            e.info == null -> context.getString(R.string.links_preview_note)
+            image == null -> context.getString(R.string.widget_no_preview, e.app, e.size)
+            else -> "${e.app}  ·  ${e.size}"
+        }
+        box.addView(note, LinearLayout.LayoutParams(-2, -2))
+        AlertDialog.Builder(context)
+            .setTitle(e.label)
+            .setView(box)
+            .setPositiveButton(R.string.widget_place) { _, _ -> onAdd(e) }
+            .setNegativeButton(R.string.widget_back, null)
+            .show()
     }
 
     // ---- text links widget ----
