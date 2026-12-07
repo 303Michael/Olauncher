@@ -885,6 +885,8 @@ class GridHome(
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 gravity = grav or Gravity.CENTER_VERTICAL
                 setPadding(0, dp(item.pad), 0, dp(item.pad))
+                // A row is at least this tall; the text sits in the middle of it
+                minHeight = (paint.getFontMetrics().let { it.descent - it.ascent } * item.lineHeight / 100f).toInt() + 2 * dp(item.pad)
                 if (dim) alpha = 0.5f
                 setOnLongClickListener { startDrag(item, col); true }
             }
@@ -1195,6 +1197,12 @@ class GridHome(
         box.addView(button(context.getString(R.string.links_text_size, item.textSp)) {
             val at = sizes.indexOf(item.textSp)
             item.textSp = sizes[(at + 1) % sizes.size]
+            refresh()
+        })
+        val heights = intArrayOf(100, 120, 140, 160, 200, 250)
+        box.addView(button(context.getString(R.string.links_line_height, item.lineHeight)) {
+            val at = heights.indexOf(item.lineHeight)
+            item.lineHeight = heights[(at + 1) % heights.size]
             refresh()
         })
         val pads = intArrayOf(0, 2, 5, 8, 12, 16, 24)
