@@ -874,7 +874,7 @@ class GridHome(
             val col = LinearLayout(context)
             col.orientation = LinearLayout.VERTICAL
             col.tag = item
-            col.setPadding(dp(6), dp(4), dp(6), dp(4))
+            col.setPadding(dp(item.pad + 1), dp(item.pad / 2), dp(item.pad + 1), dp(item.pad / 2))
             val grav = when (item.align) { 1 -> Gravity.CENTER_HORIZONTAL; 2 -> Gravity.END; else -> Gravity.START }
             fun text(label: String, dim: Boolean): TextView = TextView(context).apply {
                 this.text = label
@@ -884,7 +884,7 @@ class GridHome(
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 gravity = grav or Gravity.CENTER_VERTICAL
-                setPadding(0, dp(5), 0, dp(5))
+                setPadding(0, dp(item.pad), 0, dp(item.pad))
                 if (dim) alpha = 0.5f
                 setOnLongClickListener { startDrag(item, col); true }
             }
@@ -1191,11 +1191,16 @@ class GridHome(
             cb.pickApp(Constants.FLAG_PICK_GRID)
         })
         box.addView(button("+ " + context.getString(R.string.links_add_url)) { promptLink(item, null, "url") { refresh() } })
-        box.addView(button("+ " + context.getString(R.string.links_add_phone)) { promptLink(item, null, "phone") { refresh() } })
         val sizes = intArrayOf(14, 18, 22, 28, 34)
         box.addView(button(context.getString(R.string.links_text_size, item.textSp)) {
             val at = sizes.indexOf(item.textSp)
             item.textSp = sizes[(at + 1) % sizes.size]
+            refresh()
+        })
+        val pads = intArrayOf(0, 2, 5, 8, 12, 16, 24)
+        box.addView(button(context.getString(R.string.links_padding, item.pad)) {
+            val at = pads.indexOfFirst { it >= item.pad }.let { if (it == -1) 0 else if (pads[it] == item.pad) it else it - 1 }
+            item.pad = pads[(at + 1) % pads.size]
             refresh()
         })
         val aligns = context.resources.getStringArray(R.array.links_alignments)

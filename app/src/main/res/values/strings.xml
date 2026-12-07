@@ -105,6 +105,7 @@
     <string name="links_save">Save</string>
     <string name="links_open_failed">Could not open that link</string>
     <string name="links_text_size">Text size: %1$d (tap to change)</string>
+    <string name="links_padding">Padding: %1$d (tap to change)</string>
     <string name="links_align">Alignment: %1$s (tap to change)</string>
     <string-array name="links_alignments">
         <item>Left</item>

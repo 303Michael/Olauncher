@@ -54,13 +54,14 @@ data class GridItem(
     val links: MutableList<LinkRow> = mutableListOf(), // "links" type only
     var align: Int = 0, // "links" type: 0 left, 1 center, 2 right
     var textSp: Int = 18, // "links" type
+    var pad: Int = 5, // "links" type: dp of padding around each row
 ) {
     fun toJson() = JSONObject().apply {
         put("t", type); put("p", page); put("x", x); put("y", y); put("sx", sx); put("sy", sy)
         put("pkg", pkg); put("cls", cls); put("user", user); put("label", label)
         put("sid", shortcutId); put("wid", widgetId)
         if (type == "links") {
-            put("links", JSONArray(links.map { it.toJson() })); put("al", align); put("tsp", textSp)
+            put("links", JSONArray(links.map { it.toJson() })); put("al", align); put("tsp", textSp); put("pad", pad)
         }
     }
 
@@ -79,7 +80,7 @@ data class GridItem(
             links = o.optJSONArray("links")?.let { a ->
                 MutableList(a.length()) { LinkRow.fromJson(a.getJSONObject(it)) }
             } ?: mutableListOf(),
-            align = o.optInt("al", 0), textSp = o.optInt("tsp", 18),
+            align = o.optInt("al", 0), textSp = o.optInt("tsp", 18), pad = o.optInt("pad", 5),
         )
 
         fun fromApp(app: AppModel, page: Int = 0, x: Int = 0, y: Int = 0) = GridItem(
