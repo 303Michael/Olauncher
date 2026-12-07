@@ -1059,29 +1059,92 @@ class GridHome(
 
     // ---- widgets ----
 
+    private class WidgetEntry(val app: String, val label: String, val size: String, val info: AppWidgetProviderInfo?)
+
+    // Widgets grouped by the app they belong to, with a search box that filters by app or widget name
     private fun showWidgetPicker(page: Int, x: Int, y: Int) {
         val pm = context.packageManager
-        val providers = awm.installedProviders
-            .filter { it.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 }
-            .sortedBy { it.loadLabel(pm).lowercase() }
         val cw = resources.displayMetrics.widthPixels / prefs.gridCols.toFloat()
         val ch = resources.displayMetrics.heightPixels * 0.7f / prefs.gridRows
-        val labels = listOf(context.getString(R.string.links_widget_name)) + providers.map {
-            val app = try { pm.getApplicationLabel(pm.getApplicationInfo(it.provider.packageName, 0)) } catch (_: Exception) { "" }
-            val w = ceil(it.minWidth / cw).toInt().coerceIn(1, prefs.gridCols)
-            val h = ceil(it.minHeight / ch).toInt().coerceIn(1, prefs.gridRows)
-            "${it.loadLabel(pm)}  ·  $app  ·  ${w}x$h"
+        val own = context.getString(R.string.app_name)
+        val all = ArrayList<WidgetEntry>()
+        all.add(WidgetEntry(own, context.getString(R.string.links_widget_name), "", null))
+        awm.installedProviders
+            .filter { it.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 }
+            .forEach {
+                val app = try { pm.getApplicationLabel(pm.getApplicationInfo(it.provider.packageName, 0)).toString() } catch (_: Exception) { it.provider.packageName }
+                val w = ceil(it.minWidth / cw).toInt().coerceIn(1, prefs.gridCols)
+                val h = ceil(it.minHeight / ch).toInt().coerceIn(1, prefs.gridRows)
+                all.add(WidgetEntry(app, it.loadLabel(pm).toString(), "${w}x$h", it))
+            }
+        // Our own widgets first, then apps alphabetically; widgets alphabetically within an app
+        val groups = ArrayList<Pair<String, List<WidgetEntry>>>()
+        var shown: List<Pair<String, List<WidgetEntry>>> = emptyList()
+        fun regroup(query: String) {
+            val q = query.trim().lowercase()
+            groups.clear()
+            all.filter { q.isEmpty() || it.app.lowercase().contains(q) || it.label.lowercase().contains(q) }
+                .groupBy { it.app }
+                .toSortedMap(compareBy<String> { if (it == own) 0 else 1 }.thenBy { it.lowercase() })
+                .forEach { (app, list) -> groups.add(app to list.sortedBy { it.label.lowercase() }) }
+            shown = groups.toList()
         }
+        regroup("")
+
+        val list = android.widget.ExpandableListView(context)
+        list.setGroupIndicator(null)
+        list.divider = null
+        val adapter = object : android.widget.BaseExpandableListAdapter() {
+            private fun tv(size: Float, left: Int) = TextView(context).apply {
+                setTextColor(textColor); textSize = size; setPadding(dp(left), dp(11), dp(12), dp(11))
+            }
+            override fun getGroupCount() = shown.size
+            override fun getChildrenCount(g: Int) = shown[g].second.size
+            override fun getGroup(g: Int) = shown[g]
+            override fun getChild(g: Int, c: Int) = shown[g].second[c]
+            override fun getGroupId(g: Int) = g.toLong()
+            override fun getChildId(g: Int, c: Int) = c.toLong()
+            override fun hasStableIds() = false
+            override fun isChildSelectable(g: Int, c: Int) = true
+            override fun getGroupView(g: Int, open: Boolean, v: View?, parent: ViewGroup?): View =
+                tv(17f, 16).apply { text = (if (open) "▾  " else "▸  ") + shown[g].first + "  (${shown[g].second.size})" }
+            override fun getChildView(g: Int, c: Int, last: Boolean, v: View?, parent: ViewGroup?): View {
+                val e = shown[g].second[c]
+                return tv(15f, 40).apply { text = if (e.size.isEmpty()) e.label else "${e.label}  ·  ${e.size}"; alpha = 0.85f }
+            }
+        }
+        list.setAdapter(adapter)
+
+        val search = android.widget.EditText(context)
+        search.setHint(R.string.widgets_search)
+        search.setSingleLine()
+        search.setTextColor(textColor)
+        search.setHintTextColor((textColor and 0x00FFFFFF) or 0x66000000)
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(e: android.text.Editable?) {
+                val q = e?.toString().orEmpty()
+                regroup(q)
+                adapter.notifyDataSetChanged()
+                for (i in 0 until adapter.groupCount) if (q.isBlank()) list.collapseGroup(i) else list.expandGroup(i)
+            }
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+        })
+        val box = LinearLayout(context)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(16), dp(4), dp(16), 0)
+        box.addView(search, LinearLayout.LayoutParams(-1, -2))
         // A bounded list: an unbounded dialog taller than the screen mis-reports which row was tapped
-        val list = android.widget.ListView(context)
-        list.adapter = android.widget.ArrayAdapter(context, android.R.layout.simple_list_item_1, labels)
+        box.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         val dialog = AlertDialog.Builder(context)
             .setTitle(R.string.grid_add_widget)
-            .setView(list)
+            .setView(box)
             .create()
-        list.setOnItemClickListener { _, _, which, _ ->
+        list.setOnChildClickListener { _, _, g, c, _ ->
+            val e = shown[g].second[c]
             dialog.dismiss()
-            if (which == 0) addLinksWidget(page, x, y) else startAddWidget(providers[which - 1], page, x, y)
+            if (e.info == null) addLinksWidget(page, x, y) else startAddWidget(e.info, page, x, y)
+            true
         }
         dialog.show()
         dialog.window?.setLayout(
