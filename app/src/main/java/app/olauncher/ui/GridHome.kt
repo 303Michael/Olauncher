@@ -900,8 +900,19 @@ class GridHome(
             return col
         }
 
+        // A widget whose id was never bound to a provider (or whose app is gone): keep it visible so it can be removed
+        private fun brokenWidgetView(item: GridItem): View = TextView(context).apply {
+            text = context.getString(R.string.widget_unavailable)
+            setTextColor(textColor)
+            alpha = 0.5f
+            gravity = Gravity.CENTER
+            textSize = 13f
+            tag = item
+            setOnLongClickListener { startDrag(item, this); true }
+        }
+
         private fun widgetView(item: GridItem): View? {
-            val info = awm.getAppWidgetInfo(item.widgetId) ?: return null
+            val info = awm.getAppWidgetInfo(item.widgetId) ?: return brokenWidgetView(item)
             val hv = host.createView(context.applicationContext, item.widgetId, info)
             hv.setAppWidget(item.widgetId, info)
             hv.tag = item
@@ -1150,7 +1161,7 @@ class GridHome(
 
     private fun fillLinksEditor(box: LinearLayout, item: GridItem, dialog: AlertDialog) {
         box.removeAllViews()
-        val ink = context.getColorFromAttr(android.R.attr.textColorPrimary)
+        val ink = textColor
         fun refresh() = fillLinksEditor(box, item, dialog)
         fun button(label: String, onClick: () -> Unit) = TextView(context).apply {
             text = label

@@ -89,8 +89,12 @@ class PinItemActivity : AppCompatActivity() {
         }
         val host = AppWidgetHost(applicationContext, 1024)
         val id = host.allocateAppWidgetId()
+        // The launcher binds the id to the provider itself, then tells the request which id it got
+        val bound = runCatching {
+            AppWidgetManager.getInstance(this).bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)
+        }.getOrDefault(false)
         val extras = Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, id) }
-        val ok = runCatching { request.accept(extras) }.getOrDefault(false)
+        val ok = bound && runCatching { request.accept(extras) }.getOrDefault(false)
         if (!ok) {
             host.deleteAppWidgetId(id)
             showToast(R.string.shortcut_pin_failed)
