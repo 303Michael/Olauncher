@@ -173,9 +173,12 @@ class AppDrawerFragment : BaseFragment() {
     private fun endScrub() {
         val letter = scrubLetter ?: return
         scrubLetter = null
-        adapter.showAll()
-        _binding ?: return
-        adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
+        // Scroll only after the full list is on screen, and make sure the rows below get laid out
+        adapter.showAll {
+            val b = _binding ?: return@showAll
+            adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
+            b.recyclerView.post { _binding?.recyclerView?.let { it.requestLayout(); it.invalidate() } }
+        }
     }
 
     private fun initViews() {

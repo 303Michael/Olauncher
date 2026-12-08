@@ -116,11 +116,12 @@ class AppDrawerAdapter(
         submitList(appFilteredList)
     }
 
-    fun showAll() {
+    /** Put the full list back; [done] runs once the list on screen has actually been swapped. */
+    fun showAll(done: () -> Unit = {}) {
         val full = parkedList ?: return
         parkedList = null
         appFilteredList = full
-        submitList(full)
+        submitList(full) { done() }
     }
 
     override fun getItemViewType(position: Int): Int {
