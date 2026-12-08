@@ -36,7 +36,7 @@ class Prefs(context: Context) {
     private val EDGE_STRIP_HOME = "EDGE_STRIP_HOME"
     private val EDGE_STRIP_INSTANT = "EDGE_STRIP_INSTANT"
     private val LIST_ANIM = "LIST_ANIM"
-    private val SMOOTH_STRIP = "SMOOTH_STRIP"
+    private val SECTION_SCRUB = "SECTION_SCRUB"
     private val GRID_LAYOUT = "GRID_LAYOUT"
     private val SCRUBBER_BOTTOM = "SCRUBBER_BOTTOM"
     private val AUTO_SHOW_KEYBOARD = "AUTO_SHOW_KEYBOARD"
@@ -231,15 +231,15 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(EDGE_STRIP_INSTANT, false)
         set(value) = prefs.edit { putBoolean(EDGE_STRIP_INSTANT, value).apply() }
 
-    // How the app list arrives from the home screen: 0 classic fade, 1 reveal, 2 slide, 3 depth
+    // How the app list arrives from the home screen: 0 classic fade, 1 rise from the bottom, 2 slide from the left
     var listAnimation: Int
-        get() = prefs.getInt(LIST_ANIM, 0)
+        get() = prefs.getInt(LIST_ANIM, 0).coerceIn(0, 2)
         set(value) = prefs.edit { putInt(LIST_ANIM, value).apply() }
 
-    // Glide, rather than jump, when scrubbing the A-Z strip
-    var smoothStripScroll: Boolean
-        get() = prefs.getBoolean(SMOOTH_STRIP, false)
-        set(value) = prefs.edit { putBoolean(SMOOTH_STRIP, value).apply() }
+    // While scrubbing the A-Z strip, show only the apps of the letter under the finger
+    var sectionScrub: Boolean
+        get() = prefs.getBoolean(SECTION_SCRUB, false)
+        set(value) = prefs.edit { putBoolean(SECTION_SCRUB, value).apply() }
 
     var edgeStripOnHome: Boolean
         get() = prefs.getBoolean(EDGE_STRIP_HOME, true)

@@ -51,6 +51,8 @@ class WaveSideBar @JvmOverloads constructor(
     /** When set, touching the strip calls this with the letter under the finger and the gesture is handed on. */
     var onScrubStart: ((String) -> Unit)? = null
     private var handedOff = false
+    /** Called when a scrub finishes, whichever strip it began on. */
+    var onScrubEnd: (() -> Unit)? = null
     var onRangeChanged: ((top: Int, bottom: Int) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
@@ -219,6 +221,7 @@ class WaveSideBar @JvmOverloads constructor(
                 removeCallbacks(longPressRunnable)
                 if (handedOff) { handedOff = false; return true }
                 if (event.actionMasked == MotionEvent.ACTION_UP && !longPressed && selected >= 0) onReleased?.invoke()
+                onScrubEnd?.invoke()
                 touchY = -1f
                 selected = -1
                 invalidate()
@@ -268,6 +271,7 @@ class WaveSideBar @JvmOverloads constructor(
     fun forwardScrub(action: Int, rawY: Float) {
         if (letters.isEmpty() || editMode) return
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            onScrubEnd?.invoke()
             touchY = -1f
             selected = -1
             invalidate()

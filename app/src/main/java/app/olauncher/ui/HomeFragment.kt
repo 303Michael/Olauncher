@@ -167,10 +167,10 @@ class HomeFragment : BaseFragment() {
     private fun showAppList(flag: Int, includeHiddenApps: Boolean = false, letter: String? = null) {
         viewModel.getAppList(includeHiddenApps)
         try {
-            // The list animates itself (so its A-Z strip stays still under the finger); depth also recedes the home
+            // The list animates itself (so its A-Z strip stays still under the finger); the home just waits underneath
             val mode = prefs.listAnimation
             val options = if (mode == 0) null else androidx.navigation.NavOptions.Builder()
-                .setExitAnim(if (mode == 3) R.anim.home_recede else R.anim.fade_exit_instant)
+                .setExitAnim(R.anim.fade_exit_instant)
                 .setPopEnterAnim(R.anim.slide_in_top)
                 .setPopExitAnim(R.anim.fade_exit)
                 .build()

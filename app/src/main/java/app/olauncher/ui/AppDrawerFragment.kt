@@ -109,40 +109,25 @@ class AppDrawerFragment : BaseFragment() {
         val mode = prefs.listAnimation
         if (mode == 0 || ctx.isEinkDisplay() || ctx.isSystemAnimationsDisabled()) return
         val layer = binding.listLayer
-        val dur = 220L
+        val dur = 240L
         layer.visibility = View.INVISIBLE
         layer.post {
             if (_binding == null) return@post
             layer.visibility = View.VISIBLE
             val w = layer.width.toFloat()
             val h = layer.height.toFloat()
-            val ox = viewModel.openOriginX.takeIf { it >= 0 } ?: (w / 2f)
-            val oy = viewModel.openOriginY.takeIf { it >= 0 } ?: h
-            val anim: android.animation.Animator = when (mode) {
-                1 -> android.view.ViewAnimationUtils.createCircularReveal(
-                    layer, ox.toInt().coerceIn(0, w.toInt()), oy.toInt().coerceIn(0, h.toInt()), 0f,
-                    kotlin.math.hypot(maxOf(ox, w - ox), maxOf(oy, h - oy)),
-                )
-                2 -> {
-                    layer.translationX = w
-                    android.animation.ObjectAnimator.ofFloat(layer, View.TRANSLATION_X, w, 0f)
-                }
-                else -> {
-                    layer.alpha = 0f; layer.scaleX = 0.94f; layer.scaleY = 0.94f
-                    android.animation.AnimatorSet().apply {
-                        playTogether(
-                            android.animation.ObjectAnimator.ofFloat(layer, View.ALPHA, 0f, 1f),
-                            android.animation.ObjectAnimator.ofFloat(layer, View.SCALE_X, 0.94f, 1f),
-                            android.animation.ObjectAnimator.ofFloat(layer, View.SCALE_Y, 0.94f, 1f),
-                        )
-                    }
-                }
+            val anim: android.animation.Animator = if (mode == 1) {
+                layer.translationY = h
+                android.animation.ObjectAnimator.ofFloat(layer, View.TRANSLATION_Y, h, 0f)
+            } else {
+                layer.translationX = -w
+                android.animation.ObjectAnimator.ofFloat(layer, View.TRANSLATION_X, -w, 0f)
             }
             anim.duration = dur
             anim.interpolator = android.view.animation.DecelerateInterpolator()
             anim.addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: android.animation.Animator) {
-                    layer.translationX = 0f; layer.alpha = 1f; layer.scaleX = 1f; layer.scaleY = 1f
+                    layer.translationX = 0f; layer.translationY = 0f
                 }
             })
             openAnimator = anim
@@ -150,27 +135,25 @@ class AppDrawerFragment : BaseFragment() {
         }
     }
 
-    // Scrubbing the strip: jump to within two screens of the letter, then glide the rest
-    private fun scrollToLetter(pos: Int) {
-        if (!prefs.smoothStripScroll) {
-            linearLayoutManager.scrollToPositionWithOffset(pos, 0)
-            return
+    // Scrubbing the strip: either jump the list to the letter, or show only that letter's apps until the finger lifts
+    private var scrubLetter: String? = null
+
+    private fun scrollToLetter(letter: String) {
+        if (prefs.sectionScrub) {
+            scrubLetter = letter
+            adapter.showOnlyLetter(letter)
+            binding.recyclerView.scrollToPosition(0)
+        } else {
+            adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
         }
-        val first = linearLayoutManager.findFirstVisibleItemPosition()
-        val last = linearLayoutManager.findLastVisibleItemPosition()
-        if (first < 0 || last < first) {
-            linearLayoutManager.scrollToPositionWithOffset(pos, 0)
-            return
-        }
-        val reach = (last - first + 1) * 2
-        if (pos - first > reach) linearLayoutManager.scrollToPositionWithOffset(pos - reach, 0)
-        else if (first - pos > reach) linearLayoutManager.scrollToPositionWithOffset(pos + reach, 0)
-        val scroller = object : androidx.recyclerview.widget.LinearSmoothScroller(requireContext()) {
-            override fun getVerticalSnapPreference() = SNAP_TO_START
-            override fun calculateSpeedPerPixel(dm: android.util.DisplayMetrics) = 8f / dm.densityDpi
-        }
-        scroller.targetPosition = pos
-        linearLayoutManager.startSmoothScroll(scroller)
+    }
+
+    private fun endScrub() {
+        val letter = scrubLetter ?: return
+        scrubLetter = null
+        adapter.showAll()
+        _binding ?: return
+        adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
     }
 
     private fun initViews() {
@@ -384,8 +367,9 @@ class AppDrawerFragment : BaseFragment() {
             prefs.scrubberBottom = bottom
         }
         binding.waveSideBar.onLetterSelected = { letter ->
-            adapter.letterPositions()[letter]?.let { scrollToLetter(it) }
+            scrollToLetter(letter)
         }
+        binding.waveSideBar.onScrubEnd = { endScrub() }
         adapter.onListChanged = {
             // The list can finish committing after the drawer was closed
             _binding?.let { b ->

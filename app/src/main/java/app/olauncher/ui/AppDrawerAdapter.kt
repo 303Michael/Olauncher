@@ -83,6 +83,27 @@ class AppDrawerAdapter(
     var appsList: MutableList<AppModel> = mutableListOf()
     var appFilteredList: MutableList<AppModel> = mutableListOf()
 
+    // While scrubbing with "show only the touched letter", the full list is parked here
+    private var parkedList: MutableList<AppModel>? = null
+
+    /** Show just one letter's section (header and its apps). [showAll] puts the full list back. */
+    fun showOnlyLetter(letter: String) {
+        val full = parkedList ?: appFilteredList.also { parkedList = it }
+        val start = full.indexOfFirst { it is AppModel.LetterHeader && it.letter == letter }
+        if (start < 0) return
+        var end = full.size
+        for (i in start + 1 until full.size) if (full[i] is AppModel.LetterHeader || full[i] is AppModel.PrivateSpaceHeader) { end = i; break }
+        appFilteredList = full.subList(start, end).toMutableList()
+        submitList(appFilteredList)
+    }
+
+    fun showAll() {
+        val full = parkedList ?: return
+        parkedList = null
+        appFilteredList = full
+        submitList(full)
+    }
+
     override fun getItemViewType(position: Int): Int {
         return when (appFilteredList.getOrNull(position)) {
             is AppModel.PrivateSpaceHeader -> VIEW_TYPE_PRIVATE_HEADER
@@ -234,7 +255,7 @@ class AppDrawerAdapter(
     /** Section letter -> adapter position, in display order. Empty while searching. */
     fun letterPositions(): LinkedHashMap<String, Int> {
         val map = LinkedHashMap<String, Int>()
-        appFilteredList.forEachIndexed { i, item ->
+        (parkedList ?: appFilteredList).forEachIndexed { i, item ->
             if (item is AppModel.LetterHeader) map[item.letter] = i
         }
         return map
