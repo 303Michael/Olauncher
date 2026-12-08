@@ -203,6 +203,7 @@ class AppDrawerAdapter(
             override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
                 results?.values?.let {
                     val items = it as MutableList<AppModel>
+                    parkedList = null
                     appFilteredList = items
                     submitList(appFilteredList) {
                         autoLaunch(constraint?.toString())
@@ -248,6 +249,7 @@ class AppDrawerAdapter(
             )
         )
         this.appsList = appsList
+        parkedList = null
         this.appFilteredList = withLetterHeaders(appsList)
         submitList(appFilteredList) { onListChanged?.invoke() }
     }
