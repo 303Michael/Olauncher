@@ -31,8 +31,16 @@ sealed class AppModel : Comparable<AppModel> {
             get() = shortcutIdentity(appPackage, shortcutId, user.toString())
     }
 
-    data class LetterHeader(val letter: String) : AppModel() {
+    data class LetterHeader(val letter: String, val title: String = letter) : AppModel() {
         override val appLabel: String = ""
+        override val key: CollationKey? = null
+        override val appPackage: String = ""
+        override val isNew: Boolean = false
+        override val user: UserHandle = android.os.Process.myUserHandle()
+    }
+
+    /** A tappable row that is not an app, such as Settings at the end of the list. */
+    data class ActionRow(val action: String, override val appLabel: String) : AppModel() {
         override val key: CollationKey? = null
         override val appPackage: String = ""
         override val isNew: Boolean = false

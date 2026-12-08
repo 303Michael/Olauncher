@@ -111,6 +111,7 @@ class AppDrawerFragment : BaseFragment() {
         val layer = binding.listLayer
         val dur = 240L
         layer.visibility = View.INVISIBLE
+        binding.shade.alpha = 0f
         layer.post {
             if (_binding == null) return@post
             layer.visibility = View.VISIBLE
@@ -125,24 +126,47 @@ class AppDrawerFragment : BaseFragment() {
             }
             anim.duration = dur
             anim.interpolator = android.view.animation.DecelerateInterpolator()
-            anim.addListener(object : android.animation.AnimatorListenerAdapter() {
+            // The backdrop fades in on its own instead of travelling with the list
+            val fade = android.animation.ObjectAnimator.ofFloat(binding.shade, View.ALPHA, 0f, 1f)
+            fade.duration = dur
+            val both = android.animation.AnimatorSet()
+            both.playTogether(anim, fade)
+            both.addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: android.animation.Animator) {
-                    layer.translationX = 0f; layer.translationY = 0f
+                    _binding?.let { it.listLayer.translationX = 0f; it.listLayer.translationY = 0f; it.shade.alpha = 1f }
                 }
             })
-            openAnimator = anim
-            anim.start()
+            openAnimator = both
+            both.start()
         }
     }
 
     // Scrubbing the strip: either jump the list to the letter, or show only that letter's apps until the finger lifts
     private var scrubLetter: String? = null
 
+    // The newest installs first, with a row at the top to get back to the full list
+    private fun showRecentlyInstalled() {
+        val pm = requireContext().packageManager
+        val recent = adapter.appsList
+            .filterIsInstance<AppModel.App>()
+            .filter { it.appPackage.isNotEmpty() }
+            .map { app -> app to (try { pm.getPackageInfo(app.appPackage, 0).firstInstallTime } catch (_: Exception) { 0L }) }
+            .sortedByDescending { it.second }
+            .take(20)
+            .map { it.first }
+        val items = mutableListOf<AppModel>(AppModel.ActionRow("all", getString(R.string.recent_back)))
+        items.addAll(recent)
+        adapter.showPlain(items)
+        binding.recyclerView.scrollToPosition(0)
+    }
+
     private fun scrollToLetter(letter: String) {
-        if (prefs.sectionScrub) {
+        if (prefs.scrubMode != 0) {
             scrubLetter = letter
+            // Bottom: the short list sits at the bottom of the screen, nearest the thumb
+            linearLayoutManager.stackFromEnd = prefs.scrubMode == 2
             adapter.showOnlyLetter(letter)
-            binding.recyclerView.scrollToPosition(0)
+            binding.recyclerView.scrollToPosition(if (prefs.scrubMode == 2) adapter.itemCount - 1 else 0)
         } else {
             adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
         }
@@ -151,6 +175,7 @@ class AppDrawerFragment : BaseFragment() {
     private fun endScrub() {
         val letter = scrubLetter ?: return
         scrubLetter = null
+        linearLayoutManager.stackFromEnd = false
         adapter.showAll()
         _binding ?: return
         adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
@@ -275,7 +300,7 @@ class AppDrawerFragment : BaseFragment() {
             },
             appDeleteListener = { appModel ->
                 when (appModel) {
-                    is AppModel.PrivateSpaceHeader, is AppModel.LetterHeader -> {}
+                    is AppModel.PrivateSpaceHeader, is AppModel.LetterHeader, is AppModel.ActionRow -> {}
                     is AppModel.PinnedShortcut ->
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
                             requireContext().deletePinnedShortcut(
@@ -359,6 +384,9 @@ class AppDrawerFragment : BaseFragment() {
         }
 
         binding.recyclerView.layoutManager = linearLayoutManager
+        // Let the last letters scroll up to the top of the screen, as Niagara does
+        if (prefs.scrubMode == 0 && flag != Constants.FLAG_HIDDEN_APPS)
+            binding.recyclerView.setPadding(0, 0, 0, (resources.displayMetrics.heightPixels * 0.55f).toInt())
         viewModel.scrubTarget = binding.waveSideBar
         binding.waveSideBar.topPercent = prefs.scrubberTop
         binding.waveSideBar.bottomPercent = prefs.scrubberBottom
@@ -370,6 +398,16 @@ class AppDrawerFragment : BaseFragment() {
             scrollToLetter(letter)
         }
         binding.waveSideBar.onScrubEnd = { endScrub() }
+        adapter.labelContext = requireContext().applicationContext
+        adapter.onAction = { action ->
+            when (action) {
+                "settings" -> try {
+                    findNavController().navigate(R.id.action_appListFragment_to_settingsFragment2)
+                } catch (_: Exception) {}
+                "recent" -> showRecentlyInstalled()
+                "all" -> adapter.filter.filter(null)
+            }
+        }
         adapter.onListChanged = {
             // The list can finish committing after the drawer was closed
             _binding?.let { b ->

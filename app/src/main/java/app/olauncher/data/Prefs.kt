@@ -36,7 +36,7 @@ class Prefs(context: Context) {
     private val EDGE_STRIP_HOME = "EDGE_STRIP_HOME"
     private val EDGE_STRIP_INSTANT = "EDGE_STRIP_INSTANT"
     private val LIST_ANIM = "LIST_ANIM"
-    private val SECTION_SCRUB = "SECTION_SCRUB"
+    private val SCRUB_MODE = "SCRUB_MODE"
     private val GRID_LAYOUT = "GRID_LAYOUT"
     private val SCRUBBER_BOTTOM = "SCRUBBER_BOTTOM"
     private val AUTO_SHOW_KEYBOARD = "AUTO_SHOW_KEYBOARD"
@@ -236,10 +236,10 @@ class Prefs(context: Context) {
         get() = prefs.getInt(LIST_ANIM, 0).coerceIn(0, 2)
         set(value) = prefs.edit { putInt(LIST_ANIM, value).apply() }
 
-    // While scrubbing the A-Z strip, show only the apps of the letter under the finger
-    var sectionScrub: Boolean
-        get() = prefs.getBoolean(SECTION_SCRUB, false)
-        set(value) = prefs.edit { putBoolean(SECTION_SCRUB, value).apply() }
+    // Scrubbing the A-Z strip: 0 jump the list to the letter, 1 show only that letter's apps at the top, 2 at the bottom
+    var scrubMode: Int
+        get() = prefs.getInt(SCRUB_MODE, 0).coerceIn(0, 2)
+        set(value) = prefs.edit { putInt(SCRUB_MODE, value).apply() }
 
     var edgeStripOnHome: Boolean
         get() = prefs.getBoolean(EDGE_STRIP_HOME, true)

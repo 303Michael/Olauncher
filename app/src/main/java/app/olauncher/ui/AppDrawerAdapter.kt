@@ -18,6 +18,8 @@ import androidx.recyclerview.widget.RecyclerView
 import app.olauncher.R
 import app.olauncher.data.AppModel
 import app.olauncher.data.Constants
+import app.olauncher.data.Prefs
+import app.olauncher.helper.getColorFromAttr
 import app.olauncher.databinding.AdapterAppDrawerBinding
 import app.olauncher.databinding.AdapterLetterHeaderBinding
 import app.olauncher.databinding.AdapterPrivateSpaceHeaderBinding
@@ -48,6 +50,7 @@ class AppDrawerAdapter(
         const val VIEW_TYPE_APP = 0
         const val VIEW_TYPE_PRIVATE_HEADER = 1
         const val VIEW_TYPE_LETTER_HEADER = 2
+        const val VIEW_TYPE_ACTION = 3
 
         val DIFF_CALLBACK = object : DiffUtil.ItemCallback<AppModel>() {
             override fun areItemsTheSame(oldItem: AppModel, newItem: AppModel): Boolean = when {
@@ -61,6 +64,9 @@ class AppDrawerAdapter(
 
                 oldItem is AppModel.LetterHeader && newItem is AppModel.LetterHeader ->
                     oldItem.letter == newItem.letter
+
+                oldItem is AppModel.ActionRow && newItem is AppModel.ActionRow ->
+                    oldItem.action == newItem.action
 
                 else -> false
             }
@@ -81,6 +87,19 @@ class AppDrawerAdapter(
     var onListChanged: (() -> Unit)? = null
 
     var appsList: MutableList<AppModel> = mutableListOf()
+
+    /** Tap on an [AppModel.ActionRow]: its action name. */
+    var onAction: ((String) -> Unit)? = null
+
+    /** Used for the labels of the launcher's own section at the end of the list. */
+    var labelContext: Context? = null
+
+    /** Show a plain list (e.g. recently installed apps) in place of the normal one; the filter brings the normal one back. */
+    fun showPlain(items: List<AppModel>) {
+        parkedList = null
+        appFilteredList = items.toMutableList()
+        submitList(appFilteredList) { onListChanged?.invoke() }
+    }
     var appFilteredList: MutableList<AppModel> = mutableListOf()
 
     // While scrubbing with "show only the touched letter", the full list is parked here
@@ -108,6 +127,7 @@ class AppDrawerAdapter(
         return when (appFilteredList.getOrNull(position)) {
             is AppModel.PrivateSpaceHeader -> VIEW_TYPE_PRIVATE_HEADER
             is AppModel.LetterHeader -> VIEW_TYPE_LETTER_HEADER
+            is AppModel.ActionRow -> VIEW_TYPE_ACTION
             else -> VIEW_TYPE_APP
         }
     }
@@ -120,6 +140,16 @@ class AppDrawerAdapter(
                     parent,
                     false
                 )
+            )
+
+            VIEW_TYPE_ACTION -> ActionViewHolder(
+                android.widget.TextView(parent.context).apply {
+                    layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT)
+                    val d = resources.displayMetrics.density
+                    setPadding((24 * d).toInt(), (14 * d).toInt(), (24 * d).toInt(), (14 * d).toInt())
+                    setTextColor(parent.context.getColorFromAttr(R.attr.primaryColor))
+                    typeface = Fonts.typeface(Prefs(parent.context))
+                }
             )
 
             VIEW_TYPE_LETTER_HEADER -> LetterHeaderViewHolder(
@@ -153,8 +183,16 @@ class AppDrawerAdapter(
                     )
                 }
 
+                is ActionViewHolder -> {
+                    val row = appModel as AppModel.ActionRow
+                    holder.tv.text = row.appLabel
+                    holder.tv.gravity = appLabelGravity
+                    holder.tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20f * listScalePct / 100f)
+                    holder.tv.setOnClickListener { onAction?.invoke(row.action) }
+                }
+
                 is LetterHeaderViewHolder -> holder.bind(
-                    (appModel as AppModel.LetterHeader).letter,
+                    (appModel as AppModel.LetterHeader).title,
                     appLabelGravity,
                     navScalePct,
                 )
@@ -283,6 +321,13 @@ class AppDrawerAdapter(
             }
             result.add(app)
         }
+        // Like Niagara: the launcher's own section at the very end
+        if (flag == Constants.FLAG_LAUNCH_APP) {
+            val ctx = labelContext
+            result.add(AppModel.LetterHeader("•", ctx?.getString(R.string.app_name) ?: "Launcher"))
+            result.add(AppModel.ActionRow("recent", ctx?.getString(R.string.recently_installed) ?: "Recently installed"))
+            result.add(AppModel.ActionRow("settings", ctx?.getString(R.string.grid_settings) ?: "Settings"))
+        }
         return result
     }
 
@@ -292,6 +337,8 @@ class AppDrawerAdapter(
         }
         if (first != null) appClickListener(first)
     }
+
+    class ActionViewHolder(val tv: android.widget.TextView) : RecyclerView.ViewHolder(tv)
 
     class LetterHeaderViewHolder(private val binding: AdapterLetterHeaderBinding) :
         RecyclerView.ViewHolder(binding.root) {

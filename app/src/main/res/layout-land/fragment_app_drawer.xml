@@ -4,11 +4,17 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
+<!-- The dark backdrop is its own view so it can fade in while the list moves -->
+<View
+    android:id="@+id/shade"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/primaryShadeDarkColor" />
+
 <LinearLayout
     android:id="@+id/listLayer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/primaryShadeDarkColor"
     android:animateLayoutChanges="true"
     android:orientation="vertical">
 

@@ -267,9 +267,10 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             prefs.listAnimation = (prefs.listAnimation + 1) % 3
             it.text = getString(animNames[prefs.listAnimation])
         }
-        row(R.string.section_scrub, { onOff(prefs.sectionScrub) }) {
-            prefs.sectionScrub = !prefs.sectionScrub
-            it.text = onOff(prefs.sectionScrub)
+        val scrubNames = listOf(R.string.scrub_jump, R.string.scrub_top, R.string.scrub_bottom)
+        row(R.string.scrub_setting, { getString(scrubNames[prefs.scrubMode]) }) {
+            prefs.scrubMode = (prefs.scrubMode + 1) % 3
+            it.text = getString(scrubNames[prefs.scrubMode])
         }
         row(R.string.app_search_setting, { onOff(prefs.appSearch) }) {
             prefs.appSearch = !prefs.appSearch
