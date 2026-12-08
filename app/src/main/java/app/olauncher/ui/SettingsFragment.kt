@@ -267,9 +267,9 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             prefs.listAnimation = (prefs.listAnimation + 1) % 3
             it.text = getString(animNames[prefs.listAnimation])
         }
-        val scrubNames = listOf(R.string.scrub_jump, R.string.scrub_top, R.string.scrub_bottom)
+        val scrubNames = listOf(R.string.scrub_jump, R.string.scrub_top)
         row(R.string.scrub_setting, { getString(scrubNames[prefs.scrubMode]) }) {
-            prefs.scrubMode = (prefs.scrubMode + 1) % 3
+            prefs.scrubMode = (prefs.scrubMode + 1) % 2
             it.text = getString(scrubNames[prefs.scrubMode])
         }
         row(R.string.app_search_setting, { onOff(prefs.appSearch) }) {

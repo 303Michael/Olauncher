@@ -163,10 +163,8 @@ class AppDrawerFragment : BaseFragment() {
     private fun scrollToLetter(letter: String) {
         if (prefs.scrubMode != 0) {
             scrubLetter = letter
-            // Bottom: the short list sits at the bottom of the screen, nearest the thumb
-            linearLayoutManager.stackFromEnd = prefs.scrubMode == 2
             adapter.showOnlyLetter(letter)
-            binding.recyclerView.scrollToPosition(if (prefs.scrubMode == 2) adapter.itemCount - 1 else 0)
+            binding.recyclerView.scrollToPosition(0)
         } else {
             adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
         }
@@ -175,7 +173,6 @@ class AppDrawerFragment : BaseFragment() {
     private fun endScrub() {
         val letter = scrubLetter ?: return
         scrubLetter = null
-        linearLayoutManager.stackFromEnd = false
         adapter.showAll()
         _binding ?: return
         adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
@@ -384,8 +381,9 @@ class AppDrawerFragment : BaseFragment() {
         }
 
         binding.recyclerView.layoutManager = linearLayoutManager
-        // Let the last letters scroll up to the top of the screen, as Niagara does
-        if (prefs.scrubMode == 0 && flag != Constants.FLAG_HIDDEN_APPS)
+        // Let the last letters scroll up to the top of the screen, as Niagara does. This also keeps the list
+        // where it is when a letter-only scrub ends and the full list returns.
+        if (flag != Constants.FLAG_HIDDEN_APPS)
             binding.recyclerView.setPadding(0, 0, 0, (resources.displayMetrics.heightPixels * 0.55f).toInt())
         viewModel.scrubTarget = binding.waveSideBar
         binding.waveSideBar.topPercent = prefs.scrubberTop
