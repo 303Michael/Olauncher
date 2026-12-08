@@ -36,6 +36,12 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Finer widget placement (half/quarter-cell snapping) and widget/icon overlap with Bring to front / Send to back
 - Not planned: a different grid size per page
 
+## Other-launcher ideas (agreed to add; Niagara, Lawnchair, Pro Launcher)
+- Favorites: a short pinned row of 4-6 apps above A in the app list (suggested first)
+- Suggested apps: apps you usually open at this time of day (needs usage-stats permission)
+- Extended search: the search box also finds contacts, app shortcuts and web results (contacts need a permission)
+- Long-press actions: an app's own shortcuts (e.g. "New message") in the long-press menu
+
 ## Possible features
 - Daily wallpaper (removed with the Olauncher cleanup; could come back as its own feature; INTERNET permission was dropped, add it back then)
 - Status bar auto-hide: with the status bar setting on, fade it out a set number of seconds after returning to the home screen (experiment; unsure how well it behaves)
