@@ -144,11 +144,13 @@ class AppDrawerAdapter(
             )
 
             VIEW_TYPE_ACTION -> ActionViewHolder(
-                android.widget.TextView(parent.context).apply {
+                // Same look as an app row: the app text style, padding and colour
+                android.widget.TextView(parent.context, null, 0, R.style.TextLarge).apply {
                     layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT)
                     val d = resources.displayMetrics.density
-                    setPadding((24 * d).toInt(), (14 * d).toInt(), (24 * d).toInt(), (14 * d).toInt())
-                    setTextColor(parent.context.getColorFromAttr(R.attr.primaryColor))
+                    val v = resources.getDimensionPixelSize(R.dimen.app_padding_vertical)
+                    setPadding((24 * d).toInt(), v, (24 * d).toInt(), v)
+                    maxLines = 1
                     typeface = Fonts.typeface(Prefs(parent.context))
                 }
             )
@@ -188,7 +190,8 @@ class AppDrawerAdapter(
                     val row = appModel as AppModel.ActionRow
                     holder.tv.text = row.appLabel
                     holder.tv.gravity = appLabelGravity
-                    holder.tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20f * listScalePct / 100f)
+                    if (holder.baseSize == 0f) holder.baseSize = holder.tv.textSize
+                    holder.tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, holder.baseSize * listScalePct / 100f)
                     holder.tv.setOnClickListener { onAction?.invoke(row.action) }
                 }
 
@@ -327,6 +330,7 @@ class AppDrawerAdapter(
             val ctx = labelContext
             result.add(AppModel.LetterHeader("•", ctx?.getString(R.string.app_name) ?: "Launcher"))
             result.add(AppModel.ActionRow("recent", ctx?.getString(R.string.recently_installed) ?: "Recently installed"))
+            result.add(AppModel.ActionRow("hidden", ctx?.getString(R.string.hidden_apps) ?: "Hidden apps"))
             result.add(AppModel.ActionRow("settings", ctx?.getString(R.string.grid_settings) ?: "Settings"))
         }
         return result
@@ -339,7 +343,9 @@ class AppDrawerAdapter(
         if (first != null) appClickListener(first)
     }
 
-    class ActionViewHolder(val tv: android.widget.TextView) : RecyclerView.ViewHolder(tv)
+    class ActionViewHolder(val tv: android.widget.TextView) : RecyclerView.ViewHolder(tv) {
+        var baseSize = 0f
+    }
 
     class LetterHeaderViewHolder(private val binding: AdapterLetterHeaderBinding) :
         RecyclerView.ViewHolder(binding.root) {

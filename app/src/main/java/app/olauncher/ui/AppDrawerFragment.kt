@@ -1,5 +1,6 @@
 package app.olauncher.ui
 
+import androidx.core.os.bundleOf
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
@@ -416,6 +417,17 @@ class AppDrawerFragment : BaseFragment() {
                     findNavController().navigate(R.id.action_appListFragment_to_settingsFragment2)
                 } catch (_: Exception) {}
                 "recent" -> showRecentlyInstalled()
+                "hidden" -> if (prefs.hiddenApps.isEmpty()) {
+                    requireContext().showToast(getString(R.string.no_hidden_apps))
+                } else {
+                    viewModel.getHiddenApps()
+                    try {
+                        findNavController().navigate(
+                            R.id.action_appListFragment_to_hidden,
+                            bundleOf(Constants.Key.FLAG to Constants.FLAG_HIDDEN_APPS)
+                        )
+                    } catch (_: Exception) {}
+                }
                 "all" -> adapter.filter.filter(null)
             }
         }

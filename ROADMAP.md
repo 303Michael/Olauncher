@@ -8,6 +8,7 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - A-Z drawer with letter section headers
 - Right-edge A-Z scrubber: letter bubble, haptic tick, adjustable range (long-press the strip)
 - Tap-to-open app list icon on the home screen (bottom right, under the scrubber column)
+- Hidden apps reachable from the end of the app list (also still under the launcher name in Settings); layout backup/restore
 - Scrubber haptics (needs the phone's system Touch feedback intensity above zero)
 
 ## Checkpoint
@@ -25,6 +26,15 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 
 ## Planned (agreed)
 - Classic text apps as a placeable widget: the classic home is gone (code is in git history, tag `checkpoint-classic-home`). Plan: a built-in widget type in the grid that can be moved and resized, showing N text rows of chosen apps plus optional clock/date, with its own settings (which apps, count, font, size, alignment). Not a real Android AppWidget, so no RemoteViews limits.
+
+## Nova-style features (agreed to add; suggested order top to bottom)
+- Folders on the grid home
+- Swipe gestures on icons (e.g. swipe up for a second action)
+- Per-item rename for any icon or app on the grid
+- Custom icon per item (from an icon pack or an image)
+- Notification badges on icons (needs notification access, a privacy cost)
+- Finer widget placement (half/quarter-cell snapping) and widget/icon overlap with Bring to front / Send to back
+- Not planned: a different grid size per page
 
 ## Possible features
 - Daily wallpaper (removed with the Olauncher cleanup; could come back as its own feature; INTERNET permission was dropped, add it back then)
