@@ -383,8 +383,18 @@ class AppDrawerFragment : BaseFragment() {
         binding.recyclerView.layoutManager = linearLayoutManager
         // Let the last letters scroll up to the top of the screen, as Niagara does. This also keeps the list
         // where it is when a letter-only scrub ends and the full list returns.
-        if (flag != Constants.FLAG_HIDDEN_APPS)
-            binding.recyclerView.setPadding(0, 0, 0, (resources.displayMetrics.heightPixels * 0.55f).toInt())
+        // (Done as space after the last row, not as padding: padding would move the fading edge up the screen.)
+        if (flag != Constants.FLAG_HIDDEN_APPS) {
+            val extra = (resources.displayMetrics.heightPixels * 0.55f).toInt()
+            binding.recyclerView.addItemDecoration(object : androidx.recyclerview.widget.RecyclerView.ItemDecoration() {
+                override fun getItemOffsets(
+                    outRect: android.graphics.Rect, view: View,
+                    parent: androidx.recyclerview.widget.RecyclerView, state: androidx.recyclerview.widget.RecyclerView.State,
+                ) {
+                    if (parent.getChildAdapterPosition(view) == state.itemCount - 1) outRect.bottom = extra
+                }
+            })
+        }
         viewModel.scrubTarget = binding.waveSideBar
         binding.waveSideBar.topPercent = prefs.scrubberTop
         binding.waveSideBar.bottomPercent = prefs.scrubberBottom
