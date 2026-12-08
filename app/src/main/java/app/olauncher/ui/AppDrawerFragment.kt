@@ -435,6 +435,15 @@ class AppDrawerFragment : BaseFragment() {
             }
         }
         binding.recyclerView.adapter = adapter
+        // The end-of-list space belongs to whichever row is last, so recompute it when rows are added or removed;
+        // otherwise a row that stops being last keeps its extra space (a big gap in the middle of the list).
+        adapter.registerAdapterDataObserver(object : androidx.recyclerview.widget.RecyclerView.AdapterDataObserver() {
+            private fun refresh() { _binding?.recyclerView?.post { _binding?.recyclerView?.invalidateItemDecorations() } }
+            override fun onChanged() = refresh()
+            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) = refresh()
+            override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) = refresh()
+            override fun onItemRangeMoved(fromPosition: Int, toPosition: Int, itemCount: Int) = refresh()
+        })
         binding.recyclerView.addOnScrollListener(getRecyclerViewOnScrollListener())
         binding.recyclerView.itemAnimator = null
         if (requireContext().isEinkDisplay())
