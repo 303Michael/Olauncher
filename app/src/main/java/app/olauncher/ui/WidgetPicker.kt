@@ -297,21 +297,19 @@ class WidgetPicker(private val ctx: Context, private val prefs: Prefs) {
             }
         }
 
-        // Laid out at the size it will have on the home screen, then scaled to fit the list
+        // Laid out in the proportions it will have on the home screen, then scaled to fit the list
         private fun livePreview(info: AppWidgetProviderInfo, entry: Entry): View {
-            val w = (entry.sx * cellW).roundToInt()
+            // A one-row cell is too short for many preview layouts, which would cut their text off:
+            // lay those out larger, keeping their shape
+            val cells = maxOf(entry.sy * cellH, info.minHeight.toFloat())
+            val grow = maxOf(1f, kit.dp(120) / cells)
+            val w = (entry.sx * cellW * grow).roundToInt()
+            val h = (cells * grow).roundToInt()
             val frame = object : FrameLayout(ctx) {
                 // The preview is a picture: taps belong to the row
                 override fun onInterceptTouchEvent(ev: MotionEvent) = true
             }
             val view = RemoteViews(info.provider.packageName, info.previewLayout).apply(ctx.applicationContext, frame)
-            // A grid cell can be shorter than the layout needs, which would cut its text off; give it the room
-            val cells = maxOf((entry.sy * cellH).roundToInt(), info.minHeight)
-            view.measure(
-                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-            )
-            val h = view.measuredHeight.coerceIn(cells, cells * 2)
             val scale = minOf(1f, (metrics.widthPixels - kit.dp(88)) / w.toFloat(), kit.dp(160) / h.toFloat())
             view.pivotX = 0f
             view.pivotY = 0f
