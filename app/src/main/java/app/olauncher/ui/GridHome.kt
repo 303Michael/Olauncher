@@ -58,6 +58,7 @@ class GridHome(
         fun openSettings()
         fun launchBind(intent: Intent)
         fun launchConfigure(intent: Intent)
+        fun configureInProfile(widgetId: Int)
         fun swipeLeft()
         fun swipeRight()
         fun swipeDown()
@@ -981,7 +982,7 @@ class GridHome(
         })
         val widgets = if (isApp) AppMenus.widgetsOf(context, item.pkg, model.user) else emptyList()
         if (widgets.isNotEmpty()) edit += MenuItem(s(R.string.grid_widgets)) {
-            AppMenus.pickWidget(context, item.label, widgets) {
+            WidgetPicker(context, prefs).show(item.label, widgets) {
                 viewModel.placeWidget = it
                 viewModel.placeApp = null
                 refreshPlacement()
@@ -1105,108 +1106,10 @@ class GridHome(
 
     // ---- widgets ----
 
-    private class WidgetEntry(val app: String, val label: String, val size: String, val info: AppWidgetProviderInfo?)
-
-    // Widgets grouped by the app they belong to, with a search box that filters by app or widget name
     private fun showWidgetPicker(page: Int, x: Int, y: Int) {
-        val pm = context.packageManager
-        val cw = resources.displayMetrics.widthPixels / prefs.gridCols.toFloat()
-        val ch = resources.displayMetrics.heightPixels * 0.7f / prefs.gridRows
-        val own = context.getString(R.string.app_name)
-        val all = ArrayList<WidgetEntry>()
-        all.add(WidgetEntry(own, context.getString(R.string.links_widget_name), "", null))
-        awm.installedProviders
-            .filter { it.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 }
-            .forEach {
-                val app = try { pm.getApplicationLabel(pm.getApplicationInfo(it.provider.packageName, 0)).toString() } catch (_: Exception) { it.provider.packageName }
-                val w = ceil(it.minWidth / cw).toInt().coerceIn(1, prefs.gridCols)
-                val h = ceil(it.minHeight / ch).toInt().coerceIn(1, prefs.gridRows)
-                all.add(WidgetEntry(app, it.loadLabel(pm).toString(), "${w}x$h", it))
-            }
-        // Our own widgets first, then apps alphabetically; widgets alphabetically within an app
-        val groups = ArrayList<Pair<String, List<WidgetEntry>>>()
-        var shown: List<Pair<String, List<WidgetEntry>>> = emptyList()
-        fun regroup(query: String) {
-            val q = query.trim().lowercase()
-            groups.clear()
-            all.filter { q.isEmpty() || it.app.lowercase().contains(q) || it.label.lowercase().contains(q) }
-                .groupBy { it.app }
-                .toSortedMap(compareBy<String> { if (it == own) 0 else 1 }.thenBy { it.lowercase() })
-                .forEach { (app, list) -> groups.add(app to list.sortedBy { it.label.lowercase() }) }
-            shown = groups.toList()
+        WidgetPicker(context, prefs).show(context.getString(R.string.grid_add_widget)) {
+            if (it == null) addLinksWidget(page, x, y) else startAddWidget(it, page, x, y)
         }
-        regroup("")
-
-        val list = android.widget.ExpandableListView(context)
-        list.setGroupIndicator(null)
-        list.divider = null
-        val adapter = object : android.widget.BaseExpandableListAdapter() {
-            private fun tv(size: Float, left: Int) = TextView(context).apply {
-                setTextColor(textColor); textSize = size; setPadding(dp(left), dp(14), dp(12), dp(14))
-            }
-            override fun getGroupCount() = shown.size
-            override fun getChildrenCount(g: Int) = shown[g].second.size
-            override fun getGroup(g: Int) = shown[g]
-            override fun getChild(g: Int, c: Int) = shown[g].second[c]
-            override fun getGroupId(g: Int) = g.toLong()
-            override fun getChildId(g: Int, c: Int) = c.toLong()
-            override fun hasStableIds() = false
-            override fun isChildSelectable(g: Int, c: Int) = true
-            override fun getGroupView(g: Int, open: Boolean, v: View?, parent: ViewGroup?): View =
-                tv(16f, 12).apply { text = (if (open) "▾  " else "▸  ") + shown[g].first + "  (${shown[g].second.size})" }
-            override fun getChildView(g: Int, c: Int, last: Boolean, v: View?, parent: ViewGroup?): View {
-                val e = shown[g].second[c]
-                return tv(14f, 36).apply { text = if (e.size.isEmpty()) e.label else "${e.label}  ·  ${e.size}"; alpha = 0.85f }
-            }
-        }
-        list.setAdapter(adapter)
-
-        val sheet = Sheet(context)
-        sheet.title(context.getString(R.string.grid_add_widget))
-        val search = sheet.field(R.string.widgets_search)
-        search.addTextChangedListener(object : android.text.TextWatcher {
-            override fun afterTextChanged(e: android.text.Editable?) {
-                val q = e?.toString().orEmpty()
-                regroup(q)
-                adapter.notifyDataSetChanged()
-                for (i in 0 until adapter.groupCount) if (q.isBlank()) list.collapseGroup(i) else list.expandGroup(i)
-            }
-            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-        })
-        // A bounded list: an unbounded dialog taller than the screen mis-reports which row was tapped
-        sheet.addWeighted(list, (resources.displayMetrics.heightPixels * 0.55f).toInt())
-        list.setOnChildClickListener { _, _, g, c, _ ->
-            // Preview on top of the picker: Back leaves the picker as it was, with its search and open groups
-            showWidgetPreview(shown[g].second[c]) {
-                sheet.dismiss()
-                if (it.info == null) addLinksWidget(page, x, y) else startAddWidget(it.info, page, x, y)
-            }
-            true
-        }
-        sheet.show()
-    }
-
-    private fun showWidgetPreview(e: WidgetEntry, onAdd: (WidgetEntry) -> Unit) {
-        val sheet = Sheet(context)
-        sheet.title(e.label)
-        val image = try { e.info?.loadPreviewImage(context, 0) } catch (_: Exception) { null }
-        if (image != null) {
-            val iv = ImageView(context)
-            iv.setImageDrawable(image)
-            iv.adjustViewBounds = true
-            iv.maxHeight = (resources.displayMetrics.heightPixels * 0.4f).toInt()
-            sheet.add(iv)
-        }
-        sheet.note(
-            when {
-                e.info == null -> context.getString(R.string.links_preview_note)
-                image == null -> context.getString(R.string.widget_no_preview, e.app, e.size)
-                else -> "${e.app}  ·  ${e.size}"
-            }
-        )
-        sheet.buttons(context.getString(R.string.widget_place), { onAdd(e) }, context.getString(R.string.widget_back))
-        sheet.show()
     }
 
     // ---- text links widget ----
@@ -1366,12 +1269,13 @@ class GridHome(
     private fun startAddWidget(info: AppWidgetProviderInfo, page: Int, x: Int, y: Int) {
         val id = host.allocateAppWidgetId()
         pendingId = id; pendingInfo = info; pendingCell = intArrayOf(page, x, y)
-        if (awm.bindAppWidgetIdIfAllowed(id, info.provider)) {
+        if (awm.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)) {
             configureOrFinish(info)
         } else {
             cb.launchBind(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile)
             })
         }
     }
@@ -1383,7 +1287,9 @@ class GridHome(
             return
         }
         try {
-            cb.launchConfigure(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
+            // A work widget's setup screen lives in the work profile; only the widget host can open it there
+            if (info.profile != android.os.Process.myUserHandle()) cb.configureInProfile(pendingId)
+            else cb.launchConfigure(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
                 component = configure
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingId)
             })

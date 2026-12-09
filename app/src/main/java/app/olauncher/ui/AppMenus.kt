@@ -47,13 +47,6 @@ object AppMenus {
         AppWidgetManager.getInstance(ctx).getInstalledProvidersForPackage(pkg, user)
             .filter { it.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 }
 
-    fun pickWidget(ctx: Context, title: String, providers: List<AppWidgetProviderInfo>, onPick: (AppWidgetProviderInfo) -> Unit) {
-        val sheet = Sheet(ctx)
-        sheet.title(title)
-        sheet.menu(providers.map { p -> MenuItem(p.loadLabel(ctx.packageManager)) { onPick(p) } })
-        sheet.show()
-    }
-
     fun rename(ctx: Context, current: String, onSave: (String) -> Unit) {
         val sheet = Sheet(ctx)
         sheet.title(ctx.getString(R.string.rename))

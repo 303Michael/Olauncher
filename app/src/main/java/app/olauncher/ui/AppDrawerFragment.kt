@@ -267,7 +267,7 @@ class AppDrawerFragment : BaseFragment() {
         val place = mutableListOf<MenuItem>()
         if (canPlace()) place += MenuItem(getString(R.string.menu_add_home)) { toHome(app) }
         if (widgets.isNotEmpty()) place += MenuItem(getString(R.string.grid_widgets)) {
-            AppMenus.pickWidget(ctx, app.appLabel, widgets) {
+            WidgetPicker(ctx, prefs).show(app.appLabel, widgets) {
                 viewModel.placeWidget = it
                 viewModel.placeApp = null
                 findNavController().popBackStack(R.id.mainFragment, false)

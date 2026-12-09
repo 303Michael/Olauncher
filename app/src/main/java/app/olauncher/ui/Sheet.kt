@@ -77,7 +77,7 @@ class Sheet(private val ctx: Context) {
         root.addView(kit.sectionLabel(t).apply { setPadding(kit.dp(12), kit.dp(14), kit.dp(12), kit.dp(4)) })
     }
 
-    private val rowColor = if (kit.night) 0xFF37343E.toInt() else 0xFFFFFBFE.toInt()
+    val rowColor = if (kit.night) 0xFF37343E.toInt() else 0xFFFFFBFE.toInt()
 
     /** What the menu is about: an icon and a name. */
     fun header(t: String, icon: Drawable?) {

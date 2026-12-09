@@ -49,6 +49,10 @@ class HomeFragment : BaseFragment() {
     }
 
     private fun gridCallbacks() = object : GridHome.Callbacks {
+        override fun configureInProfile(widgetId: Int) = appWidgetHost.startAppWidgetConfigureActivityForResult(
+            requireActivity(), widgetId, 0, Constants.REQUEST_CODE_CONFIGURE_WIDGET, null
+        )
+
         override fun pickApp(flag: Int) = showAppList(flag)
         override fun openAllApps() = showAppList(Constants.FLAG_LAUNCH_APP)
         override fun openAppsAtLetter(letter: String) = showAppList(Constants.FLAG_LAUNCH_APP, letter = letter)
@@ -86,6 +90,7 @@ class HomeFragment : BaseFragment() {
 
         viewModel.appList.observe(viewLifecycleOwner) { gridHome?.setLetters(it) }
         viewModel.goFirstPage.observe(viewLifecycleOwner) { gridHome?.showFirstPage() }
+        viewModel.widgetConfigured.observe(viewLifecycleOwner) { gridHome?.onConfigureResult(it) }
     }
 
     override fun onResume() {

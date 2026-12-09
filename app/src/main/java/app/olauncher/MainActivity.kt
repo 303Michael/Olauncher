@@ -305,6 +305,9 @@ class MainActivity : AppCompatActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
+            Constants.REQUEST_CODE_CONFIGURE_WIDGET ->
+                viewModel.widgetConfigured.value = resultCode == Activity.RESULT_OK
+
             Constants.REQUEST_CODE_LAUNCHER_SELECTOR -> {
                 if (resultCode == Activity.RESULT_OK)
                     resetLauncherViaFakeActivity()
