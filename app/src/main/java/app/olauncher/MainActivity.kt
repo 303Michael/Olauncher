@@ -195,7 +195,8 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         viewModel.scrubActive = false
         isResumed = false
-        backToHomeScreen()
+        // A restart for a new font, theme or text size is not leaving: stay on the screen that asked for it
+        if (!isChangingConfigurations) backToHomeScreen()
         super.onStop()
     }
 
