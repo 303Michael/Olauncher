@@ -733,9 +733,12 @@ class GridHome(
 
         init {
             setOnLongClickListener {
-                val cx = (touchX / cellW()).toInt().coerceIn(0, cols - 1)
-                val cy = (touchY / cellH()).toInt().coerceIn(0, rows - 1)
-                showPageMenu(index, cx, cy)
+                // A widget that ignores touches lets them fall through to the page; its own timer handles the hold
+                if (widgetItemAt(touchX, touchY) == null) {
+                    val cx = (touchX / cellW()).toInt().coerceIn(0, cols - 1)
+                    val cy = (touchY / cellH()).toInt().coerceIn(0, rows - 1)
+                    showPageMenu(index, cx, cy)
+                }
                 true
             }
         }
@@ -748,6 +751,18 @@ class GridHome(
         private fun cancelWidgetLongPress() {
             widgetLongPress?.let { removeCallbacks(it) }
             widgetLongPress = null
+        }
+
+        // Ends the hold here, not in onInterceptTouchEvent: that stops being called when the widget
+        // under the finger takes no touches, and a plain tap would then turn into a drag
+        override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE ->
+                    if (abs(ev.x - touchX) > slop || abs(ev.y - touchY) > slop) cancelWidgetLongPress()
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> cancelWidgetLongPress()
+            }
+            return super.dispatchTouchEvent(ev)
         }
 
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
@@ -766,11 +781,6 @@ class GridHome(
                         postDelayed(r, android.view.ViewConfiguration.getLongPressTimeout().toLong())
                     }
                 }
-
-                MotionEvent.ACTION_MOVE ->
-                    if (abs(ev.x - touchX) > slop || abs(ev.y - touchY) > slop) cancelWidgetLongPress()
-
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> cancelWidgetLongPress()
             }
             return widgetLongPressFired
         }
