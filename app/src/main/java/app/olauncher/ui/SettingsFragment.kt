@@ -57,6 +57,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         applyStatusBar()
         buildSettings()
         buildSectionBar()
+        (binding.olauncherHiddenApps.parent.parent as View).background = SettingsKit(requireContext()).cardBackground()
         binding.olauncherHiddenApps.setOnClickListener(this)
         binding.appInfo.setOnClickListener(this)
         binding.setLauncher.setOnClickListener(this)
@@ -90,11 +91,11 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
 
     private fun buildSectionBar() {
         val kit = SettingsKit(requireContext())
-        val sections = listOf(binding.sectionHome, binding.sectionList, binding.sectionLook, binding.sectionGestures)
+        val sections = listOf(binding.sectionLook, binding.sectionHome, binding.sectionList, binding.sectionGestures)
         val items = listOf(
-            Triple(R.drawable.ic_nav_home, getString(R.string.home_section), 0),
-            Triple(R.drawable.ic_nav_apps, getString(R.string.app_list_section), 1),
-            Triple(R.drawable.ic_nav_look, getString(R.string.appearance), 2),
+            Triple(R.drawable.ic_nav_look, getString(R.string.appearance), 0),
+            Triple(R.drawable.ic_nav_home, getString(R.string.home_section), 1),
+            Triple(R.drawable.ic_nav_apps, getString(R.string.app_list_section), 2),
             Triple(R.drawable.ic_nav_gestures, getString(R.string.gestures_short), 3),
         )
         val selectors = ArrayList<(Boolean) -> Unit>()
@@ -133,7 +134,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
     private fun buildSettings() {
         val ctx = requireContext()
         val kit = SettingsKit(ctx)
-        listOf(binding.sectionHome, binding.sectionList, binding.sectionLook, binding.sectionGestures)
+        listOf(binding.sectionLook, binding.sectionHome, binding.sectionList, binding.sectionGestures)
             .forEach { it.removeAllViews() }
 
         fun s(res: Int) = getString(res)
@@ -141,7 +142,6 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         // Home
         binding.sectionHome.addView(kit.sectionLabel(s(R.string.home_section)))
         val home = ArrayList<View>()
-        home += kit.stepperRow(s(R.string.home_pages), { prefs.homePages }, { prefs.homePages = it }, 1, 6, 1)
         home += kit.stepperRow(s(R.string.grid_columns), { prefs.gridCols }, { prefs.gridCols = it }, 3, 9, 1)
         home += kit.stepperRow(s(R.string.grid_rows), { prefs.gridRows }, { prefs.gridRows = it }, 3, 12, 1)
         home += kit.stepperRow(s(R.string.grid_icon_size), { prefs.gridIconDp }, { prefs.gridIconDp = it }, 32, 80, 4)
@@ -194,10 +194,10 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             listOf(s(R.string.light), s(R.string.dark), s(R.string.system_default)),
             { themes.indexOf(prefs.appTheme).coerceAtLeast(0) }, { updateTheme(themes[it]) },
         )
-        look += kit.switchRow(s(R.string.bold_font), null, { prefs.boldFont }, { toggleBoldFont() })
         look += kit.chevronRow(s(R.string.font_setting), {
             getString(Fonts.options.first { o -> o.key == prefs.fontFamily }.label)
         }, onTap = { showFontPicker() })
+        look += kit.switchRow(s(R.string.bold_font), null, { prefs.boldFont }, { toggleBoldFont() })
         look += kit.stepperRow(
             s(R.string.text_size), { Math.round(pendingOrCurrentTextSizeScale() * 10f) }, { setPendingTextSize(it / 10f) },
             5, if (isTablet(ctx)) 20 else 15, 1, { String.format("%.1f", it / 10f) },

@@ -22,7 +22,7 @@ class SettingsKit(private val ctx: Context) {
 
     val text = ctx.getColorFromAttr(R.attr.primaryColor)
     private val muted = (text and 0x00FFFFFF) or 0xB3000000.toInt()
-    private val rowBg = (text and 0x00FFFFFF) or 0x1F000000
+    private val rowBg = if (night) 0xF2211F26.toInt() else 0xF2F3EDF2.toInt()
     private val chipBg = (text and 0x00FFFFFF) or 0x33000000
     private val outline = (text and 0x00FFFFFF) or 0x66000000
     val accent = if (night) 0xFFFFB0C9.toInt() else 0xFF8E2D58.toInt()
@@ -190,6 +190,8 @@ class SettingsKit(private val ctx: Context) {
         select(false)
         return box to select
     }
+
+    fun cardBackground() = shape(rowBg, radii(28f, 28f))
 
     fun barBackground() = shape(
         if (night) 0xF0211F26.toInt() else 0xF0F3EDF2.toInt(), radii(28f, 28f)
