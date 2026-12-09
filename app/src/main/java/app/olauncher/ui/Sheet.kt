@@ -25,7 +25,9 @@ import app.olauncher.helper.isSystemAnimationsDisabled
 /** A scroll view that stops growing at [maxPx]. */
 class BoundedScroll(ctx: Context, private val maxPx: Int) : ScrollView(ctx) {
     override fun onMeasure(w: Int, h: Int) {
-        super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxPx, MeasureSpec.AT_MOST))
+        // Also give way when the parent has less room than that, e.g. with the keyboard up
+        val room = if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) maxPx else minOf(maxPx, MeasureSpec.getSize(h))
+        super.onMeasure(w, MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST))
     }
 }
 
@@ -60,6 +62,7 @@ class Sheet(private val ctx: Context) {
         setPadding(kit.dp(12), kit.dp(10), kit.dp(12), kit.dp(24))
     }
     var onDismiss: (() -> Unit)? = null
+    private var ownScroller = false
 
     init {
         val handle = View(ctx).apply { background = kit.shape(kit.outline, kit.radii(2f, 2f)) }
@@ -126,15 +129,18 @@ class Sheet(private val ctx: Context) {
         root.addView(view, LinearLayout.LayoutParams(-1, heightPx ?: -2))
     }
 
+    /** A list that scrolls itself: [heightPx] tall, shorter when the keyboard leaves less room. */
     fun addWeighted(view: View, heightPx: Int) {
-        root.addView(view, LinearLayout.LayoutParams(-1, heightPx))
+        ownScroller = true
+        root.addView(view, LinearLayout.LayoutParams(-1, heightPx, 1f))
     }
 
     /** A scrolling area that never makes the sheet taller than [maxFraction] of the screen. */
     fun scrolling(content: View, maxFraction: Float = 0.6f) {
         val maxPx = (ctx.resources.displayMetrics.heightPixels * maxFraction).toInt()
         val sv = BoundedScroll(ctx, maxPx).apply { addView(content); isVerticalScrollBarEnabled = false }
-        root.addView(sv, LinearLayout.LayoutParams(-1, -2))
+        ownScroller = true
+        root.addView(sv, LinearLayout.LayoutParams(-1, -2, 1f))
     }
 
     fun field(hint: Int, value: String = "", singleLine: Boolean = true): EditText {
@@ -181,9 +187,11 @@ class Sheet(private val ctx: Context) {
     }
 
     fun show(): Sheet {
-        // Tall menus (many shortcuts, a small screen) scroll rather than run off the top
-        val frame = ScrollView(ctx).apply { addView(root); isVerticalScrollBarEnabled = false }
-        dialog.setContentView(frame, ViewGroup.LayoutParams(-1, -2))
+        // Tall menus (many shortcuts, a small screen) scroll rather than run off the top. A sheet with a
+        // list of its own must not, or dragging the list would scroll the whole sheet instead.
+        val content = if (ownScroller) root
+        else ScrollView(ctx).apply { addView(root); isVerticalScrollBarEnabled = false }
+        dialog.setContentView(content, ViewGroup.LayoutParams(-1, -2))
         dialog.setOnDismissListener { open.remove(this); onDismiss?.invoke() }
         val window = dialog.window ?: return this
         window.apply {
