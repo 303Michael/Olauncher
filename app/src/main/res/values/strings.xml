@@ -177,4 +177,14 @@ This widget has no preview.</string>
     <string name="invalid_shortcut">Invalid shortcut</string>
     <string name="shortcut_not_found">Shortcut not found</string>
     <string name="unable_to_open_shortcut">Unable to open shortcut</string>
+    <string name="status_bar_row">Status bar</string>
+    <string name="gestures_short">Gestures</string>
+    <string name="seg_fade">Fade</string>
+    <string name="seg_rise">Rise</string>
+    <string name="seg_slide">Slide</string>
+    <string name="seg_scrub_jump">Jump to letter</string>
+    <string name="seg_scrub_only">Only that letter</string>
+    <string name="seg_strip_lift">On lift</string>
+    <string name="seg_strip_touch">On touch</string>
+    <string name="swipe_off_hint">off, long press to turn on</string>
 </resources>

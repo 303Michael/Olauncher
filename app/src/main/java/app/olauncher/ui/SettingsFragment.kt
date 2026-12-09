@@ -2,13 +2,14 @@ package app.olauncher.ui
 
 import android.content.res.Configuration
 import android.content.res.Resources
-import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
@@ -20,21 +21,17 @@ import app.olauncher.MainViewModel
 import app.olauncher.R
 import app.olauncher.data.Constants
 import app.olauncher.data.Prefs
-import app.olauncher.databinding.DialogTextSizeBinding
 import app.olauncher.databinding.FragmentSettingsBinding
 import app.olauncher.helper.createDialog
-import app.olauncher.helper.getColorFromAttr
 import app.olauncher.helper.hideStatusBar
-import app.olauncher.helper.isOlauncherDefault
 import app.olauncher.helper.isTablet
 import app.olauncher.helper.openAppInfo
 import app.olauncher.helper.setPlainWallpaper
 import app.olauncher.helper.OlDialog
-import app.olauncher.helper.showPopupMenu
 import app.olauncher.helper.showStatusBar
 import app.olauncher.helper.showToast
 
-class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListener {
+class SettingsFragment : BaseFragment(), View.OnClickListener {
 
     private lateinit var prefs: Prefs
     private lateinit var viewModel: MainViewModel
@@ -42,6 +39,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = _binding!!
     private var dialog: OlDialog? = null
+    private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentSettingsBinding.inflate(inflater, container, false)
@@ -56,19 +54,13 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         } ?: throw Exception("Invalid Activity")
         viewModel.isOlauncherDefault()
 
-        populateKeyboardText()
-        populateAppThemeText()
-        populateTextSize()
-        binding.tapWidthValue.text = prefs.tapMinWidthDp.toString()
-        populateDrawerDisplay()
-        populateIconPack()
-        populateHomeGridSettings()
-        populateBoldFont()
-        populateStatusBar()
-        populateSwipeApps()
-        initClickListeners()
+        applyStatusBar()
+        buildSettings()
+        buildSectionBar()
+        binding.olauncherHiddenApps.setOnClickListener(this)
+        binding.appInfo.setOnClickListener(this)
+        binding.setLauncher.setOnClickListener(this)
         initObservers()
-
     }
 
     override fun onClick(view: View) {
@@ -76,57 +68,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             R.id.olauncherHiddenApps -> showHiddenApps()
             R.id.appInfo -> openAppInfo(requireContext(), Process.myUserHandle(), BuildConfig.APPLICATION_ID)
             R.id.setLauncher -> viewModel.resetLauncherLiveData.call()
-            // Home button for recents feature disabled
-            // R.id.homeButtonRecents -> toggleHomeButtonRecents()
-            R.id.autoShowKeyboard -> toggleKeyboardText()
-            R.id.statusBar -> toggleStatusBar()
-            R.id.appThemeText -> showAppThemeMenu(view, showSystem = false)
-            R.id.textSizeValue -> showTextSizeDialog()
-            R.id.tapWidthValue -> showTapWidthDialog()
-            R.id.drawerDisplayValue -> cycleDrawerDisplay()
-            R.id.iconPackValue -> showIconPackPicker()
-            R.id.backupSettings -> backupSettings()
-            R.id.restoreSettings -> (requireActivity() as app.olauncher.MainActivity).restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
-            R.id.boldFont -> toggleBoldFont()
-
-            R.id.swipeLeftApp -> showAppListIfEnabled(Constants.FLAG_SET_SWIPE_LEFT_APP)
-            R.id.swipeRightApp -> showAppListIfEnabled(Constants.FLAG_SET_SWIPE_RIGHT_APP)
-
         }
-    }
-
-    override fun onLongClick(view: View): Boolean {
-        when (view.id) {
-
-            R.id.appThemeText -> showAppThemeMenu(view, showSystem = true)
-            R.id.swipeLeftApp -> toggleSwipeLeft()
-            R.id.swipeRightApp -> toggleSwipeRight()
-        }
-        return true
-    }
-
-    private fun initClickListeners() {
-        binding.olauncherHiddenApps.setOnClickListener(this)
-        binding.appInfo.setOnClickListener(this)
-        binding.setLauncher.setOnClickListener(this)
-        binding.autoShowKeyboard.setOnClickListener(this)
-        // Home button for recents feature disabled
-        // binding.homeButtonRecents.setOnClickListener(this)
-        binding.statusBar.setOnClickListener(this)
-        binding.swipeLeftApp.setOnClickListener(this)
-        binding.swipeRightApp.setOnClickListener(this)
-        binding.appThemeText.setOnClickListener(this)
-        binding.textSizeValue.setOnClickListener(this)
-        binding.tapWidthValue.setOnClickListener(this)
-        binding.drawerDisplayValue.setOnClickListener(this)
-        binding.iconPackValue.setOnClickListener(this)
-        binding.backupSettings.setOnClickListener(this)
-        binding.restoreSettings.setOnClickListener(this)
-        binding.boldFont.setOnClickListener(this)
-
-        binding.appThemeText.setOnLongClickListener(this)
-        binding.swipeLeftApp.setOnLongClickListener(this)
-        binding.swipeRightApp.setOnLongClickListener(this)
     }
 
     private fun initObservers() {
@@ -140,27 +82,47 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             }
         }
         viewModel.updateSwipeApps.observe(viewLifecycleOwner) {
-            populateSwipeApps()
+            _binding?.let { buildSettings() }
         }
     }
 
-    // Popup menus
+    // ---- bottom section bar ----
 
-    // "System" stays hidden unless the row is long pressed
-    private fun showAppThemeMenu(anchor: View, showSystem: Boolean) {
-        anchor.showPopupMenu(
-            R.menu.app_theme,
-            configure = { menu -> menu.findItem(R.id.themeSystem).isVisible = showSystem }
-        ) { item ->
-            when (item.itemId) {
-                R.id.themeLight -> updateTheme(AppCompatDelegate.MODE_NIGHT_NO)
-                R.id.themeDark -> updateTheme(AppCompatDelegate.MODE_NIGHT_YES)
-                R.id.themeSystem -> updateTheme(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+    private fun buildSectionBar() {
+        val kit = SettingsKit(requireContext())
+        val sections = listOf(binding.sectionHome, binding.sectionList, binding.sectionLook, binding.sectionGestures)
+        val items = listOf(
+            Triple(R.drawable.ic_nav_home, getString(R.string.home_section), 0),
+            Triple(R.drawable.ic_nav_apps, getString(R.string.app_list_section), 1),
+            Triple(R.drawable.ic_nav_look, getString(R.string.appearance), 2),
+            Triple(R.drawable.ic_nav_gestures, getString(R.string.gestures_short), 3),
+        )
+        val selectors = ArrayList<(Boolean) -> Unit>()
+        binding.sectionBar.background = kit.barBackground()
+        items.forEach { (icon, label, index) ->
+            val (view, select) = kit.navItem(icon, label) {
+                binding.scrollView.smoothScrollTo(0, sections[index].top - kit.dp(24))
+            }
+            selectors.add(select)
+            binding.sectionBar.addView(view, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        var current = -1
+        fun update() {
+            val b = _binding ?: return
+            val y = b.scrollView.scrollY
+            var idx = 0
+            sections.forEachIndexed { i, s -> if (s.top - kit.dp(120) <= y) idx = i }
+            if (!b.scrollView.canScrollVertically(1)) idx = sections.lastIndex
+            if (idx != current) {
+                current = idx
+                selectors.forEachIndexed { i, f -> f(i == idx) }
             }
         }
+        binding.scrollView.setOnScrollChangeListener { _, _, _, _, _ -> update() }
+        binding.scrollView.post { update() }
     }
 
-    // Dialogs
+    // ---- the rows ----
 
     private fun showDialog(newDialog: OlDialog) {
         dialog?.dismiss()
@@ -168,8 +130,127 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         newDialog.showRespectingStatusBar()
     }
 
-    // Reuses the text-size stepper. Steps of 16dp, 0 = size to the text only. Applies
-    // immediately; the drawer picks it up the next time it opens.
+    private fun buildSettings() {
+        val ctx = requireContext()
+        val kit = SettingsKit(ctx)
+        listOf(binding.sectionHome, binding.sectionList, binding.sectionLook, binding.sectionGestures)
+            .forEach { it.removeAllViews() }
+
+        fun s(res: Int) = getString(res)
+
+        // Home
+        binding.sectionHome.addView(kit.sectionLabel(s(R.string.home_section)))
+        val home = ArrayList<View>()
+        home += kit.stepperRow(s(R.string.home_pages), { prefs.homePages }, { prefs.homePages = it }, 1, 6, 1)
+        home += kit.stepperRow(s(R.string.grid_columns), { prefs.gridCols }, { prefs.gridCols = it }, 3, 9, 1)
+        home += kit.stepperRow(s(R.string.grid_rows), { prefs.gridRows }, { prefs.gridRows = it }, 3, 12, 1)
+        home += kit.stepperRow(s(R.string.grid_icon_size), { prefs.gridIconDp }, { prefs.gridIconDp = it }, 32, 80, 4)
+        home += kit.switchRow(s(R.string.grid_labels), null, { prefs.gridLabels }, { prefs.gridLabels = it })
+        home += kit.switchRow(s(R.string.dock_enabled), null, { prefs.dockEnabled }, {
+            prefs.dockEnabled = it
+            // the dock size row only exists while the dock is on
+            handler.post { _binding?.let { buildSettings() } }
+        })
+        if (prefs.dockEnabled)
+            home += kit.stepperRow(s(R.string.dock_slots), { prefs.dockSlots }, { prefs.dockSlots = it }, 3, 9, 1)
+        home += kit.switchRow(s(R.string.status_bar_row), null, { prefs.showStatusBar }, {
+            prefs.showStatusBar = it
+            applyStatusBar()
+        })
+        kit.group(binding.sectionHome, home)
+
+        // App list
+        binding.sectionList.addView(kit.sectionLabel(s(R.string.app_list_section)))
+        val list = ArrayList<View>()
+        list += kit.segmentedRow(
+            s(R.string.list_animation),
+            listOf(s(R.string.seg_fade), s(R.string.seg_rise), s(R.string.seg_slide)),
+            { prefs.listAnimation }, { prefs.listAnimation = it },
+        )
+        list += kit.segmentedRow(
+            s(R.string.scrub_setting),
+            listOf(s(R.string.seg_scrub_jump), s(R.string.seg_scrub_only)),
+            { prefs.scrubMode }, { prefs.scrubMode = it },
+        )
+        list += kit.segmentedRow(
+            s(R.string.drawer_display),
+            listOf(s(R.string.drawer_text_only), s(R.string.drawer_icon_and_text), s(R.string.drawer_icon_only)),
+            { prefs.drawerDisplay.coerceIn(0, 2) }, { prefs.drawerDisplay = it },
+        )
+        list += kit.switchRow(s(R.string.app_search_setting), null, { prefs.appSearch }, { prefs.appSearch = it })
+        list += kit.switchRow(s(R.string.auto_show_keyboard), null, { prefs.autoShowKeyboard }, { toggleKeyboardText() })
+        list += kit.stepperRow(s(R.string.tap_area_width), { prefs.tapMinWidthDp }, {
+            prefs.tapMinWidthDp = it
+            prefs.tapPreviewPending = true
+        }, 0, 400, 16)
+        kit.group(binding.sectionList, list)
+
+        // Look
+        binding.sectionLook.addView(kit.sectionLabel(s(R.string.appearance)))
+        val look = ArrayList<View>()
+        val themes = listOf(AppCompatDelegate.MODE_NIGHT_NO, AppCompatDelegate.MODE_NIGHT_YES, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        look += kit.segmentedRow(
+            s(R.string.theme_mode),
+            listOf(s(R.string.light), s(R.string.dark), s(R.string.system_default)),
+            { themes.indexOf(prefs.appTheme).coerceAtLeast(0) }, { updateTheme(themes[it]) },
+        )
+        look += kit.switchRow(s(R.string.bold_font), null, { prefs.boldFont }, { toggleBoldFont() })
+        look += kit.chevronRow(s(R.string.font_setting), {
+            getString(Fonts.options.first { o -> o.key == prefs.fontFamily }.label)
+        }, onTap = { showFontPicker() })
+        look += kit.stepperRow(
+            s(R.string.text_size), { Math.round(pendingOrCurrentTextSizeScale() * 10f) }, { setPendingTextSize(it / 10f) },
+            5, if (isTablet(ctx)) 20 else 15, 1, { String.format("%.1f", it / 10f) },
+        )
+        look += kit.stepperRow(s(R.string.font_scale_home), { prefs.fontScaleHome }, { prefs.fontScaleHome = it }, 60, 200, 10)
+        look += kit.stepperRow(s(R.string.font_scale_list), { prefs.fontScaleList }, { prefs.fontScaleList = it }, 60, 200, 10)
+        look += kit.stepperRow(s(R.string.font_scale_nav), { prefs.fontScaleNav }, { prefs.fontScaleNav = it }, 60, 200, 10)
+        look += kit.chevronRow(s(R.string.icon_pack), {
+            AppIcons.installedPacks(ctx)[prefs.iconPack] ?: s(R.string.icon_pack_system)
+        }, onTap = { showIconPackPicker() })
+        kit.group(binding.sectionLook, look)
+
+        // Gestures & backup
+        binding.sectionGestures.addView(kit.sectionLabel(s(R.string.gestures_backup)))
+        val gestures = ArrayList<View>()
+        gestures += kit.switchRow(s(R.string.swipe_up_list), null, { prefs.swipeUpOpensList }, {
+            if (!it && !prefs.edgeStripOnHome) Toast.makeText(ctx, R.string.keep_one_access, Toast.LENGTH_SHORT).show()
+            else prefs.swipeUpOpensList = it
+        })
+        // Off, open the list when the finger lifts, open it on touch
+        gestures += kit.segmentedRow(
+            s(R.string.edge_strip),
+            listOf(s(R.string.edge_strip_off), s(R.string.seg_strip_lift), s(R.string.seg_strip_touch)),
+            { if (!prefs.edgeStripOnHome) 0 else if (prefs.edgeStripInstant) 2 else 1 },
+            {
+                when (it) {
+                    0 -> if (!prefs.swipeUpOpensList) {
+                        // Off would leave no way to reach the app list from home
+                        Toast.makeText(ctx, R.string.keep_one_access, Toast.LENGTH_SHORT).show()
+                    } else { prefs.edgeStripOnHome = false; prefs.edgeStripInstant = false }
+                    1 -> { prefs.edgeStripOnHome = true; prefs.edgeStripInstant = false }
+                    else -> { prefs.edgeStripOnHome = true; prefs.edgeStripInstant = true }
+                }
+            },
+        )
+        gestures += kit.chevronRow(s(R.string.swipe_left_app), { swipeLabel(prefs.appNameSwipeLeft, prefs.swipeLeftEnabled) },
+            dim = { !prefs.swipeLeftEnabled }, onTap = { showAppListIfEnabled(Constants.FLAG_SET_SWIPE_LEFT_APP) },
+            onLong = { prefs.swipeLeftEnabled = !prefs.swipeLeftEnabled; buildSettings() })
+        gestures += kit.chevronRow(s(R.string.swipe_right_app), { swipeLabel(prefs.appNameSwipeRight, prefs.swipeRightEnabled) },
+            dim = { !prefs.swipeRightEnabled }, onTap = { showAppListIfEnabled(Constants.FLAG_SET_SWIPE_RIGHT_APP) },
+            onLong = { prefs.swipeRightEnabled = !prefs.swipeRightEnabled; buildSettings() })
+        gestures += kit.actionRow(s(R.string.backup_settings)) { backupSettings() }
+        gestures += kit.actionRow(s(R.string.restore_settings)) {
+            (requireActivity() as app.olauncher.MainActivity).restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+        }
+        kit.group(binding.sectionGestures, gestures)
+    }
+
+    private fun swipeLabel(app: String, enabled: Boolean) =
+        if (enabled) app else app + " · " + getString(R.string.swipe_off_hint)
+
+    // ---- actions ----
+
     private fun backupSettings() {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
             Toast.makeText(requireContext(), R.string.backup_unsupported, Toast.LENGTH_LONG).show()
@@ -189,132 +270,6 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             Toast.makeText(requireContext(), getString(R.string.backup_saved, name), Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(requireContext(), R.string.backup_failed, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    // Grid home settings, built in code: one tappable row per setting
-    private fun populateHomeGridSettings() {
-        var box: android.widget.LinearLayout = binding.homeGridSettings
-        listOf(binding.homeGridSettings, binding.listSettings, binding.appearanceSettings, binding.gesturesSettings)
-            .forEach { it.removeAllViews() }
-        val ctx = requireContext()
-        val color = ctx.getColorFromAttr(R.attr.primaryColor)
-        fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
-        fun row(@androidx.annotation.StringRes label: Int, value: () -> String, onTap: (TextView) -> Unit) {
-            val frame = android.widget.FrameLayout(ctx)
-            val title = TextView(ctx, null, 0, R.style.TextSmall).apply {
-                setText(label)
-                setTextColor(color)
-                setPadding(0, dp(8), 0, dp(8))
-            }
-            frame.addView(title, android.widget.FrameLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-            val v = TextView(ctx, null, 0, R.style.TextSmallBold).apply {
-                text = value()
-                setPadding(dp(24), dp(8), dp(8), dp(8))
-                setOnClickListener { onTap(this) }
-            }
-            frame.addView(v, android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.END or android.view.Gravity.BOTTOM).apply { marginEnd = dp(4) })
-            box.addView(frame, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12); bottomMargin = dp(4) })
-        }
-
-        fun onOff(b: Boolean) = getString(if (b) R.string.on else R.string.off)
-        fun stepper(@androidx.annotation.StringRes title: Int, get: () -> Int, set: (Int) -> Unit, min: Int, max: Int, step: Int, tv: TextView) {
-            var current: DialogTextSizeBinding? = null
-            val dialog = ctx.createDialog(title, R.string.okay) { container ->
-                DialogTextSizeBinding.inflate(layoutInflater, container, false).also { current = it }.root
-            }
-            current?.apply {
-                textSizeCurrent.text = get().toString()
-                val change = { delta: Int ->
-                    val value = (get() + delta).coerceIn(min, max)
-                    set(value)
-                    textSizeCurrent.text = value.toString()
-                    tv.text = value.toString()
-                }
-                textSizeMinus.setOnClickListener { change(-step) }
-                textSizePlus.setOnClickListener { change(step) }
-            }
-            showDialog(dialog)
-        }
-
-        row(R.string.home_pages, { prefs.homePages.toString() }) {
-            stepper(R.string.home_pages, { prefs.homePages }, { v -> prefs.homePages = v }, 1, 6, 1, it)
-        }
-        row(R.string.grid_columns, { prefs.gridCols.toString() }) {
-            stepper(R.string.grid_columns, { prefs.gridCols }, { v -> prefs.gridCols = v }, 3, 9, 1, it)
-        }
-        row(R.string.grid_rows, { prefs.gridRows.toString() }) {
-            stepper(R.string.grid_rows, { prefs.gridRows }, { v -> prefs.gridRows = v }, 3, 12, 1, it)
-        }
-        row(R.string.grid_icon_size, { prefs.gridIconDp.toString() }) {
-            stepper(R.string.grid_icon_size, { prefs.gridIconDp }, { v -> prefs.gridIconDp = v }, 32, 80, 4, it)
-        }
-        row(R.string.grid_labels, { onOff(prefs.gridLabels) }) {
-            prefs.gridLabels = !prefs.gridLabels
-            it.text = onOff(prefs.gridLabels)
-        }
-        row(R.string.dock_enabled, { onOff(prefs.dockEnabled) }) {
-            prefs.dockEnabled = !prefs.dockEnabled
-            it.text = onOff(prefs.dockEnabled)
-        }
-        row(R.string.dock_slots, { prefs.dockSlots.toString() }) {
-            stepper(R.string.dock_slots, { prefs.dockSlots }, { v -> prefs.dockSlots = v }, 3, 9, 1, it)
-        }
-        box = binding.listSettings
-        val animNames = listOf(R.string.anim_classic, R.string.anim_rise, R.string.anim_slide)
-        row(R.string.list_animation, { getString(animNames[prefs.listAnimation]) }) {
-            prefs.listAnimation = (prefs.listAnimation + 1) % 3
-            it.text = getString(animNames[prefs.listAnimation])
-        }
-        val scrubNames = listOf(R.string.scrub_jump, R.string.scrub_top)
-        row(R.string.scrub_setting, { getString(scrubNames[prefs.scrubMode]) }) {
-            prefs.scrubMode = (prefs.scrubMode + 1) % 2
-            it.text = getString(scrubNames[prefs.scrubMode])
-        }
-        row(R.string.app_search_setting, { onOff(prefs.appSearch) }) {
-            prefs.appSearch = !prefs.appSearch
-            it.text = onOff(prefs.appSearch)
-        }
-        box = binding.appearanceSettings
-        row(R.string.font_setting, { getString(Fonts.options.first { o -> o.key == prefs.fontFamily }.label) }) {
-            showFontPicker()
-        }
-        row(R.string.font_scale_home, { prefs.fontScaleHome.toString() }) {
-            stepper(R.string.font_scale_home, { prefs.fontScaleHome }, { v -> prefs.fontScaleHome = v }, 60, 200, 10, it)
-        }
-        row(R.string.font_scale_list, { prefs.fontScaleList.toString() }) {
-            stepper(R.string.font_scale_list, { prefs.fontScaleList }, { v -> prefs.fontScaleList = v }, 60, 200, 10, it)
-        }
-        row(R.string.font_scale_nav, { prefs.fontScaleNav.toString() }) {
-            stepper(R.string.font_scale_nav, { prefs.fontScaleNav }, { v -> prefs.fontScaleNav = v }, 60, 200, 10, it)
-        }
-        box = binding.gesturesSettings
-        row(R.string.swipe_up_list, { onOff(prefs.swipeUpOpensList) }) {
-            if (prefs.swipeUpOpensList && !prefs.edgeStripOnHome) {
-                Toast.makeText(ctx, R.string.keep_one_access, Toast.LENGTH_SHORT).show()
-            } else {
-                prefs.swipeUpOpensList = !prefs.swipeUpOpensList
-                it.text = onOff(prefs.swipeUpOpensList)
-            }
-        }
-        // One row, three states: Off, open the list when the finger lifts, open it on touch
-        fun stripMode() = getString(
-            if (!prefs.edgeStripOnHome) R.string.edge_strip_off
-            else if (prefs.edgeStripInstant) R.string.edge_strip_touch else R.string.edge_strip_lift
-        )
-        row(R.string.edge_strip, { stripMode() }) {
-            when {
-                !prefs.edgeStripOnHome -> { prefs.edgeStripOnHome = true; prefs.edgeStripInstant = false }
-                !prefs.edgeStripInstant -> prefs.edgeStripInstant = true
-                !prefs.swipeUpOpensList -> {
-                    // Off would leave no way to reach the app list from home
-                    Toast.makeText(ctx, R.string.keep_one_access, Toast.LENGTH_SHORT).show()
-                    prefs.edgeStripInstant = false
-                }
-                else -> { prefs.edgeStripOnHome = false; prefs.edgeStripInstant = false }
-            }
-            it.text = stripMode()
         }
     }
 
@@ -340,11 +295,6 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         dialog.show()
     }
 
-    private fun populateIconPack() {
-        val packs = AppIcons.installedPacks(requireContext())
-        binding.iconPackValue.text = packs[prefs.iconPack] ?: getString(R.string.icon_pack_system)
-    }
-
     private fun showIconPackPicker() {
         val packs = AppIcons.installedPacks(requireContext())
         val names = listOf(getString(R.string.icon_pack_system)) + packs.values
@@ -354,96 +304,15 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             .setItems(names.toTypedArray()) { _, which ->
                 prefs.iconPack = ids[which]
                 AppIcons.clearCache()
-                populateIconPack()
+                _binding?.let { buildSettings() }
             }
             .show()
         if (packs.isEmpty()) Toast.makeText(requireContext(), R.string.icon_pack_none, Toast.LENGTH_LONG).show()
     }
 
-    private fun populateDrawerDisplay() {
-        binding.drawerDisplayValue.setText(
-            when (prefs.drawerDisplay) {
-                1 -> R.string.drawer_icon_and_text
-                2 -> R.string.drawer_icon_only
-                else -> R.string.drawer_text_only
-            }
-        )
-    }
-
-    private fun cycleDrawerDisplay() {
-        prefs.drawerDisplay = (prefs.drawerDisplay + 1) % 3
-        populateDrawerDisplay()
-    }
-
-    private fun showTapWidthDialog() {
-        var stepper: DialogTextSizeBinding? = null
-        val dialog = requireContext().createDialog(R.string.tap_area_width, R.string.okay) { container ->
-            DialogTextSizeBinding.inflate(layoutInflater, container, false).also { stepper = it }.root
-        }
-        stepper?.apply {
-            textSizeCurrent.text = prefs.tapMinWidthDp.toString()
-            val change = { delta: Int ->
-                val value = (prefs.tapMinWidthDp + delta).coerceIn(0, 400)
-                prefs.tapMinWidthDp = value
-                prefs.tapPreviewPending = true
-                textSizeCurrent.text = value.toString()
-                binding.tapWidthValue.text = value.toString()
-            }
-            textSizeMinus.setOnClickListener { change(-16) }
-            textSizePlus.setOnClickListener { change(16) }
-        }
-        showDialog(dialog)
-    }
-
-    private fun showTextSizeDialog() {
-        var stepper: DialogTextSizeBinding? = null
-        val dialog = requireContext().createDialog(R.string.text_size, R.string.okay) { container ->
-            DialogTextSizeBinding.inflate(layoutInflater, container, false).also { stepper = it }.root
-        }
-        stepper?.apply {
-            textSizeCurrent.text = formatScale(pendingOrCurrentTextSizeScale())
-            textSizeMinus.setOnClickListener { adjustTextSizePreview(-0.1f, this) }
-            textSizePlus.setOnClickListener { adjustTextSizePreview(0.1f, this) }
-        }
-        dialog.setOnDismissListener { applyTextSizeScale() }
-        showDialog(dialog)
-    }
-
-    private fun toggleSwipeLeft() {
-        prefs.swipeLeftEnabled = !prefs.swipeLeftEnabled
-        if (prefs.swipeLeftEnabled) {
-            binding.swipeLeftApp.setTextColor(requireContext().getColorFromAttr(R.attr.primaryColor))
-            requireContext().showToast(getString(R.string.swipe_left_app_enabled))
-        } else {
-            binding.swipeLeftApp.setTextColor(requireContext().getColorFromAttr(R.attr.primaryColorTrans50))
-            requireContext().showToast(getString(R.string.swipe_left_app_disabled))
-        }
-    }
-
-    private fun toggleSwipeRight() {
-        prefs.swipeRightEnabled = !prefs.swipeRightEnabled
-        if (prefs.swipeRightEnabled) {
-            binding.swipeRightApp.setTextColor(requireContext().getColorFromAttr(R.attr.primaryColor))
-            requireContext().showToast(getString(R.string.swipe_right_app_enabled))
-        } else {
-            binding.swipeRightApp.setTextColor(requireContext().getColorFromAttr(R.attr.primaryColorTrans50))
-            requireContext().showToast(getString(R.string.swipe_right_app_disabled))
-        }
-    }
-
-    private fun toggleStatusBar() {
-        prefs.showStatusBar = !prefs.showStatusBar
-        populateStatusBar()
-    }
-
-    private fun populateStatusBar() {
-        if (prefs.showStatusBar) {
-            requireActivity().window.showStatusBar()
-            binding.statusBar.text = getString(R.string.on)
-        } else {
-            requireActivity().window.hideStatusBar()
-            binding.statusBar.text = getString(R.string.off)
-        }
+    private fun applyStatusBar() {
+        if (prefs.showStatusBar) requireActivity().window.showStatusBar()
+        else requireActivity().window.hideStatusBar()
     }
 
     private fun showHiddenApps() {
@@ -458,28 +327,21 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         )
     }
 
-
-
+    // Text size recreates the screen, so changes pile up and apply a moment after the last tap
     private var pendingTextSizeScale: Float = -1f
+    private val applyTextSize = Runnable { applyTextSizeScale() }
 
     private fun pendingOrCurrentTextSizeScale(): Float =
         if (pendingTextSizeScale > 0) pendingTextSizeScale else prefs.textSizeScale
 
-    private fun formatScale(scale: Float): String = String.format("%.1f", scale)
-
-    private fun adjustTextSizePreview(delta: Float, dialogBinding: DialogTextSizeBinding) {
-        val maxScale = if (isTablet(requireContext())) 2.0f else 1.5f
-        val current = pendingOrCurrentTextSizeScale()
-        val newScale = Math.round((current + delta) * 10f) / 10f
-        val clamped = newScale.coerceIn(0.5f, maxScale)
-        if (clamped == current) return
-        pendingTextSizeScale = clamped
-        val formatted = formatScale(clamped)
-        binding.textSizeValue.text = formatted
-        dialogBinding.textSizeCurrent.text = formatted
+    private fun setPendingTextSize(scale: Float) {
+        pendingTextSizeScale = scale
+        handler.removeCallbacks(applyTextSize)
+        handler.postDelayed(applyTextSize, 1200)
     }
 
     private fun applyTextSizeScale() {
+        handler.removeCallbacks(applyTextSize)
         if (pendingTextSizeScale < 0 || prefs.textSizeScale == pendingTextSizeScale) {
             pendingTextSizeScale = -1f
             return
@@ -497,7 +359,6 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             prefs.keyboardMessageShown = true
         } else {
             prefs.autoShowKeyboard = !prefs.autoShowKeyboard
-            populateKeyboardText()
         }
     }
 
@@ -509,7 +370,6 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
 
     private fun applyTheme(appTheme: Int) {
         prefs.appTheme = appTheme
-        populateAppThemeText(appTheme)
         setAppTheme(appTheme)
     }
 
@@ -543,47 +403,10 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         requireActivity().recreate()
     }
 
-    private fun populateAppThemeText(appTheme: Int = prefs.appTheme) {
-        when (appTheme) {
-            AppCompatDelegate.MODE_NIGHT_YES -> binding.appThemeText.text = getString(R.string.dark)
-            AppCompatDelegate.MODE_NIGHT_NO -> binding.appThemeText.text = getString(R.string.light)
-            else -> binding.appThemeText.text = getString(R.string.system_default)
-        }
-    }
-
-    private fun populateTextSize() {
-        binding.textSizeValue.text = formatScale(prefs.textSizeScale)
-    }
-
     private fun toggleBoldFont() {
         prefs.boldFont = !prefs.boldFont
-        populateBoldFont()
         requireActivity().recreate()
     }
-
-    private fun populateBoldFont() {
-        binding.boldFont.text = getString(if (prefs.boldFont) R.string.on else R.string.off)
-    }
-
-    private fun populateKeyboardText() {
-        if (prefs.autoShowKeyboard) binding.autoShowKeyboard.text = getString(R.string.on)
-        else binding.autoShowKeyboard.text = getString(R.string.off)
-    }
-
-    private fun populateSwipeApps() {
-        binding.swipeLeftApp.text = prefs.appNameSwipeLeft
-        binding.swipeRightApp.text = prefs.appNameSwipeRight
-        if (!prefs.swipeLeftEnabled)
-            binding.swipeLeftApp.setTextColor(requireContext().getColorFromAttr(R.attr.primaryColorTrans50))
-        if (!prefs.swipeRightEnabled)
-            binding.swipeRightApp.setTextColor(requireContext().getColorFromAttr(R.attr.primaryColorTrans50))
-    }
-
-//    private fun populateDigitalWellbeing() {
-//        binding.digitalWellbeing.isVisible = requireContext().isPackageInstalled(Constants.DIGITAL_WELLBEING_PACKAGE_NAME).not()
-//                && requireContext().isPackageInstalled(Constants.DIGITAL_WELLBEING_SAMSUNG_PACKAGE_NAME).not()
-//                && prefs.hideDigitalWellbeing.not()
-//    }
 
     private fun showAppListIfEnabled(flag: Int) {
         if ((flag == Constants.FLAG_SET_SWIPE_LEFT_APP) and !prefs.swipeLeftEnabled) {
@@ -602,15 +425,11 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
     }
 
     override fun onDestroyView() {
-        // Dismissing the text size dialog applies any pending scale via its dismiss listener
         dialog?.dismiss()
         dialog = null
         applyTextSizeScale()
+        handler.removeCallbacksAndMessages(null)
         super.onDestroyView()
         _binding = null
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
     }
 }
