@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.pm.LauncherApps
+import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.UserHandle
@@ -185,7 +186,7 @@ class WidgetPicker(private val ctx: Context, private val prefs: Prefs) {
             }
         }
         fun paint() = pills.forEachIndexed { i, p ->
-            p.background = kit.shape(if (i == tab) kit.accentC else kit.chipBg, kit.radii(20f, 20f))
+            p.background = kit.ripple(if (i == tab) kit.accentC else kit.chipBg, kit.radii(20f, 20f))
             p.setTextColor(if (i == tab) kit.onAccentC else kit.text)
             p.isSelected = i == tab
         }
@@ -229,7 +230,7 @@ class WidgetPicker(private val ctx: Context, private val prefs: Prefs) {
                 setPadding(kit.dp(16), kit.dp(10), kit.dp(16), kit.dp(10))
                 val top = if (row.first) 20f else 4f
                 val bottom = if (row.open) 0f else if (row.last) 20f else 4f
-                background = kit.shape(sheet.rowColor, kit.radii(top, bottom))
+                background = kit.ripple(sheet.rowColor, kit.radii(top, bottom))
                 setOnClickListener { toggle(row.group.key) }
             }
             line.addView(ImageView(ctx).apply { setImageDrawable(icon(row.group)) },
@@ -239,7 +240,11 @@ class WidgetPicker(private val ctx: Context, private val prefs: Prefs) {
             val n = row.group.entries.size
             names.addView(kit.tv(13f, kit.muted).apply { text = ctx.resources.getQuantityString(R.plurals.widget_count, n, n) })
             line.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
-            line.addView(kit.tv(22f, kit.muted).apply { text = "›"; rotation = if (row.open) -90f else 90f })
+            line.addView(ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_chevron_down)
+                imageTintList = ColorStateList.valueOf(kit.muted)
+                rotation = if (row.open) 180f else 0f
+            }, LinearLayout.LayoutParams(kit.dp(24), kit.dp(24)))
             return line
         }
 
@@ -250,7 +255,7 @@ class WidgetPicker(private val ctx: Context, private val prefs: Prefs) {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(kit.dp(16), kit.dp(12), kit.dp(16), kit.dp(20))
                 val bottom = if (!row.last) 0f else if (row.lastGroup) 20f else 4f
-                background = kit.shape(sheet.rowColor, kit.radii(0f, bottom))
+                background = kit.ripple(sheet.rowColor, kit.radii(0f, bottom))
                 setOnClickListener { pick(entry) }
             }
             val shown = previews.getOrPut(entry.info?.let { "${it.provider.flattenToString()}|${it.profile}" } ?: "links") { preview(entry) }
@@ -295,13 +300,19 @@ class WidgetPicker(private val ctx: Context, private val prefs: Prefs) {
         // Laid out at the size it will have on the home screen, then scaled to fit the list
         private fun livePreview(info: AppWidgetProviderInfo, entry: Entry): View {
             val w = (entry.sx * cellW).roundToInt()
-            val h = (entry.sy * cellH).roundToInt()
-            val scale = minOf(1f, (metrics.widthPixels - kit.dp(88)) / w.toFloat(), kit.dp(160) / h.toFloat())
             val frame = object : FrameLayout(ctx) {
                 // The preview is a picture: taps belong to the row
                 override fun onInterceptTouchEvent(ev: MotionEvent) = true
             }
             val view = RemoteViews(info.provider.packageName, info.previewLayout).apply(ctx.applicationContext, frame)
+            // A grid cell can be shorter than the layout needs, which would cut its text off; give it the room
+            val cells = maxOf((entry.sy * cellH).roundToInt(), info.minHeight)
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            )
+            val h = view.measuredHeight.coerceIn(cells, cells * 2)
+            val scale = minOf(1f, (metrics.widthPixels - kit.dp(88)) / w.toFloat(), kit.dp(160) / h.toFloat())
             view.pivotX = 0f
             view.pivotY = 0f
             view.scaleX = scale

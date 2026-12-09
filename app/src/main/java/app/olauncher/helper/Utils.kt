@@ -282,6 +282,15 @@ fun getDefaultLauncherPackage(context: Context): String {
     } else "android"
 }
 
+/** The phone's own wallpaper screens (Wallpaper & style, Photos...), which handle cropping and home or lock. */
+fun openWallpaperPicker(context: Context) {
+    try {
+        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), context.getString(R.string.wallpaper)))
+    } catch (_: Exception) {
+        context.showToast(context.getString(R.string.wallpaper_unavailable))
+    }
+}
+
 fun setPlainWallpaper(context: Context, color: Int) {
     try {
         val bitmap = createBitmap(1000, 2000)

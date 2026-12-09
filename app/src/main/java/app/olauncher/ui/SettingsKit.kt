@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -45,6 +46,11 @@ class SettingsKit(private val ctx: Context) {
         if (stroke != 0) setStroke(dp(1), stroke)
     }
 
+    /** [shape] that lights up under the finger. A see-through shape still ripples within its outline. */
+    fun ripple(color: Int, r: FloatArray, stroke: Int = 0) = RippleDrawable(
+        ColorStateList.valueOf((text and 0x00FFFFFF) or 0x33000000), shape(color, r, stroke), shape(-1, r)
+    )
+
     fun radii(top: Float, bottom: Float) =
         floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom).map { it * d }.toFloatArray()
 
@@ -58,7 +64,8 @@ class SettingsKit(private val ctx: Context) {
         rows.forEachIndexed { i, v ->
             val first = i == 0
             val last = i == rows.lastIndex
-            v.background = shape(rowBg, radii(if (first) 24f else 6f, if (last) 24f else 6f))
+            val r = radii(if (first) 24f else 6f, if (last) 24f else 6f)
+            v.background = if (v.hasOnClickListeners()) ripple(rowBg, r) else shape(rowBg, r)
             parent.addView(v, LinearLayout.LayoutParams(-1, -2).apply { if (i > 0) topMargin = dp(2) })
         }
     }
@@ -122,6 +129,7 @@ class SettingsKit(private val ctx: Context) {
             this.text = sym
             gravity = Gravity.CENTER
             contentDescription = (if (delta < 0) "Decrease " else "Increase ") + title
+            background = ripple(0, radii(22f, 22f))
             setOnClickListener {
                 val v = (get() + delta).coerceIn(min, max)
                 if (v != get()) { set(v) }
@@ -151,7 +159,7 @@ class SettingsKit(private val ctx: Context) {
                 val r = if (i == 0) floatArrayOf(22f, 22f, 0f, 0f, 0f, 0f, 22f, 22f)
                 else if (i == cells.lastIndex) floatArrayOf(0f, 0f, 22f, 22f, 22f, 22f, 0f, 0f)
                 else FloatArray(8)
-                c.background = shape(if (on) accentC else 0, r.map { it * d }.toFloatArray(), outline)
+                c.background = ripple(if (on) accentC else 0, r.map { it * d }.toFloatArray(), outline)
             }
         }
         cells.forEachIndexed { i, c ->
@@ -179,6 +187,7 @@ class SettingsKit(private val ctx: Context) {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, dp(10), 0, dp(8))
             contentDescription = label
+            background = ripple(0, radii(24f, 24f))
             addView(pill, LinearLayout.LayoutParams(dp(64), dp(32)))
             addView(cap, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
             setOnClickListener { onTap() }

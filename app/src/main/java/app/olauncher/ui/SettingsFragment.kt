@@ -25,6 +25,7 @@ import app.olauncher.databinding.FragmentSettingsBinding
 import app.olauncher.helper.hideStatusBar
 import app.olauncher.helper.isTablet
 import app.olauncher.helper.openAppInfo
+import app.olauncher.helper.openWallpaperPicker
 import app.olauncher.helper.setPlainWallpaper
 import app.olauncher.helper.showStatusBar
 import app.olauncher.helper.showToast
@@ -185,6 +186,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             listOf(s(R.string.light), s(R.string.dark), s(R.string.system_default)),
             { themes.indexOf(prefs.appTheme).coerceAtLeast(0) }, { updateTheme(themes[it]) },
         )
+        look += kit.actionRow(s(R.string.wallpaper)) { openWallpaperPicker(ctx) }
         look += kit.chevronRow(s(R.string.icon_pack), {
             AppIcons.installedPacks(ctx)[prefs.iconPack] ?: s(R.string.icon_pack_system)
         }, onTap = { showIconPackPicker() })

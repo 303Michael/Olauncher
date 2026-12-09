@@ -198,4 +198,5 @@
         <item quantity="one">%d widget</item>
         <item quantity="other">%d widgets</item>
     </plurals>
+    <string name="wallpaper_unavailable">No wallpaper picker found</string>
 </resources>

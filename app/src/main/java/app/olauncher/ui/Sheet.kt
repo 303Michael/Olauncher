@@ -100,7 +100,7 @@ class Sheet(private val ctx: Context) {
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = kit.dp(52)
                     setPadding(kit.dp(16), 0, kit.dp(16), 0)
-                    background = kit.shape(rowColor, kit.radii(if (i == 0) 20f else 4f, if (i == items.lastIndex) 20f else 4f))
+                    background = kit.ripple(rowColor, kit.radii(if (i == 0) 20f else 4f, if (i == items.lastIndex) 20f else 4f))
                     setOnClickListener { dismiss(); item.action() }
                 }
                 if (item.icon != null) row.addView(ImageView(ctx).apply { setImageDrawable(item.icon) },
@@ -173,13 +173,14 @@ class Sheet(private val ctx: Context) {
                 text = secondary
                 gravity = Gravity.CENTER
                 setPadding(kit.dp(20), 0, kit.dp(20), 0)
+                background = kit.ripple(0, kit.radii(24f, 24f))
                 setOnClickListener { dismiss(); onSecondary?.invoke() }
             }, LinearLayout.LayoutParams(-2, kit.dp(48)))
         }
         bar.addView(kit.tv(15f, kit.onAccentC, true).apply {
             text = primary
             gravity = Gravity.CENTER
-            background = kit.shape(kit.accentC, kit.radii(24f, 24f))
+            background = kit.ripple(kit.accentC, kit.radii(24f, 24f))
             setPadding(kit.dp(24), 0, kit.dp(24), 0)
             setOnClickListener { if (dismissOnPrimary) dismiss(); onPrimary() }
         }, LinearLayout.LayoutParams(-2, kit.dp(48)).apply { marginStart = kit.dp(8) })

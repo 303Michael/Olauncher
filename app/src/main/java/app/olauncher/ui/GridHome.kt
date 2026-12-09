@@ -34,6 +34,7 @@ import app.olauncher.helper.getUserHandleFromString
 import app.olauncher.helper.isPackageInstalled
 import app.olauncher.helper.isSystemApp
 import app.olauncher.helper.openAppInfo
+import app.olauncher.helper.openWallpaperPicker
 import app.olauncher.helper.uninstall
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -961,7 +962,10 @@ class GridHome(
         sheet.menu(
             listOf(MenuItem(s(R.string.grid_add_widget)) { showWidgetPicker(page, x, y) }),
             pageItems,
-            listOf(MenuItem(s(R.string.grid_settings)) { cb.openSettings() }),
+            listOf(
+                MenuItem(s(R.string.wallpaper)) { openWallpaperPicker(context) },
+                MenuItem(s(R.string.grid_settings)) { cb.openSettings() },
+            ),
         )
         sheet.show()
     }
@@ -1185,6 +1189,7 @@ class GridHome(
             text = sym
             contentDescription = desc
             gravity = Gravity.CENTER
+            background = kit.ripple(0, kit.radii(22f, 22f))
             setOnClickListener { onClick() }
         }
         val rows = ArrayList<View>()
@@ -1198,6 +1203,7 @@ class GridHome(
                 setSingleLine()
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER_VERTICAL
+                background = kit.ripple(0, kit.radii(16f, 16f))
                 setOnClickListener { promptLink(item, row, row.kind) { refresh() } }
             }, LinearLayout.LayoutParams(0, kit.dp(56), 1f))
             line.addView(iconButton("↑", "Move up") { if (i > 0) { item.links.add(i - 1, item.links.removeAt(i)); refresh() } }, LinearLayout.LayoutParams(kit.dp(44), kit.dp(48)))
