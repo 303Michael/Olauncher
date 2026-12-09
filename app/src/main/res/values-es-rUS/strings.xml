@@ -27,7 +27,6 @@
     <string name="keyboard_message">Hola, el teclado es la forma más rápida de encontrar y abrir aplicaciones en Olauncher. ¿Podemos pedirle que lo mantenga activado por unos días más y luego decida?\n\nLa decisión siempre es suya.</string>
     <string name="close">Cerrar</string>
     <string name="bottom_off">Abajo: No</string>
-    <string name="hidden_apps_message">Nota: Toque \'Olauncher\' en la parte superior de esta página de Configuración para encontrar sus aplicaciones ocultas.\n\nMás detalles disponibles en nuestra página Acerca de.</string>
     <string name="not_working"><u>¿No funciona?</u></string>
     <string name="info">Información</string>
     <string name="delete">Desinstalar</string>

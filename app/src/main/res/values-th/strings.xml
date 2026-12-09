@@ -27,7 +27,6 @@
         \n\nทางเลือกเป็นของคุณเสมอ</string>
     <string name="close">ปิด</string>
     <string name="bottom_off">ด้านล่าง: ปิด</string>
-    <string name="hidden_apps_message">หมายเหตุ: แตะที่ \'Olauncher\' ที่ด้านบนของหน้าการตั้งค่านี้เพื่อค้นหาแอปที่ซ่อนอยู่\n\nดูรายละเอียดเพิ่มเติมได้ที่หน้าเกี่ยวกับเรา</string>
     <string name="not_working"><u>ใช้งานไม่ได้ใช่ไหม?</u></string>
     <string name="info">ข้อมูล</string>
     <string name="delete">ถอนการติดตั้ง</string>

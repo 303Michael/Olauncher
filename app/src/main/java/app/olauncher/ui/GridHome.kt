@@ -15,7 +15,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.doOnLayout
 import androidx.core.view.WindowInsetsCompat
@@ -32,6 +31,10 @@ import app.olauncher.data.Prefs
 import app.olauncher.helper.getColorFromAttr
 import app.olauncher.helper.deletePinnedShortcut
 import app.olauncher.helper.getUserHandleFromString
+import app.olauncher.helper.isPackageInstalled
+import app.olauncher.helper.isSystemApp
+import app.olauncher.helper.openAppInfo
+import app.olauncher.helper.uninstall
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -127,6 +130,7 @@ class GridHome(
         removeBar.setBackgroundColor(0xE6202020.toInt())
         removeBar.textSize = 16f
         removeBar.setPadding(0, max(dp(28), 0) + dp(24), 0, dp(16))
+        removeBar.visibility = View.INVISIBLE // a hold that doesn't move opens the menu instead
         addView(removeBar, LayoutParams(-1, -2, Gravity.TOP))
         view.alpha = 0.25f
         performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
@@ -215,6 +219,7 @@ class GridHome(
             h.setBackgroundColor(if (store.isFree(t[0], t[1], t[2], item.sx, item.sy, item)) 0x55FFFFFF else 0x55FF4040)
             h.visibility = View.VISIBLE
         }
+        if (dragMoved) removeBar.visibility = View.VISIBLE else { h.visibility = View.GONE; return }
         val side = if (lastX < dp(36)) -1 else if (lastX > width - dp(36)) 1 else 0
         if (side != edgeSide) {
             removeCallbacks(edgeRun)
@@ -227,7 +232,8 @@ class GridHome(
         val item = dragItem ?: return
         removeCallbacks(edgeRun)
         edgeSide = 0
-        val justHeld = drop && !dragMoved && (item.type == "widget" || item.type == "links")
+        val justHeld = drop && !dragMoved
+        val inDock = dragFromDock
         if (drop && !justHeld) {
             if (overRemove()) {
                 if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
@@ -258,8 +264,12 @@ class GridHome(
         ghost = null; highlight = null; dragView = null; dragItem = null
         renderDock()
         pages.values.forEach { it.render() }
-        // A long-press on a widget released without moving opens resize mode; on a links widget, its menu
-        if (justHeld) { if (item.type == "links") showLinksMenu(item) else startResize(item) }
+        // Held and let go without moving: a widget goes into resize mode, everything else opens its menu
+        if (justHeld) when (item.type) {
+            "widget" -> startResize(item)
+            "links" -> showLinksMenu(item)
+            else -> showIconMenu(item, inDock)
+        }
     }
 
     // ---- resizing a widget ----
@@ -541,6 +551,7 @@ class GridHome(
 
     fun onResume() {
         if (dragItem == null && rzItem == null) store.reload()
+        dropUninstalled()
         consumePendingPick()
         refreshPlacement()
         renderDock()
@@ -572,16 +583,7 @@ class GridHome(
             post { showLinksEditor(owner) }
             return
         }
-        if (target[0] < 0) {
-            store.dock.add(GridItem.fromApp(app))
-        } else {
-            val spot = store.findFree(target[0], 1, 1, target[1], target[2])
-            if (spot == null) {
-                Toast.makeText(context, R.string.grid_no_room, Toast.LENGTH_SHORT).show()
-                return
-            }
-            store.items.add(GridItem.fromApp(app, target[0], spot[0], spot[1]))
-        }
+        store.dock.add(GridItem.fromApp(app))
         store.save()
     }
 
@@ -949,22 +951,79 @@ class GridHome(
     private fun showPageMenu(page: Int, x: Int, y: Int) {
         if (placing()) return
         val n = prefs.homePages
+        fun s(res: Int) = context.getString(res)
+        val pageItems = mutableListOf(MenuItem(s(R.string.grid_page_add)) { addPageAfter(page) })
+        if (page > 0) pageItems += MenuItem(s(R.string.grid_page_left)) { swapPages(page, page - 1) }
+        if (page < n - 1) pageItems += MenuItem(s(R.string.grid_page_right)) { swapPages(page, page + 1) }
+        if (n > 1) pageItems += MenuItem(s(R.string.grid_page_delete), danger = true) { confirmDeletePage(page) }
         val sheet = Sheet(context)
-        sheet.label(context.getString(R.string.sheet_add))
-        sheet.row(context.getString(R.string.grid_add_app)) {
-            viewModel.pendingTarget = intArrayOf(page, x, y)
-            cb.pickApp(Constants.FLAG_PICK_GRID)
-        }
-        sheet.row(context.getString(R.string.grid_add_widget)) { showWidgetPicker(page, x, y) }
-        sheet.label(context.getString(R.string.sheet_page))
-        sheet.row(context.getString(R.string.grid_page_add)) { addPageAfter(page) }
-        if (page > 0) sheet.row(context.getString(R.string.grid_page_left)) { swapPages(page, page - 1) }
-        if (page < n - 1) sheet.row(context.getString(R.string.grid_page_right)) { swapPages(page, page + 1) }
-        if (n > 1) sheet.row(context.getString(R.string.grid_page_delete), danger = true) { confirmDeletePage(page) }
-        sheet.label(context.getString(R.string.sheet_go))
-        sheet.row(context.getString(R.string.grid_all_apps)) { cb.openAllApps() }
-        sheet.row(context.getString(R.string.grid_settings)) { cb.openSettings() }
+        sheet.menu(
+            listOf(MenuItem(s(R.string.grid_add_widget)) { showWidgetPicker(page, x, y) }),
+            pageItems,
+            listOf(MenuItem(s(R.string.grid_settings)) { cb.openSettings() }),
+        )
         sheet.show()
+    }
+
+    // Held an icon: the app's own shortcuts, then what can be done with this icon
+    private fun showIconMenu(item: GridItem, inDock: Boolean) {
+        if (placing()) return
+        val model = item.toAppModel(context)
+        val isApp = item.type == "app"
+        fun s(res: Int) = context.getString(res)
+
+        val edit = mutableListOf(MenuItem(s(R.string.rename)) {
+            AppMenus.rename(context, item.label) { name ->
+                item.label = name.ifEmpty { AppMenus.originalName(context, item.pkg, model.user) }.ifEmpty { item.label }
+                store.save()
+                redraw()
+            }
+        })
+        val widgets = if (isApp) AppMenus.widgetsOf(context, item.pkg, model.user) else emptyList()
+        if (widgets.isNotEmpty()) edit += MenuItem(s(R.string.grid_widgets)) {
+            AppMenus.pickWidget(context, item.label, widgets) {
+                viewModel.placeWidget = it
+                viewModel.placeApp = null
+                refreshPlacement()
+            }
+        }
+        edit += MenuItem(s(R.string.menu_app_info)) { openAppInfo(context, model.user, item.pkg) }
+
+        val remove = mutableListOf(MenuItem(s(R.string.menu_remove_home)) {
+            unpinIfShortcut(item)
+            if (inDock) store.dock.remove(item) else store.items.remove(item)
+            store.save()
+            redraw()
+        })
+        if (isApp && model.user == android.os.Process.myUserHandle() && !context.isSystemApp(item.pkg, model.user))
+            remove += MenuItem(s(R.string.delete), danger = true) {
+                pendingUninstall = item.pkg
+                context.uninstall(item.pkg)
+            }
+
+        val sheet = Sheet(context)
+        sheet.header(item.label, AppIcons.load(context, model))
+        sheet.menu(if (isApp) AppMenus.shortcuts(context, item.pkg, model.user) else emptyList(), edit, remove)
+        sheet.show()
+    }
+
+    private fun redraw() {
+        renderDock()
+        pages.values.forEach { it.render() }
+    }
+
+    // Once an uninstall asked for from the home has gone through, its icons go too
+    private var pendingUninstall: String? = null
+
+    private fun dropUninstalled() {
+        val pkg = pendingUninstall ?: return
+        if (context.isPackageInstalled(pkg)) return // cancelled, or still going
+        pendingUninstall = null
+        val own = android.os.Process.myUserHandle().toString()
+        fun gone(i: GridItem) = i.pkg == pkg && i.type != "widget" && (i.user == own || i.user.isEmpty())
+        store.items.removeAll { gone(it) }
+        store.dock.removeAll { gone(it) }
+        store.save()
     }
 
     // ---- pages: add, delete, reorder ----
@@ -1016,16 +1075,17 @@ class GridHome(
     private fun showDockMenu() {
         if (placing()) return
         val sheet = Sheet(context)
-        sheet.row(context.getString(R.string.grid_add_to_dock)) {
-            if (store.dock.size >= prefs.dockSlots) {
-                Toast.makeText(context, R.string.grid_dock_full, Toast.LENGTH_SHORT).show()
-            } else {
-                viewModel.pendingTarget = intArrayOf(-1, 0, 0)
-                cb.pickApp(Constants.FLAG_PICK_DOCK)
-            }
-        }
-        sheet.row(context.getString(R.string.grid_all_apps)) { cb.openAllApps() }
-        sheet.row(context.getString(R.string.grid_settings)) { cb.openSettings() }
+        sheet.menu(
+            listOf(MenuItem(context.getString(R.string.grid_add_to_dock)) {
+                if (store.dock.size >= prefs.dockSlots) {
+                    Toast.makeText(context, R.string.grid_dock_full, Toast.LENGTH_SHORT).show()
+                } else {
+                    viewModel.pendingTarget = intArrayOf(-1, 0, 0)
+                    cb.pickApp(Constants.FLAG_PICK_DOCK)
+                }
+            }),
+            listOf(MenuItem(context.getString(R.string.grid_settings)) { cb.openSettings() }),
+        )
         sheet.show()
     }
 
@@ -1033,14 +1093,13 @@ class GridHome(
         if (placing()) return
         val sheet = Sheet(context)
         if (item.label.isNotEmpty()) sheet.title(item.label)
-        sheet.row(context.getString(R.string.grid_remove), danger = true) {
+        sheet.menu(listOf(MenuItem(context.getString(R.string.grid_remove), danger = true) {
             if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
             unpinIfShortcut(item)
             if (fromDock) store.dock.remove(item) else store.items.remove(item)
             store.save()
-            renderDock()
-            pages.values.forEach { it.render() }
-        }
+            redraw()
+        }))
         sheet.show()
     }
 
@@ -1186,13 +1245,17 @@ class GridHome(
     private fun showLinksMenu(item: GridItem) {
         val sheet = Sheet(context)
         sheet.title(context.getString(R.string.links_widget_name))
-        sheet.row(context.getString(R.string.links_edit)) { showLinksEditor(item) }
-        sheet.row(context.getString(R.string.grid_resize)) { startResize(item) }
-        sheet.row(context.getString(R.string.grid_remove), danger = true) {
-            store.items.remove(item)
-            store.save()
-            pages.values.forEach { it.render() }
-        }
+        sheet.menu(
+            listOf(
+                MenuItem(context.getString(R.string.links_edit)) { showLinksEditor(item) },
+                MenuItem(context.getString(R.string.grid_resize)) { startResize(item) },
+            ),
+            listOf(MenuItem(context.getString(R.string.grid_remove), danger = true) {
+                store.items.remove(item)
+                store.save()
+                redraw()
+            }),
+        )
         sheet.show()
     }
 

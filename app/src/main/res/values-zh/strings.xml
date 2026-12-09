@@ -6,7 +6,6 @@
     <string name="long_press_to_enable">长按即可启用</string>
     <string name="no_hidden_apps">没有隐藏的应用程序</string>
     <string name="hidden_apps">隐藏的应用程序</string>
-    <string name="hidden_apps_message">注意：点击此设置页面顶部的“Olauncher”即可找到隐藏的应用程序。\n\n更多详细信息请参阅“关于”页面。</string>
     <string name="not_working"><u>不起作用？</u></string>
     <string name="info">信息</string>
     <string name="delete">卸载</string>

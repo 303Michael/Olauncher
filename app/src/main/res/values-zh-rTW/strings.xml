@@ -26,7 +26,6 @@
     <string name="keyboard_message">嗨，在 Olauncher 中，使用鍵盤搜尋並開啟應用程式是最快的方式。可以請您先讓這項功能維持開啟幾天，再決定是否關閉嗎？\n\n選擇權一直都在您手上。</string>
     <string name="close">關閉</string>
     <string name="bottom_off">底部對齊：關閉</string>
-    <string name="hidden_apps_message">注意：輕觸此設定頁面頂端的 [Olauncher]，即可找到隱藏的應用程式。\n\n如需更多詳細資料，請前往 [關於與常見問題] 頁面。</string>
     <string name="not_working"><u>無法正常運作？</u></string>
     <string name="info">資訊</string>
     <string name="delete">解除安裝</string>

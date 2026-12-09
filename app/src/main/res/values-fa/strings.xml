@@ -34,7 +34,6 @@
     <string name="keyboard_message">سلام، صفحه‌کلید سریع‌ترین راه برای یافتن و اجرای برنامه‌ها در Olauncher است. می‌توانیم از شما خواهش کنیم این گزینه را چند روز دیگر روشن نگه دارید و سپس تصمیم بگیرید؟\n\nانتخاب همیشه با شماست.</string>
     <string name="close">بستن</string>
     <string name="bottom_off">پایین: خاموش</string>
-    <string name="hidden_apps_message">نکته: برای یافتن برنامه‌های پنهان خود، روی «Olauncher» در بالای این صفحهٔ «تنظیمات» ضربه بزنید.\n\nجزئیات بیشتر در صفحهٔ «درباره» ما موجود است.</string>
     <string name="not_working"><u>کار نمی‌کند؟</u></string>
     <string name="info">اطلاعات</string>
     <string name="delete">لغو نصب</string>

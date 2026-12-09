@@ -8,7 +8,6 @@
     <string name="hidden_apps">تطبيقات مخفية</string>
     <string name="swipe_left_app_disabled">التمرير لليسار معطّل</string>
     <string name="swipe_right_app_disabled">التمرير لليمين معطّل</string>
-    <string name="hidden_apps_message">ملاحظة: اضغط على \'Olauncher\' أعلى صفحة الإعدادات هذه للعثور على تطبيقاتك المخفية.\n\nالمزيد من التفاصيل متوفرة في صفحة \"حول\".</string>
     <string name="not_working"><u>لا يعمل؟</u></string>
     <string name="info">معلومات</string>
     <string name="delete">إلغاء التثبيت</string>

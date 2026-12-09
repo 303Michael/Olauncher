@@ -25,7 +25,6 @@
     <string name="keyboard_message">안내: 키보드는 Olauncher에서 앱을 빠르게 찾고 실행하는 가장 빠른 방법입니다. 며칠 동안 켜 두었다가 결정해 보시길 권합니다.\n\n선택은 항상 사용자에게 있습니다.</string>
     <string name="close">닫기</string>
     <string name="bottom_off">하단: 끔</string>
-    <string name="hidden_apps_message">참고: 이 설정 페이지 상단에서 \'Olauncher\'를 탭하면 숨긴 앱을 찾을 수 있습니다.\n\n자세한 내용은 앱 정보 페이지를 확인하세요.</string>
     <string name="not_working"><u>작동하지 않나요?</u></string>
     <string name="info">정보</string>
     <string name="delete">제거</string>

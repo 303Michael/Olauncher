@@ -48,7 +48,7 @@ data class GridItem(
     val pkg: String = "",
     val cls: String = "",
     val user: String = "",
-    val label: String = "",
+    var label: String = "",
     val shortcutId: String = "",
     val widgetId: Int = -1,
     val links: MutableList<LinkRow> = mutableListOf(), // "links" type only

@@ -20,6 +20,8 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Double tap to lock removed entirely (accessibility service, device admin, setting, strings)
 - Dead-code sweep: promo/review/share nag dialogs, daily wallpaper worker, screen time, classic home slots, unused strings in all languages
 - Settings regrouped into Home / App list / Appearance / Gestures & backup
+- Material 3 settings screen; bottom sheets for every menu, picker and prompt
+- Hold menus on the app list and on home/dock icons: the app's own shortcuts, rename, widgets, app info, remove, uninstall
 
 ## Earlier plan
 - New grid home (pages, dock, widgets): see the plan; app list stays swipe-up plus a persistent edge strip
@@ -30,7 +32,6 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 ## Nova-style features (agreed to add; suggested order top to bottom)
 - Folders on the grid home
 - Swipe gestures on icons (e.g. swipe up for a second action)
-- Per-item rename for any icon or app on the grid
 - Custom icon per item (from an icon pack or an image)
 - Notification badges on icons (needs notification access, a privacy cost)
 - Finer widget placement (half/quarter-cell snapping) and widget/icon overlap with Bring to front / Send to back
@@ -40,7 +41,6 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Favorites: a short pinned row of 4-6 apps above A in the app list (suggested first)
 - Suggested apps: apps you usually open at this time of day (needs usage-stats permission)
 - Extended search: the search box also finds contacts, app shortcuts and web results (contacts need a permission)
-- Long-press actions: an app's own shortcuts (e.g. "New message") in the long-press menu
 
 ## Possible features
 - Daily wallpaper (removed with the Olauncher cleanup; could come back as its own feature; INTERNET permission was dropped, add it back then)

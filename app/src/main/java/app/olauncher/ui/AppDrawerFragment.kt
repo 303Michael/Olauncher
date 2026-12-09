@@ -251,23 +251,109 @@ class AppDrawerFragment : BaseFragment() {
 
     private fun canPlace() = flag == Constants.FLAG_LAUNCH_APP
 
-    private fun showWidgetsFor(app: AppModel) {
+    private fun toHome(app: AppModel) {
+        viewModel.placeApp = app
+        viewModel.placeWidget = null
+        findNavController().popBackStack(R.id.mainFragment, false)
+    }
+
+    // Held an app: its own shortcuts first, then what the launcher can do with it
+    private fun showAppMenu(app: AppModel) {
         val ctx = requireContext()
-        val awm = android.appwidget.AppWidgetManager.getInstance(ctx)
-        val providers = awm.getInstalledProvidersForPackage(app.appPackage, app.user)
-            .filter { it.widgetCategory and android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 }
-        if (providers.isEmpty()) {
-            ctx.showToast(getString(R.string.grid_no_widgets))
-            return
-        }
-        val pm = ctx.packageManager
-        androidx.appcompat.app.AlertDialog.Builder(ctx)
-            .setTitle(app.appLabel)
-            .setItems(providers.map { it.loadLabel(pm).toString() }.toTypedArray()) { _, which ->
-                viewModel.placeWidget = providers[which]
+        binding.search.hideKeyboard()
+        val shortcut = app is AppModel.PinnedShortcut
+        val widgets = if (app is AppModel.App && canPlace()) AppMenus.widgetsOf(ctx, app.appPackage, app.user) else emptyList()
+
+        val place = mutableListOf<MenuItem>()
+        if (canPlace()) place += MenuItem(getString(R.string.menu_add_home)) { toHome(app) }
+        if (widgets.isNotEmpty()) place += MenuItem(getString(R.string.grid_widgets)) {
+            AppMenus.pickWidget(ctx, app.appLabel, widgets) {
+                viewModel.placeWidget = it
                 viewModel.placeApp = null
                 findNavController().popBackStack(R.id.mainFragment, false)
-            }.show()
+            }
+        }
+
+        val manage = mutableListOf<MenuItem>()
+        if (flag != Constants.FLAG_HIDDEN_APPS) manage += MenuItem(getString(R.string.rename)) {
+            AppMenus.rename(ctx, app.appLabel) { name ->
+                rename(app, name.ifEmpty { AppMenus.originalName(ctx, app.appPackage, app.user) })
+            }
+        }
+        if (!shortcut) manage += MenuItem(
+            getString(if (flag == Constants.FLAG_HIDDEN_APPS) R.string.adapter_show else R.string.adapter_hide)
+        ) { toggleHidden(app) }
+        manage += MenuItem(getString(R.string.menu_app_info)) {
+            openAppInfo(requireContext(), app.user, app.appPackage)
+            findNavController().popBackStack(R.id.mainFragment, false)
+        }
+
+        val remove = mutableListOf<MenuItem>()
+        if (shortcut) remove += MenuItem(getString(R.string.remove), danger = true) { delete(app) }
+        else if (!ctx.isSystemApp(app.appPackage, app.user))
+            remove += MenuItem(getString(R.string.delete), danger = true) { delete(app) }
+
+        val sheet = Sheet(ctx)
+        sheet.header(app.appLabel, AppIcons.load(ctx, app))
+        sheet.menu(if (shortcut) emptyList() else AppMenus.shortcuts(ctx, app.appPackage, app.user), place, manage, remove)
+        sheet.show()
+    }
+
+    private fun delete(appModel: AppModel) {
+        when (appModel) {
+            is AppModel.PrivateSpaceHeader, is AppModel.LetterHeader, is AppModel.ActionRow -> {}
+            is AppModel.PinnedShortcut ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+                    requireContext().deletePinnedShortcut(
+                        packageName = appModel.appPackage,
+                        shortcutIdToDelete = appModel.shortcutId,
+                        user = appModel.user,
+                    )
+                }
+
+            is AppModel.App -> {
+                if (appModel.user != Process.myUserHandle())
+                    openAppInfo(requireContext(), appModel.user, appModel.appPackage)
+                else requireContext().uninstall(appModel.appPackage)
+            }
+        }
+        viewModel.getAppList()
+    }
+
+    private fun toggleHidden(appModel: AppModel) {
+        val position = adapter.appFilteredList.indexOf(appModel)
+        if (position < 0) return
+        adapter.appFilteredList.removeAt(position)
+        adapter.notifyItemRemoved(position)
+        adapter.appsList.remove(appModel)
+
+        val newSet = mutableSetOf<String>()
+        newSet.addAll(prefs.hiddenApps)
+        if (flag == Constants.FLAG_HIDDEN_APPS)
+            newSet.remove(appModel.appPackage + "|" + appModel.user.toString())
+        else
+            newSet.add(appModel.appPackage + "|" + appModel.user.toString())
+
+        prefs.hiddenApps = newSet
+        if (newSet.isEmpty())
+            closeDrawer()
+        if (prefs.firstHide) {
+            binding.search.hideKeyboard()
+            prefs.firstHide = false
+            viewModel.showDialog.postValue(Constants.Dialog.HIDDEN)
+        }
+        viewModel.getAppList()
+        viewModel.getHiddenApps()
+    }
+
+    private fun rename(appModel: AppModel, label: String) {
+        val identifier = when (appModel) {
+            is AppModel.PinnedShortcut -> appModel.identity
+            is AppModel.App -> appModel.appPackage
+            else -> return
+        }
+        prefs.setAppRenameLabel(identifier, label)
+        viewModel.getAppList()
     }
 
     private fun initAdapter() {
@@ -278,12 +364,7 @@ class AppDrawerFragment : BaseFragment() {
             displayMode = prefs.drawerDisplay,
             navScalePct = prefs.fontScaleNav,
             listScalePct = prefs.fontScaleList,
-            appToHomeListener = if (canPlace()) { app ->
-                viewModel.placeApp = app
-                viewModel.placeWidget = null
-                findNavController().popBackStack(R.id.mainFragment, false)
-            } else null,
-            appWidgetsListener = if (canPlace()) { app -> showWidgetsFor(app) } else null,
+            appToHomeListener = if (canPlace()) { app -> toHome(app) } else null,
             appClickListener = { appModel ->
                 viewModel.selectedApp(appModel, flag)
                 if (flag == Constants.FLAG_LAUNCH_APP || flag == Constants.FLAG_HIDDEN_APPS)
@@ -291,76 +372,7 @@ class AppDrawerFragment : BaseFragment() {
                 else
                     closeDrawer()
             },
-            appInfoListener = {
-                openAppInfo(
-                    requireContext(),
-                    it.user,
-                    it.appPackage
-                )
-                findNavController().popBackStack(R.id.mainFragment, false)
-            },
-            appDeleteListener = { appModel ->
-                when (appModel) {
-                    is AppModel.PrivateSpaceHeader, is AppModel.LetterHeader, is AppModel.ActionRow -> {}
-                    is AppModel.PinnedShortcut ->
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
-                            requireContext().deletePinnedShortcut(
-                                packageName = appModel.appPackage,
-                                shortcutIdToDelete = appModel.shortcutId,
-                                user = appModel.user,
-                            )
-                        }
-
-                    is AppModel.App -> {
-                        if (appModel.user != Process.myUserHandle()) {
-                            openAppInfo(requireContext(), appModel.user, appModel.appPackage)
-                        } else if (requireContext().isSystemApp(appModel.appPackage, appModel.user)) {
-                            requireContext().showToast(getString(R.string.system_app_cannot_delete))
-                            openAppInfo(requireContext(), appModel.user, appModel.appPackage)
-                        } else {
-                            requireContext().uninstall(appModel.appPackage)
-                        }
-                    }
-                }
-                viewModel.getAppList()
-            },
-            appHideListener = { appModel, position ->
-                if (appModel is AppModel.PinnedShortcut) {
-                    requireContext().showToast("Hiding pinned shortcuts is not supported")
-                    return@AppDrawerAdapter
-                }
-                adapter.appFilteredList.removeAt(position)
-                adapter.notifyItemRemoved(position)
-                adapter.appsList.remove(appModel)
-
-                val newSet = mutableSetOf<String>()
-                newSet.addAll(prefs.hiddenApps)
-                if (flag == Constants.FLAG_HIDDEN_APPS)
-                    newSet.remove(appModel.appPackage + "|" + appModel.user.toString())
-                else
-                    newSet.add(appModel.appPackage + "|" + appModel.user.toString())
-
-                prefs.hiddenApps = newSet
-                if (newSet.isEmpty())
-                    closeDrawer()
-                if (prefs.firstHide) {
-                    binding.search.hideKeyboard()
-                    prefs.firstHide = false
-                    viewModel.showDialog.postValue(Constants.Dialog.HIDDEN)
-                    findNavController().navigate(R.id.action_appListFragment_to_settingsFragment2)
-                }
-                viewModel.getAppList()
-                viewModel.getHiddenApps()
-            },
-            appRenameListener = { appModel, renameLabel ->
-                val identifier = when (appModel) {
-                    is AppModel.PinnedShortcut -> appModel.identity
-                    is AppModel.App -> appModel.appPackage
-                    else -> return@AppDrawerAdapter
-                }
-                prefs.setAppRenameLabel(identifier, renameLabel)
-                viewModel.getAppList()
-            },
+            appMenuListener = { app -> showAppMenu(app) },
             privateSpaceToggleListener = {
                 viewModel.togglePrivateSpaceLock()
             },

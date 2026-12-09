@@ -1,14 +1,10 @@
 package app.olauncher.ui
 
 import android.content.Context
-import android.content.pm.LauncherApps
 import android.os.UserHandle
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
 import android.widget.Filter
 import android.widget.Filterable
 import androidx.core.view.isVisible
@@ -24,18 +20,12 @@ import app.olauncher.databinding.AdapterAppDrawerBinding
 import app.olauncher.databinding.AdapterLetterHeaderBinding
 import app.olauncher.databinding.AdapterPrivateSpaceHeaderBinding
 import app.olauncher.helper.appLabelMatches
-import app.olauncher.helper.hideKeyboard
-import app.olauncher.helper.isSystemApp
-import app.olauncher.helper.showKeyboard
 
 class AppDrawerAdapter(
     private var flag: Int,
     private val appLabelGravity: Int,
     private val appClickListener: (AppModel) -> Unit,
-    private val appInfoListener: (AppModel) -> Unit,
-    private val appDeleteListener: (AppModel) -> Unit,
-    private val appHideListener: (AppModel, Int) -> Unit,
-    private val appRenameListener: (AppModel, String) -> Unit,
+    private val appMenuListener: (AppModel) -> Unit,
     private val privateSpaceToggleListener: () -> Unit = {},
     private val privateSpaceSettingsListener: () -> Unit = {},
     private val minTapWidthDp: Int = 112,
@@ -43,7 +33,6 @@ class AppDrawerAdapter(
     private val navScalePct: Int = 100,
     private val listScalePct: Int = 100,
     private val appToHomeListener: ((AppModel) -> Unit)? = null,
-    private val appWidgetsListener: ((AppModel) -> Unit)? = null,
 ) : ListAdapter<AppModel, RecyclerView.ViewHolder>(DIFF_CALLBACK), Filterable {
 
     companion object {
@@ -202,19 +191,14 @@ class AppDrawerAdapter(
                 )
 
                 is ViewHolder -> holder.bind(
-                    flag,
                     appLabelGravity,
                     (minTapWidthDp * holder.itemView.resources.displayMetrics.density).toInt(),
                     displayMode,
                     myUserHandle,
                     appModel,
                     appClickListener,
-                    appDeleteListener,
-                    appInfoListener,
-                    appHideListener,
-                    appRenameListener,
+                    appMenuListener,
                     appToHomeListener,
-                    appWidgetsListener,
                     listScalePct,
                 )
             }
@@ -380,27 +364,18 @@ class AppDrawerAdapter(
         private var baseTitleSize = 0f
 
         fun bind(
-            flag: Int,
             appLabelGravity: Int,
             minTapWidthPx: Int,
             displayMode: Int,
             myUserHandle: UserHandle,
             appModel: AppModel,
             clickListener: (AppModel) -> Unit,
-            appDeleteListener: (AppModel) -> Unit,
-            appInfoListener: (AppModel) -> Unit,
-            appHideListener: (AppModel, Int) -> Unit,
-            appRenameListener: (AppModel, String) -> Unit,
+            menuListener: (AppModel) -> Unit,
             toHomeListener: ((AppModel) -> Unit)? = null,
-            widgetsListener: ((AppModel) -> Unit)? = null,
             scalePct: Int = 100,
         ) = with(binding) {
             if (baseTitleSize == 0f) baseTitleSize = appTitle.textSize
             appTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, baseTitleSize * scalePct / 100f)
-            appHideLayout.visibility = View.GONE
-            renameLayout.visibility = View.GONE
-            appTitle.visibility = View.VISIBLE
-
             // Show indicators in title based on app type and state
             val iconOnly = displayMode == 2 && appModel is AppModel.App
             appTitle.text = if (iconOnly) "" else buildString {
@@ -430,19 +405,17 @@ class AppDrawerAdapter(
 
             appTitle.setOnClickListener { clickListener(appModel) }
 
-            appToHome.isVisible = toHomeListener != null
-            appWidgets.isVisible = widgetsListener != null && appModel is AppModel.App
-            appToHome.setOnClickListener { toHomeListener?.invoke(appModel) }
-            appWidgets.setOnClickListener { widgetsListener?.invoke(appModel) }
-
-            // Long-press then drag sends the app to the home screen to be placed
+            // Hold and drag sends the app to the home screen; hold and let go opens its menu
+            var down = false
             var longFired = false
             var startX = 0f
             var startY = 0f
             val slop = android.view.ViewConfiguration.get(root.context).scaledTouchSlop * 2
             appTitle.setOnTouchListener { _, e ->
                 when (e.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> { startX = e.rawX; startY = e.rawY; longFired = false }
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        startX = e.rawX; startY = e.rawY; down = true; longFired = false
+                    }
                     android.view.MotionEvent.ACTION_MOVE ->
                         if (longFired && toHomeListener != null &&
                             (Math.abs(e.rawX - startX) > slop || Math.abs(e.rawY - startY) > slop)
@@ -450,127 +423,26 @@ class AppDrawerAdapter(
                             longFired = false
                             toHomeListener(appModel)
                         }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        down = false
+                        if (longFired) { longFired = false; menuListener(appModel) }
+                    }
+                    android.view.MotionEvent.ACTION_CANCEL -> { down = false; longFired = false }
                 }
                 false
             }
 
             appTitle.setOnLongClickListener {
-                longFired = true
-                // Stop the list from scrolling away the drag that may follow
-                appTitle.parent?.requestDisallowInterceptTouchEvent(true)
-                if (appModel.appPackage.isNotEmpty()) {
-                    appDelete.alpha = when (
-                        appModel is AppModel.PinnedShortcut || !root.context.isSystemApp(appModel.appPackage, appModel.user)
-                    ) {
-                        true -> 1.0f
-                        false -> 0.5f
-                    }
-                    appDelete.text = if (appModel is AppModel.PinnedShortcut)
-                        root.context.getString(R.string.remove)
-                    else
-                        root.context.getString(R.string.delete)
-                    appHide.text = if (flag == Constants.FLAG_HIDDEN_APPS)
-                        root.context.getString(R.string.adapter_show)
-                    else
-                        root.context.getString(R.string.adapter_hide)
-                    appTitle.visibility = View.INVISIBLE
-                    appHide.alpha = when (appModel is AppModel.PinnedShortcut) {
-                        true -> 0.5f
-                        false -> 1.0f
-                    }
-                    appHideLayout.visibility = View.VISIBLE
-                    // Only allow renaming non hidden apps
-                    appRename.isVisible = flag != Constants.FLAG_HIDDEN_APPS
+                if (appModel.appPackage.isEmpty()) return@setOnLongClickListener false
+                // A screen reader long-presses without touching, so there is no release to wait for
+                if (!down) menuListener(appModel) else {
+                    longFired = true
+                    it.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    // Stop the list from scrolling away the drag that may follow
+                    appTitle.parent?.requestDisallowInterceptTouchEvent(true)
                 }
                 true
-            }
-
-            // Configure rename behavior
-            appRename.setOnClickListener {
-                if (appModel.appPackage.isNotEmpty()) {
-                    etAppRename.hint = getAppName(etAppRename.context, appModel.appPackage, appModel.user)
-                    etAppRename.setText(appModel.appLabel)
-                    etAppRename.setSelectAllOnFocus(true)
-                    renameLayout.visibility = View.VISIBLE
-                    appHideLayout.visibility = View.GONE
-                    etAppRename.showKeyboard()
-                    etAppRename.imeOptions = EditorInfo.IME_ACTION_DONE
-                }
-            }
-            etAppRename.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
-                appTitle.visibility = if (hasFocus) View.INVISIBLE else View.VISIBLE
-            }
-            etAppRename.addTextChangedListener(object : TextWatcher {
-                override fun afterTextChanged(s: Editable?) {
-                    etAppRename.hint = getAppName(etAppRename.context, appModel.appPackage, appModel.user)
-                }
-
-                override fun beforeTextChanged(
-                    s: CharSequence?,
-                    start: Int,
-                    count: Int,
-                    after: Int,
-                ) {
-                }
-
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                    etAppRename.hint = ""
-                }
-            })
-            etAppRename.setOnEditorActionListener { _, actionCode, _ ->
-                if (actionCode == EditorInfo.IME_ACTION_DONE) {
-                    val renameLabel = etAppRename.text.toString().trim()
-                    if (renameLabel.isNotBlank() && appModel.appPackage.isNotBlank()) {
-                        appRenameListener(appModel, renameLabel)
-                        renameLayout.visibility = View.GONE
-                    }
-                    true
-                }
-                false
-            }
-            tvSaveRename.setOnClickListener {
-                etAppRename.hideKeyboard()
-                val renameLabel = etAppRename.text.toString().trim()
-                if (renameLabel.isNotBlank() && appModel.appPackage.isNotBlank()) {
-                    appRenameListener(appModel, renameLabel)
-                    renameLayout.visibility = View.GONE
-                } else {
-                    appRenameListener(
-                        appModel,
-                        getAppName(etAppRename.context, appModel.appPackage, appModel.user)
-                    )
-                    renameLayout.visibility = View.GONE
-                }
-            }
-            appInfo.setOnClickListener { appInfoListener(appModel) }
-            appDelete.setOnClickListener { appDeleteListener(appModel) }
-            appMenuClose.setOnClickListener {
-                appHideLayout.visibility = View.GONE
-                appTitle.visibility = View.VISIBLE
-            }
-            appRenameClose.setOnClickListener {
-                renameLayout.visibility = View.GONE
-                appTitle.visibility = View.VISIBLE
-            }
-            appHide.setOnClickListener { appHideListener(appModel, bindingAdapterPosition) }
-        }
-
-        private fun getAppName(context: Context, appPackage: String, user: UserHandle): String {
-            val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
-            return try {
-                val activityList = launcherApps.getActivityList(appPackage, user)
-                if (activityList.isNotEmpty()) {
-                    activityList.first().label.toString()
-                } else {
-                    val packageManager = context.packageManager
-                    packageManager.getApplicationLabel(
-                        packageManager.getApplicationInfo(appPackage, 0)
-                    ).toString()
-                }
-            } catch (_: Exception) {
-                "" // As a fallback, display an empty string.
             }
         }
     }
 }
-

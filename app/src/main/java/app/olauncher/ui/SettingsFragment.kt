@@ -22,12 +22,10 @@ import app.olauncher.R
 import app.olauncher.data.Constants
 import app.olauncher.data.Prefs
 import app.olauncher.databinding.FragmentSettingsBinding
-import app.olauncher.helper.createDialog
 import app.olauncher.helper.hideStatusBar
 import app.olauncher.helper.isTablet
 import app.olauncher.helper.openAppInfo
 import app.olauncher.helper.setPlainWallpaper
-import app.olauncher.helper.OlDialog
 import app.olauncher.helper.showStatusBar
 import app.olauncher.helper.showToast
 
@@ -38,7 +36,6 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
 
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = _binding!!
-    private var dialog: OlDialog? = null
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -124,12 +121,6 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
     }
 
     // ---- the rows ----
-
-    private fun showDialog(newDialog: OlDialog) {
-        dialog?.dismiss()
-        dialog = newDialog
-        newDialog.showRespectingStatusBar()
-    }
 
     private fun buildSettings() {
         val ctx = requireContext()
@@ -275,39 +266,40 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
 
     private fun showFontPicker() {
         val ctx = requireContext()
-        val names = Fonts.options.map { getString(it.label) }
-        val list = android.widget.ListView(ctx)
-        list.adapter = object : android.widget.ArrayAdapter<String>(ctx, android.R.layout.simple_list_item_1, names) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val v = super.getView(position, convertView, parent) as TextView
-                val key = Fonts.options[position].key.ifEmpty { "sans-serif-light" }
-                v.typeface = android.graphics.Typeface.create(key, android.graphics.Typeface.NORMAL)
-                v.textSize = 20f
-                return v
+        val sheet = Sheet(ctx)
+        sheet.title(getString(R.string.font_setting))
+        sheet.menu(Fonts.options.map { option ->
+            val family = option.key.ifEmpty { "sans-serif-light" }
+            MenuItem(
+                getString(option.label),
+                checked = option.key == prefs.fontFamily,
+                typeface = android.graphics.Typeface.create(family, android.graphics.Typeface.NORMAL),
+            ) {
+                prefs.fontFamily = option.key
+                requireActivity().recreate()
             }
-        }
-        val dialog = androidx.appcompat.app.AlertDialog.Builder(ctx).setTitle(R.string.font_setting).setView(list).create()
-        list.setOnItemClickListener { _, _, which, _ ->
-            dialog.dismiss()
-            prefs.fontFamily = Fonts.options[which].key
-            requireActivity().recreate()
-        }
-        dialog.show()
+        })
+        sheet.show()
     }
 
     private fun showIconPackPicker() {
-        val packs = AppIcons.installedPacks(requireContext())
-        val names = listOf(getString(R.string.icon_pack_system)) + packs.values
-        val ids = listOf("") + packs.keys
-        androidx.appcompat.app.AlertDialog.Builder(requireContext())
-            .setTitle(R.string.icon_pack)
-            .setItems(names.toTypedArray()) { _, which ->
-                prefs.iconPack = ids[which]
-                AppIcons.clearCache()
-                _binding?.let { buildSettings() }
-            }
-            .show()
-        if (packs.isEmpty()) Toast.makeText(requireContext(), R.string.icon_pack_none, Toast.LENGTH_LONG).show()
+        val ctx = requireContext()
+        val packs = AppIcons.installedPacks(ctx)
+        fun pick(id: String) {
+            prefs.iconPack = id
+            AppIcons.clearCache()
+            _binding?.let { buildSettings() }
+        }
+        val items = mutableListOf(MenuItem(getString(R.string.icon_pack_system), checked = prefs.iconPack.isEmpty()) { pick("") })
+        packs.forEach { (id, name) ->
+            val icon = try { ctx.packageManager.getApplicationIcon(id) } catch (_: Exception) { null }
+            items += MenuItem(name, icon = icon, checked = prefs.iconPack == id) { pick(id) }
+        }
+        val sheet = Sheet(ctx)
+        sheet.title(getString(R.string.icon_pack))
+        sheet.menu(items)
+        if (packs.isEmpty()) sheet.message(getString(R.string.icon_pack_none))
+        sheet.show()
     }
 
     private fun applyStatusBar() {
@@ -374,7 +366,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
     }
 
     // Daily wallpaper off: keep the user's own wallpaper, or switch to a plain one matching the theme.
-    // Closing the dialog (X or back) cancels the theme change.
+    // Closing the sheet (back or a tap outside) cancels the theme change.
     private fun showThemeWallpaperDialog(appTheme: Int) {
         val dark = when (appTheme) {
             AppCompatDelegate.MODE_NIGHT_YES -> true
@@ -383,19 +375,19 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
                     Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         }
         val color = if (dark) android.R.color.black else android.R.color.white
-        showDialog(
-            requireContext().createDialog(
-                title = R.string.wallpaper,
-                action = if (dark) R.string.black else R.string.white,
-                message = R.string.theme_wallpaper_message,
-                neutral = R.string.keep_current,
-                onNeutral = { applyTheme(appTheme) },
-                onAction = {
-                    setPlainWallpaper(requireContext(), color)
-                    applyTheme(appTheme)
-                },
-            )
+        val sheet = Sheet(requireContext())
+        sheet.title(getString(R.string.wallpaper))
+        sheet.message(getString(R.string.theme_wallpaper_message))
+        sheet.buttons(
+            getString(if (dark) R.string.black else R.string.white),
+            {
+                setPlainWallpaper(requireContext(), color)
+                applyTheme(appTheme)
+            },
+            getString(R.string.keep_current),
+            { applyTheme(appTheme) },
         )
+        sheet.show()
     }
 
     private fun setAppTheme(theme: Int) {
@@ -425,8 +417,6 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
     }
 
     override fun onDestroyView() {
-        dialog?.dismiss()
-        dialog = null
         applyTextSizeScale()
         handler.removeCallbacksAndMessages(null)
         super.onDestroyView()

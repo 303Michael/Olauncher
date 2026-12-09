@@ -2,16 +2,25 @@ package app.olauncher.ui
 
 import android.content.Context
 import android.graphics.drawable.ColorDrawable
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatDialog
 import app.olauncher.R
+import app.olauncher.data.Prefs
+import app.olauncher.helper.hideStatusBar
+import app.olauncher.helper.isEinkDisplay
+import app.olauncher.helper.isSystemAnimationsDisabled
 
 /** A scroll view that stops growing at [maxPx]. */
 class BoundedScroll(ctx: Context, private val maxPx: Int) : ScrollView(ctx) {
@@ -20,18 +29,35 @@ class BoundedScroll(ctx: Context, private val maxPx: Int) : ScrollView(ctx) {
     }
 }
 
+/** One line of a sheet menu. */
+class MenuItem(
+    val title: String,
+    val danger: Boolean = false,
+    val icon: Drawable? = null,
+    val checked: Boolean = false,
+    val typeface: Typeface? = null,
+    val action: () -> Unit,
+)
+
 /**
  * The launcher's bottom sheet: menus, pickers and editors in the thumb zone, same Material look as Settings.
  * Add content top to bottom, then [show].
  */
 class Sheet(private val ctx: Context) {
+    companion object {
+        private val open = mutableListOf<Sheet>()
+
+        /** Sheets are windows of the activity: close them when it goes to the background or is rebuilt. */
+        fun dismissAll() = open.toList().forEach { it.dismiss() }
+    }
+
     val kit = SettingsKit(ctx)
     val dialog = AppCompatDialog(ctx, R.style.OlSheet)
     private val root = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         val sheetColor = if (kit.night) 0xFF2B2930.toInt() else 0xFFECE6F0.toInt()
         background = kit.shape(sheetColor, kit.radii(28f, 0f))
-        setPadding(kit.dp(12), kit.dp(10), kit.dp(12), kit.dp(28))
+        setPadding(kit.dp(12), kit.dp(10), kit.dp(12), kit.dp(24))
     }
     var onDismiss: (() -> Unit)? = null
 
@@ -48,16 +74,52 @@ class Sheet(private val ctx: Context) {
         root.addView(kit.sectionLabel(t).apply { setPadding(kit.dp(12), kit.dp(14), kit.dp(12), kit.dp(4)) })
     }
 
-    /** A menu row: closes the sheet, then runs [action]. */
-    fun row(t: String, danger: Boolean = false, action: () -> Unit) {
-        val v = kit.tv(16f, if (danger) kit.danger else kit.text).apply {
-            text = t
+    private val rowColor = if (kit.night) 0xFF37343E.toInt() else 0xFFFFFBFE.toInt()
+
+    /** What the menu is about: an icon and a name. */
+    fun header(t: String, icon: Drawable?) {
+        val line = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            minHeight = kit.dp(56)
-            setPadding(kit.dp(12), 0, kit.dp(12), 0)
-            setOnClickListener { dismiss(); action() }
+            setPadding(kit.dp(12), kit.dp(8), kit.dp(12), kit.dp(12))
         }
-        root.addView(v, LinearLayout.LayoutParams(-1, -2))
+        if (icon != null) line.addView(ImageView(ctx).apply { setImageDrawable(icon) },
+            LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)).apply { marginEnd = kit.dp(16) })
+        line.addView(kit.tv(20f, kit.text).apply { text = t; maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(line, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    /** Menu rows as grouped cards, a gap between groups. A tap closes the sheet, then runs the row. */
+    fun menu(vararg groups: List<MenuItem>) {
+        groups.filter { it.isNotEmpty() }.forEachIndexed { g, items ->
+            val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            items.forEachIndexed { i, item ->
+                val row = LinearLayout(ctx).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = kit.dp(52)
+                    setPadding(kit.dp(16), 0, kit.dp(16), 0)
+                    background = kit.shape(rowColor, kit.radii(if (i == 0) 20f else 4f, if (i == items.lastIndex) 20f else 4f))
+                    setOnClickListener { dismiss(); item.action() }
+                }
+                if (item.icon != null) row.addView(ImageView(ctx).apply { setImageDrawable(item.icon) },
+                    LinearLayout.LayoutParams(kit.dp(28), kit.dp(28)).apply { marginEnd = kit.dp(16) })
+                row.addView(kit.tv(16f, if (item.danger) kit.danger else kit.text).apply {
+                    text = item.title
+                    item.typeface?.let { typeface = it; textSize = 20f }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                if (item.checked) {
+                    row.addView(kit.tv(18f, kit.accent, true).apply { text = "✓" })
+                    row.isSelected = true
+                }
+                box.addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (i > 0) topMargin = kit.dp(2) })
+            }
+            root.addView(box, LinearLayout.LayoutParams(-1, -2).apply { if (g > 0) topMargin = kit.dp(8) })
+        }
+    }
+
+    /** A paragraph of explanation under the title. */
+    fun message(t: String) {
+        root.addView(kit.tv(15f, kit.muted).apply { text = t; setPadding(kit.dp(12), 0, kit.dp(12), kit.dp(4)) },
+            LinearLayout.LayoutParams(-1, -2))
     }
 
     fun add(view: View, heightPx: Int? = null) {
@@ -119,19 +181,39 @@ class Sheet(private val ctx: Context) {
     }
 
     fun show(): Sheet {
-        dialog.setContentView(root, ViewGroup.LayoutParams(-1, -2))
-        dialog.setOnDismissListener { onDismiss?.invoke() }
-        dialog.window?.apply {
+        // Tall menus (many shortcuts, a small screen) scroll rather than run off the top
+        val frame = ScrollView(ctx).apply { addView(root); isVerticalScrollBarEnabled = false }
+        dialog.setContentView(frame, ViewGroup.LayoutParams(-1, -2))
+        dialog.setOnDismissListener { open.remove(this); onDismiss?.invoke() }
+        val window = dialog.window ?: return this
+        window.apply {
             setBackgroundDrawable(ColorDrawable(0))
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
             setGravity(Gravity.BOTTOM)
-            addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-            navigationBarColor = if (kit.night) 0xFF2B2930.toInt() else 0xFFECE6F0.toInt()
-            if (android.os.Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false
+            navigationBarColor = 0
+            if (Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false
             setDimAmount(0.55f)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            if (ctx.isEinkDisplay() || ctx.isSystemAnimationsDisabled()) setWindowAnimations(0)
         }
+        if (Build.VERSION.SDK_INT >= 30) {
+            // Reach the bottom edge, behind the navigation bar, but still sit on top of the keyboard
+            window.attributes = window.attributes.apply {
+                fitInsetsTypes = WindowInsets.Type.statusBars() or WindowInsets.Type.ime()
+            }
+            // The dialog's own insets report no navigation bar here, so ask the window manager for its height
+            val bar = ctx.getSystemService(WindowManager::class.java).currentWindowMetrics.windowInsets
+                .getInsets(WindowInsets.Type.navigationBars()).bottom
+            root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, kit.dp(12) + bar)
+        }
+        val hideBar = !Prefs(ctx).showStatusBar
+        if (hideBar) window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        open.add(this)
         dialog.show()
+        if (hideBar) {
+            window.hideStatusBar()
+            window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        }
         return this
     }
 

@@ -28,14 +28,13 @@ import app.olauncher.helper.getColorFromAttr
 import app.olauncher.helper.hasBeenHours
 import app.olauncher.helper.hasBeenMinutes
 import app.olauncher.helper.isDefaultLauncher
-import app.olauncher.helper.OlDialog
 import app.olauncher.helper.isEinkDisplay
 import app.olauncher.helper.isSystemAnimationsDisabled
 import app.olauncher.helper.isTablet
 import app.olauncher.helper.resetLauncherViaFakeActivity
 import app.olauncher.helper.showLauncherSelector
-import app.olauncher.helper.showMessageDialog
 import app.olauncher.helper.showToast
+import app.olauncher.ui.Sheet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -67,7 +66,6 @@ class MainActivity : AppCompatActivity() {
     private var isResumed = false
     private var profileReceiver: BroadcastReceiver? = null
     private var launcherAppsCallback: LauncherApps.Callback? = null
-    private var messageDialog: OlDialog? = null
 
 //    override fun onBackPressed() {
 //        if (navController.currentDestination?.id != R.id.mainFragment)
@@ -230,22 +228,19 @@ class MainActivity : AppCompatActivity() {
         }
         viewModel.showDialog.observe(this) {
             when (it) {
-                Constants.Dialog.HIDDEN -> {
-                    showMessage(R.string.hidden_apps, R.string.hidden_apps_message, R.string.okay) {
-                    }
-                }
-
-                Constants.Dialog.KEYBOARD -> {
-                    showMessage(R.string.app_name, R.string.keyboard_message, R.string.okay) {
-                    }
-                }
+                Constants.Dialog.HIDDEN -> showMessage(R.string.hidden_apps, R.string.hidden_apps_message)
+                Constants.Dialog.KEYBOARD -> showMessage(R.string.app_name, R.string.keyboard_message)
             }
         }
     }
 
-    private fun showMessage(title: Int, message: Int, action: Int, clickListener: () -> Unit) {
-        messageDialog?.dismiss()
-        messageDialog = showMessageDialog(title, message, action, clickListener)
+    private fun showMessage(title: Int, message: Int) {
+        Sheet.dismissAll()
+        val sheet = Sheet(this)
+        sheet.title(getString(title))
+        sheet.message(getString(message))
+        sheet.buttons(getString(R.string.okay), {})
+        sheet.show()
     }
 
     @SuppressLint("SourceLockedOrientationActivity")
@@ -258,7 +253,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun backToHomeScreen() {
         if (viewModel.isPrivateSpaceToggling) return
-        messageDialog?.dismiss()
+        Sheet.dismissAll()
         if (navController.currentDestination?.id != R.id.mainFragment)
             navController.popBackStack(R.id.mainFragment, false)
     }
@@ -293,8 +288,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        messageDialog?.dismiss()
-        messageDialog = null
+        Sheet.dismissAll()
         launcherAppsCallback?.let {
             getSystemService(LauncherApps::class.java).unregisterCallback(it)
         }
