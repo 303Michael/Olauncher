@@ -194,6 +194,9 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             listOf(s(R.string.light), s(R.string.dark), s(R.string.system_default)),
             { themes.indexOf(prefs.appTheme).coerceAtLeast(0) }, { updateTheme(themes[it]) },
         )
+        look += kit.chevronRow(s(R.string.icon_pack), {
+            AppIcons.installedPacks(ctx)[prefs.iconPack] ?: s(R.string.icon_pack_system)
+        }, onTap = { showIconPackPicker() })
         look += kit.chevronRow(s(R.string.font_setting), {
             getString(Fonts.options.first { o -> o.key == prefs.fontFamily }.label)
         }, onTap = { showFontPicker() })
@@ -205,9 +208,6 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         look += kit.stepperRow(s(R.string.font_scale_home), { prefs.fontScaleHome }, { prefs.fontScaleHome = it }, 60, 200, 10)
         look += kit.stepperRow(s(R.string.font_scale_list), { prefs.fontScaleList }, { prefs.fontScaleList = it }, 60, 200, 10)
         look += kit.stepperRow(s(R.string.font_scale_nav), { prefs.fontScaleNav }, { prefs.fontScaleNav = it }, 60, 200, 10)
-        look += kit.chevronRow(s(R.string.icon_pack), {
-            AppIcons.installedPacks(ctx)[prefs.iconPack] ?: s(R.string.icon_pack_system)
-        }, onTap = { showIconPackPicker() })
         kit.group(binding.sectionLook, look)
 
         // Gestures & backup

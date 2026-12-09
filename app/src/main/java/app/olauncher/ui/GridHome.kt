@@ -948,39 +948,26 @@ class GridHome(
 
     private fun showPageMenu(page: Int, x: Int, y: Int) {
         if (placing()) return
-        val labels = mutableListOf(
-            context.getString(R.string.grid_add_app),
-            context.getString(R.string.grid_add_widget),
-            context.getString(R.string.grid_all_apps),
-            context.getString(R.string.grid_settings),
-            context.getString(R.string.grid_pages),
-        )
-        AlertDialog.Builder(context).setItems(labels.toTypedArray()) { _, which ->
-            when (which) {
-                4 -> showPagesMenu(page)
-                0 -> {
-                    viewModel.pendingTarget = intArrayOf(page, x, y)
-                    cb.pickApp(Constants.FLAG_PICK_GRID)
-                }
-                1 -> showWidgetPicker(page, x, y)
-                2 -> cb.openAllApps()
-                3 -> cb.openSettings()
-            }
-        }.show()
+        val n = prefs.homePages
+        val sheet = Sheet(context)
+        sheet.label(context.getString(R.string.sheet_add))
+        sheet.row(context.getString(R.string.grid_add_app)) {
+            viewModel.pendingTarget = intArrayOf(page, x, y)
+            cb.pickApp(Constants.FLAG_PICK_GRID)
+        }
+        sheet.row(context.getString(R.string.grid_add_widget)) { showWidgetPicker(page, x, y) }
+        sheet.label(context.getString(R.string.sheet_page))
+        sheet.row(context.getString(R.string.grid_page_add)) { addPageAfter(page) }
+        if (page > 0) sheet.row(context.getString(R.string.grid_page_left)) { swapPages(page, page - 1) }
+        if (page < n - 1) sheet.row(context.getString(R.string.grid_page_right)) { swapPages(page, page + 1) }
+        if (n > 1) sheet.row(context.getString(R.string.grid_page_delete), danger = true) { confirmDeletePage(page) }
+        sheet.label(context.getString(R.string.sheet_go))
+        sheet.row(context.getString(R.string.grid_all_apps)) { cb.openAllApps() }
+        sheet.row(context.getString(R.string.grid_settings)) { cb.openSettings() }
+        sheet.show()
     }
 
     // ---- pages: add, delete, reorder ----
-
-    private fun showPagesMenu(page: Int) {
-        val n = prefs.homePages
-        val labels = ArrayList<String>()
-        val actions = ArrayList<() -> Unit>()
-        labels.add(context.getString(R.string.grid_page_add)); actions.add { addPageAfter(page) }
-        if (page > 0) { labels.add(context.getString(R.string.grid_page_left)); actions.add { swapPages(page, page - 1) } }
-        if (page < n - 1) { labels.add(context.getString(R.string.grid_page_right)); actions.add { swapPages(page, page + 1) } }
-        if (n > 1) { labels.add(context.getString(R.string.grid_page_delete)); actions.add { confirmDeletePage(page) } }
-        AlertDialog.Builder(context).setItems(labels.toTypedArray()) { _, which -> actions[which]() }.show()
-    }
 
     private fun pagesChanged(goTo: Int) {
         store.save()
@@ -1011,55 +998,50 @@ class GridHome(
     }
 
     private fun confirmDeletePage(page: Int) {
-        AlertDialog.Builder(context)
-            .setMessage(R.string.grid_page_delete_confirm)
-            .setPositiveButton(R.string.grid_delete) { _, _ ->
-                val gone = store.items.filter { it.page == page }
-                gone.filter { it.type == "widget" }.forEach { host.deleteAppWidgetId(it.widgetId) }
-                gone.forEach { unpinIfShortcut(it) }
-                store.items.removeAll(gone.toSet())
-                store.items.filter { it.page > page }.forEach { it.page-- }
-                prefs.homePages = prefs.homePages - 1
-                pagesChanged(page)
-            }
-            .setNegativeButton(R.string.grid_cancel, null)
-            .show()
+        val sheet = Sheet(context)
+        sheet.title(context.getString(R.string.grid_page_delete))
+        sheet.note(context.getString(R.string.grid_page_delete_confirm))
+        sheet.buttons(context.getString(R.string.grid_delete), {
+            val gone = store.items.filter { it.page == page }
+            gone.filter { it.type == "widget" }.forEach { host.deleteAppWidgetId(it.widgetId) }
+            gone.forEach { unpinIfShortcut(it) }
+            store.items.removeAll(gone.toSet())
+            store.items.filter { it.page > page }.forEach { it.page-- }
+            prefs.homePages = prefs.homePages - 1
+            pagesChanged(page)
+        }, context.getString(R.string.grid_cancel))
+        sheet.show()
     }
 
     private fun showDockMenu() {
         if (placing()) return
-        val labels = arrayOf(
-            context.getString(R.string.grid_add_to_dock),
-            context.getString(R.string.grid_all_apps),
-            context.getString(R.string.grid_settings),
-        )
-        AlertDialog.Builder(context).setItems(labels) { _, which ->
-            when (which) {
-                0 -> {
-                    if (store.dock.size >= prefs.dockSlots) {
-                        Toast.makeText(context, R.string.grid_dock_full, Toast.LENGTH_SHORT).show()
-                    } else {
-                        viewModel.pendingTarget = intArrayOf(-1, 0, 0)
-                        cb.pickApp(Constants.FLAG_PICK_DOCK)
-                    }
-                }
-                1 -> cb.openAllApps()
-                2 -> cb.openSettings()
+        val sheet = Sheet(context)
+        sheet.row(context.getString(R.string.grid_add_to_dock)) {
+            if (store.dock.size >= prefs.dockSlots) {
+                Toast.makeText(context, R.string.grid_dock_full, Toast.LENGTH_SHORT).show()
+            } else {
+                viewModel.pendingTarget = intArrayOf(-1, 0, 0)
+                cb.pickApp(Constants.FLAG_PICK_DOCK)
             }
-        }.show()
+        }
+        sheet.row(context.getString(R.string.grid_all_apps)) { cb.openAllApps() }
+        sheet.row(context.getString(R.string.grid_settings)) { cb.openSettings() }
+        sheet.show()
     }
 
     private fun confirmRemove(item: GridItem, fromDock: Boolean = false) {
         if (placing()) return
-        AlertDialog.Builder(context)
-            .setItems(arrayOf(context.getString(R.string.grid_remove))) { _, _ ->
-                if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
-                unpinIfShortcut(item)
-                if (fromDock) store.dock.remove(item) else store.items.remove(item)
-                store.save()
-                renderDock()
-                pages.values.forEach { it.render() }
-            }.show()
+        val sheet = Sheet(context)
+        if (item.label.isNotEmpty()) sheet.title(item.label)
+        sheet.row(context.getString(R.string.grid_remove), danger = true) {
+            if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
+            unpinIfShortcut(item)
+            if (fromDock) store.dock.remove(item) else store.items.remove(item)
+            store.save()
+            renderDock()
+            pages.values.forEach { it.render() }
+        }
+        sheet.show()
     }
 
     // ---- widgets ----
@@ -1101,7 +1083,7 @@ class GridHome(
         list.divider = null
         val adapter = object : android.widget.BaseExpandableListAdapter() {
             private fun tv(size: Float, left: Int) = TextView(context).apply {
-                setTextColor(textColor); textSize = size; setPadding(dp(left), dp(11), dp(12), dp(11))
+                setTextColor(textColor); textSize = size; setPadding(dp(left), dp(14), dp(12), dp(14))
             }
             override fun getGroupCount() = shown.size
             override fun getChildrenCount(g: Int) = shown[g].second.size
@@ -1112,19 +1094,17 @@ class GridHome(
             override fun hasStableIds() = false
             override fun isChildSelectable(g: Int, c: Int) = true
             override fun getGroupView(g: Int, open: Boolean, v: View?, parent: ViewGroup?): View =
-                tv(17f, 16).apply { text = (if (open) "▾  " else "▸  ") + shown[g].first + "  (${shown[g].second.size})" }
+                tv(16f, 12).apply { text = (if (open) "▾  " else "▸  ") + shown[g].first + "  (${shown[g].second.size})" }
             override fun getChildView(g: Int, c: Int, last: Boolean, v: View?, parent: ViewGroup?): View {
                 val e = shown[g].second[c]
-                return tv(15f, 40).apply { text = if (e.size.isEmpty()) e.label else "${e.label}  ·  ${e.size}"; alpha = 0.85f }
+                return tv(14f, 36).apply { text = if (e.size.isEmpty()) e.label else "${e.label}  ·  ${e.size}"; alpha = 0.85f }
             }
         }
         list.setAdapter(adapter)
 
-        val search = android.widget.EditText(context)
-        search.setHint(R.string.widgets_search)
-        search.setSingleLine()
-        search.setTextColor(textColor)
-        search.setHintTextColor((textColor and 0x00FFFFFF) or 0x66000000)
+        val sheet = Sheet(context)
+        sheet.title(context.getString(R.string.grid_add_widget))
+        val search = sheet.field(R.string.widgets_search)
         search.addTextChangedListener(object : android.text.TextWatcher {
             override fun afterTextChanged(e: android.text.Editable?) {
                 val q = e?.toString().orEmpty()
@@ -1135,62 +1115,39 @@ class GridHome(
             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
         })
-        val box = LinearLayout(context)
-        box.orientation = LinearLayout.VERTICAL
-        box.setPadding(dp(16), dp(4), dp(16), 0)
-        box.addView(search, LinearLayout.LayoutParams(-1, -2))
         // A bounded list: an unbounded dialog taller than the screen mis-reports which row was tapped
-        box.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
-        val dialog = AlertDialog.Builder(context)
-            .setTitle(R.string.grid_add_widget)
-            .setView(box)
-            .create()
+        sheet.addWeighted(list, (resources.displayMetrics.heightPixels * 0.55f).toInt())
         list.setOnChildClickListener { _, _, g, c, _ ->
             // Preview on top of the picker: Back leaves the picker as it was, with its search and open groups
             showWidgetPreview(shown[g].second[c]) {
-                dialog.dismiss()
+                sheet.dismiss()
                 if (it.info == null) addLinksWidget(page, x, y) else startAddWidget(it.info, page, x, y)
             }
             true
         }
-        dialog.show()
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.9f).toInt(),
-            (resources.displayMetrics.heightPixels * 0.7f).toInt(),
-        )
+        sheet.show()
     }
 
     private fun showWidgetPreview(e: WidgetEntry, onAdd: (WidgetEntry) -> Unit) {
-        val box = LinearLayout(context)
-        box.orientation = LinearLayout.VERTICAL
-        box.gravity = Gravity.CENTER_HORIZONTAL
-        box.setPadding(dp(20), dp(8), dp(20), 0)
+        val sheet = Sheet(context)
+        sheet.title(e.label)
         val image = try { e.info?.loadPreviewImage(context, 0) } catch (_: Exception) { null }
         if (image != null) {
             val iv = ImageView(context)
             iv.setImageDrawable(image)
             iv.adjustViewBounds = true
-            iv.maxHeight = (resources.displayMetrics.heightPixels * 0.45f).toInt()
-            box.addView(iv, LinearLayout.LayoutParams(-2, -2))
+            iv.maxHeight = (resources.displayMetrics.heightPixels * 0.4f).toInt()
+            sheet.add(iv)
         }
-        val note = TextView(context)
-        note.setTextColor(textColor)
-        note.textSize = 14f
-        note.alpha = 0.8f
-        note.gravity = Gravity.CENTER
-        note.setPadding(0, dp(12), 0, 0)
-        note.text = when {
-            e.info == null -> context.getString(R.string.links_preview_note)
-            image == null -> context.getString(R.string.widget_no_preview, e.app, e.size)
-            else -> "${e.app}  ·  ${e.size}"
-        }
-        box.addView(note, LinearLayout.LayoutParams(-2, -2))
-        AlertDialog.Builder(context)
-            .setTitle(e.label)
-            .setView(box)
-            .setPositiveButton(R.string.widget_place) { _, _ -> onAdd(e) }
-            .setNegativeButton(R.string.widget_back, null)
-            .show()
+        sheet.note(
+            when {
+                e.info == null -> context.getString(R.string.links_preview_note)
+                image == null -> context.getString(R.string.widget_no_preview, e.app, e.size)
+                else -> "${e.app}  ·  ${e.size}"
+            }
+        )
+        sheet.buttons(context.getString(R.string.widget_place), { onAdd(e) }, context.getString(R.string.widget_back))
+        sheet.show()
     }
 
     // ---- text links widget ----
@@ -1227,139 +1184,120 @@ class GridHome(
     }
 
     private fun showLinksMenu(item: GridItem) {
-        val labels = arrayOf(
-            context.getString(R.string.links_edit),
-            context.getString(R.string.grid_resize),
-            context.getString(R.string.grid_remove),
-        )
-        AlertDialog.Builder(context).setItems(labels) { _, which ->
-            when (which) {
-                0 -> showLinksEditor(item)
-                1 -> startResize(item)
-                2 -> {
-                    store.items.remove(item)
-                    store.save()
-                    pages.values.forEach { it.render() }
-                }
-            }
-        }.show()
+        val sheet = Sheet(context)
+        sheet.title(context.getString(R.string.links_widget_name))
+        sheet.row(context.getString(R.string.links_edit)) { showLinksEditor(item) }
+        sheet.row(context.getString(R.string.grid_resize)) { startResize(item) }
+        sheet.row(context.getString(R.string.grid_remove), danger = true) {
+            store.items.remove(item)
+            store.save()
+            pages.values.forEach { it.render() }
+        }
+        sheet.show()
     }
 
     private fun showLinksEditor(item: GridItem) {
         val box = LinearLayout(context)
         box.orientation = LinearLayout.VERTICAL
-        box.setPadding(dp(20), dp(8), dp(20), dp(8))
-        val scroll = android.widget.ScrollView(context)
-        scroll.addView(box)
-        val dialog = AlertDialog.Builder(context)
-            .setTitle(R.string.links_edit)
-            .setView(scroll)
-            .setPositiveButton(R.string.grid_done, null)
-            .create()
-        dialog.setOnDismissListener {
+        val sheet = Sheet(context)
+        sheet.title(context.getString(R.string.links_edit))
+        sheet.scrolling(box, 0.62f)
+        sheet.buttons(context.getString(R.string.grid_done), {})
+        sheet.onDismiss = {
             store.save()
             pages.values.forEach { it.render() }
         }
-        fillLinksEditor(box, item, dialog)
-        dialog.show()
+        fillLinksEditor(box, item, sheet)
+        sheet.show()
     }
 
-    private fun fillLinksEditor(box: LinearLayout, item: GridItem, dialog: AlertDialog) {
+    private fun fillLinksEditor(box: LinearLayout, item: GridItem, sheet: Sheet) {
         box.removeAllViews()
-        val ink = textColor
-        fun refresh() = fillLinksEditor(box, item, dialog)
-        fun button(label: String, onClick: () -> Unit) = TextView(context).apply {
-            text = label
-            setTextColor(ink)
-            textSize = 16f
-            setPadding(dp(4), dp(10), dp(8), dp(10))
+        val kit = sheet.kit
+        fun refresh() = fillLinksEditor(box, item, sheet)
+        fun iconButton(sym: String, desc: String, onClick: () -> Unit) = kit.tv(20f, kit.text).apply {
+            text = sym
+            contentDescription = desc
+            gravity = Gravity.CENTER
             setOnClickListener { onClick() }
         }
+        val rows = ArrayList<View>()
         item.links.forEachIndexed { i, row ->
             val line = LinearLayout(context)
             line.gravity = Gravity.CENTER_VERTICAL
-            line.addView(button(row.label) { promptLink(item, row, row.kind) { refresh() } }, LinearLayout.LayoutParams(0, -2, 1f))
-            val moves = listOf<Pair<String, () -> Unit>>(
-                "↑" to { if (i > 0) { item.links.add(i - 1, item.links.removeAt(i)); refresh() } },
-                "↓" to { if (i < item.links.size - 1) { item.links.add(i + 1, item.links.removeAt(i)); refresh() } },
-                "✕" to { item.links.removeAt(i); refresh() },
-            )
-            for ((t, a) in moves) line.addView(button(t, a).apply { setPadding(dp(14), dp(10), dp(14), dp(10)) })
-            box.addView(line)
+            line.minimumHeight = kit.dp(56)
+            line.setPadding(kit.dp(16), 0, kit.dp(4), 0)
+            line.addView(kit.tv(16f, kit.text).apply {
+                text = row.label
+                setSingleLine()
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER_VERTICAL
+                setOnClickListener { promptLink(item, row, row.kind) { refresh() } }
+            }, LinearLayout.LayoutParams(0, kit.dp(56), 1f))
+            line.addView(iconButton("↑", "Move up") { if (i > 0) { item.links.add(i - 1, item.links.removeAt(i)); refresh() } }, LinearLayout.LayoutParams(kit.dp(44), kit.dp(48)))
+            line.addView(iconButton("↓", "Move down") { if (i < item.links.size - 1) { item.links.add(i + 1, item.links.removeAt(i)); refresh() } }, LinearLayout.LayoutParams(kit.dp(44), kit.dp(48)))
+            line.addView(iconButton("✕", "Remove") { item.links.removeAt(i); refresh() }, LinearLayout.LayoutParams(kit.dp(44), kit.dp(48)))
+            rows += line
         }
-        if (item.links.isEmpty()) box.addView(button(context.getString(R.string.links_empty)) {}.apply { alpha = 0.5f })
-        val gap = View(context)
-        box.addView(gap, LinearLayout.LayoutParams(-1, dp(8)))
-        box.addView(button("+ " + context.getString(R.string.links_add_app)) {
-            viewModel.pendingTarget = intArrayOf(-2, store.items.indexOf(item), 0)
-            dialog.dismiss()
-            cb.pickApp(Constants.FLAG_PICK_GRID)
-        })
-        box.addView(button("+ " + context.getString(R.string.links_add_url)) { promptLink(item, null, "url") { refresh() } })
+        if (item.links.isEmpty()) rows += kit.tv(15f, kit.muted).apply {
+            text = context.getString(R.string.links_empty)
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = kit.dp(56)
+            setPadding(kit.dp(16), 0, kit.dp(16), 0)
+        }
+        kit.group(box, rows)
+
+        box.addView(kit.sectionLabel(context.getString(R.string.sheet_add)))
+        kit.group(box, listOf(
+            kit.actionRow(context.getString(R.string.links_add_app)) {
+                viewModel.pendingTarget = intArrayOf(-2, store.items.indexOf(item), 0)
+                sheet.dismiss()
+                cb.pickApp(Constants.FLAG_PICK_GRID)
+            },
+            kit.actionRow(context.getString(R.string.links_add_url)) { promptLink(item, null, "url") { refresh() } },
+        ))
+
+        box.addView(kit.sectionLabel(context.getString(R.string.sheet_look)))
         val sizes = intArrayOf(14, 18, 22, 28, 34)
-        box.addView(button(context.getString(R.string.links_text_size, item.textSp)) {
-            val at = sizes.indexOf(item.textSp)
-            item.textSp = sizes[(at + 1) % sizes.size]
-            refresh()
-        })
         val heights = intArrayOf(100, 120, 140, 160, 200, 250)
-        box.addView(button(context.getString(R.string.links_line_height, item.lineHeight)) {
-            val at = heights.indexOf(item.lineHeight)
-            item.lineHeight = heights[(at + 1) % heights.size]
-            refresh()
-        })
         val pads = intArrayOf(0, 2, 5, 8, 12, 16, 24)
-        box.addView(button(context.getString(R.string.links_padding, item.pad)) {
-            val at = pads.indexOfFirst { it >= item.pad }.let { if (it == -1) 0 else if (pads[it] == item.pad) it else it - 1 }
-            item.pad = pads[(at + 1) % pads.size]
-            refresh()
-        })
         val aligns = context.resources.getStringArray(R.array.links_alignments)
-        box.addView(button(context.getString(R.string.links_align, aligns[item.align.coerceIn(0, 2)])) {
-            item.align = (item.align + 1) % 3
-            refresh()
-        })
+        kit.group(box, listOf(
+            kit.stepperRow(context.getString(R.string.links_text_size_title), { item.textSp }, { v -> item.textSp = v }, 10, 48, 2),
+            kit.stepperRow(context.getString(R.string.links_line_height_title), { item.lineHeight }, { v -> item.lineHeight = v }, 80, 300, 10),
+            kit.stepperRow(context.getString(R.string.links_padding_title), { item.pad }, { v -> item.pad = v }, 0, 32, 1),
+            kit.segmentedRow(context.getString(R.string.links_align_title), aligns.toList(), { item.align.coerceIn(0, 2) }, { v -> item.align = v }),
+        ))
     }
 
     /** Ask for the text (and address or number) of a row, adding it to [item] or renaming [existing]. */
+    /** Ask for the text (and address or number) of a row, adding it to [item] or renaming [existing]. */
     private fun promptLink(item: GridItem, existing: LinkRow?, kind: String, done: () -> Unit) {
-        val box = LinearLayout(context)
-        box.orientation = LinearLayout.VERTICAL
-        box.setPadding(dp(20), dp(8), dp(20), 0)
-        val label = android.widget.EditText(context)
-        label.setHint(R.string.links_label)
-        label.setText(existing?.label.orEmpty())
-        label.setSingleLine()
-        box.addView(label)
+        val sheet = Sheet(context)
+        sheet.title(context.getString(if (existing == null) R.string.links_add_url else R.string.links_label))
+        val label = sheet.field(R.string.links_label, existing?.label.orEmpty())
         var target: android.widget.EditText? = null
         if (kind == "url" || kind == "phone") {
-            target = android.widget.EditText(context)
-            target.setHint(if (kind == "url") R.string.links_address else R.string.links_number)
-            target.setText(existing?.target.orEmpty())
-            target.setSingleLine()
+            target = sheet.field(if (kind == "url") R.string.links_address else R.string.links_number, existing?.target.orEmpty())
             target.inputType = if (kind == "url") android.text.InputType.TYPE_TEXT_VARIATION_URI
             else android.text.InputType.TYPE_CLASS_PHONE
-            box.addView(target)
         }
-        AlertDialog.Builder(context)
-            .setView(box)
-            .setPositiveButton(R.string.links_save) { _, _ ->
-                var addr = target?.text?.toString()?.trim().orEmpty()
-                if (kind == "url" && addr.isNotEmpty() && !addr.contains(":")) addr = "https://$addr"
-                var text = label.text.toString().trim()
-                if (text.isEmpty()) text = if (kind == "app" || kind == "shortcut") existing?.label.orEmpty() else addr
-                if (kind != "app" && kind != "shortcut" && addr.isEmpty()) return@setPositiveButton
-                if (text.isEmpty()) return@setPositiveButton
-                if (existing != null) {
-                    existing.label = text
-                    if (target != null) existing.target = addr
-                } else {
-                    item.links.add(LinkRow(kind, text, target = addr))
-                }
-                done()
+        sheet.buttons(context.getString(R.string.links_save), {
+            var addr = target?.text?.toString()?.trim().orEmpty()
+            if (kind == "url" && addr.isNotEmpty() && !addr.contains(":")) addr = "https://$addr"
+            var text = label.text.toString().trim()
+            if (text.isEmpty()) text = if (kind == "app" || kind == "shortcut") existing?.label.orEmpty() else addr
+            if (kind != "app" && kind != "shortcut" && addr.isEmpty()) return@buttons
+            if (text.isEmpty()) return@buttons
+            if (existing != null) {
+                existing.label = text
+                if (target != null) existing.target = addr
+            } else {
+                item.links.add(LinkRow(kind, text, target = addr))
             }
-            .setNegativeButton(R.string.grid_cancel, null)
-            .show()
+            done()
+        }, context.getString(R.string.grid_cancel))
+        sheet.show()
     }
 
     private fun startAddWidget(info: AppWidgetProviderInfo, page: Int, x: Int, y: Int) {

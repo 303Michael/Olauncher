@@ -18,33 +18,34 @@ import app.olauncher.helper.getColorFromAttr
 class SettingsKit(private val ctx: Context) {
     private val d = ctx.resources.displayMetrics.density
     private val typeface: Typeface = Fonts.typeface(Prefs(ctx))
-    private val night = ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    val night = ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
     val text = ctx.getColorFromAttr(R.attr.primaryColor)
-    private val muted = (text and 0x00FFFFFF) or 0xB3000000.toInt()
-    private val rowBg = if (night) 0xF2211F26.toInt() else 0xF2F3EDF2.toInt()
-    private val chipBg = (text and 0x00FFFFFF) or 0x33000000
-    private val outline = (text and 0x00FFFFFF) or 0x66000000
+    val muted = (text and 0x00FFFFFF) or 0xB3000000.toInt()
+    val rowBg = if (night) 0xF2211F26.toInt() else 0xF2F3EDF2.toInt()
+    val chipBg = (text and 0x00FFFFFF) or 0x33000000
+    val outline = (text and 0x00FFFFFF) or 0x66000000
     val accent = if (night) 0xFFFFB0C9.toInt() else 0xFF8E2D58.toInt()
-    private val accentC = if (night) 0xFF7B2949.toInt() else 0xFFFFD9E3.toInt()
-    private val onAccentC = if (night) 0xFFFFD9E3.toInt() else 0xFF5E1133.toInt()
-    private val onAccent = if (night) 0xFF5E1133.toInt() else 0xFFFFFFFF.toInt()
+    val accentC = if (night) 0xFF7B2949.toInt() else 0xFFFFD9E3.toInt()
+    val onAccentC = if (night) 0xFFFFD9E3.toInt() else 0xFF5E1133.toInt()
+    val danger = if (night) 0xFFFFB4AB.toInt() else 0xFFBA1A1A.toInt()
+    val onAccent = if (night) 0xFF5E1133.toInt() else 0xFFFFFFFF.toInt()
 
     fun dp(v: Int) = (v * d).toInt()
 
-    private fun tv(size: Float, color: Int, bold: Boolean = false) = TextView(ctx).apply {
+    fun tv(size: Float, color: Int, bold: Boolean = false) = TextView(ctx).apply {
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, size)
         setTextColor(color)
         typeface = if (bold) Typeface.create(this@SettingsKit.typeface, Typeface.BOLD) else this@SettingsKit.typeface
     }
 
-    private fun shape(color: Int, r: FloatArray, stroke: Int = 0) = GradientDrawable().apply {
+    fun shape(color: Int, r: FloatArray, stroke: Int = 0) = GradientDrawable().apply {
         setColor(color)
         cornerRadii = r
         if (stroke != 0) setStroke(dp(1), stroke)
     }
 
-    private fun radii(top: Float, bottom: Float) =
+    fun radii(top: Float, bottom: Float) =
         floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom).map { it * d }.toFloatArray()
 
     fun sectionLabel(t: String): View = tv(14f, accent, true).apply {

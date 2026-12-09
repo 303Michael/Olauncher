@@ -187,4 +187,12 @@ This widget has no preview.</string>
     <string name="seg_strip_lift">On lift</string>
     <string name="seg_strip_touch">On touch</string>
     <string name="swipe_off_hint">off, long press to turn on</string>
+    <string name="sheet_add">Add</string>
+    <string name="sheet_page">This page</string>
+    <string name="sheet_go">Go to</string>
+    <string name="sheet_look">Look</string>
+    <string name="links_text_size_title">Text size</string>
+    <string name="links_line_height_title">Line height (%)</string>
+    <string name="links_padding_title">Padding</string>
+    <string name="links_align_title">Alignment</string>
 </resources>

@@ -129,6 +129,19 @@
         <item name="android:textStyle">bold</item>
     </style>
 
+    <!-- Bottom sheets (menus, pickers, editors) -->
+    <style name="OlSheet" parent="Theme.AppCompat.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/OlSheetAnimation</item>
+    </style>
+
+    <style name="OlSheetAnimation" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@anim/sheet_enter</item>
+        <item name="android:windowExitAnimation">@anim/sheet_exit</item>
+    </style>
+
     <!-- Alert dialogs: the window only; content comes from layout/dialog_base.xml -->
     <style name="OlAlertDialog" parent="ThemeOverlay.AppCompat.Dialog.Alert">
         <item name="android:windowBackground">@drawable/bg_dialog</item>
