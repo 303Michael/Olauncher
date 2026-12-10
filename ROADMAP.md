@@ -22,6 +22,10 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Settings regrouped into Home / App list / Appearance / Gestures & backup
 - Material 3 settings screen; bottom sheets for every menu, picker and prompt
 - Hold menus on the app list and on home/dock icons: the app's own shortcuts, rename, widgets, app info, remove, uninstall
+- Widget picker with live previews, grouped by app, with a Work tab; Nova-style hold menu on widgets (resize, app info); undo after removing a widget
+- Floating remove target; resize and placement cards at the bottom
+- Accent color picker, including colors from the wallpaper; home and app list text colors separate from the light/dark menu theme
+- Wallpaper row (opens the phone's wallpaper apps); new shortcuts ask: home, app list or both
 
 ## Earlier plan
 - New grid home (pages, dock, widgets): see the plan; app list stays swipe-up plus a persistent edge strip
@@ -31,6 +35,7 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 
 ## Nova-style features (agreed to add; suggested order top to bottom)
 - Folders on the grid home
+- Padding, like Nova: per widget (in its hold menu) and margins for the whole home grid
 - Swipe gestures on icons (e.g. swipe up for a second action)
 - Custom icon per item (from an icon pack or an image)
 - Notification badges on icons (needs notification access, a privacy cost)
@@ -43,6 +48,7 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Extended search: the search box also finds contacts, app shortcuts and web results (contacts need a permission)
 
 ## Possible features
+- Widget stack: one widget space holding several widgets that you swipe through (its swipe must not fight the home page swipe)
 - Daily wallpaper (removed with the Olauncher cleanup; could come back as its own feature; INTERNET permission was dropped, add it back then)
 - Status bar auto-hide: with the status bar setting on, fade it out a set number of seconds after returning to the home screen (experiment; unsure how well it behaves)
 - Custom font file (.ttf/.otf) import
