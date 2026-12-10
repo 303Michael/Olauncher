@@ -41,10 +41,11 @@ data class LinkRow(
 data class GridItem(
     val type: String, // "app", "shortcut", "widget" or "links"
     var page: Int = 0,
-    var x: Int = 0,
-    var y: Int = 0,
-    var sx: Int = 1,
-    var sy: Int = 1,
+    // In cells; widgets can sit on half or quarter cells
+    var x: Float = 0f,
+    var y: Float = 0f,
+    var sx: Float = 1f,
+    var sy: Float = 1f,
     val pkg: String = "",
     val cls: String = "",
     val user: String = "",
@@ -57,8 +58,14 @@ data class GridItem(
     var lineHeight: Int = 100, // "links" type: row height as a percent of the text's natural height
     var pad: Int = 5, // "links" type: dp of padding around each row
 ) {
+    /** A widget of either kind, as opposed to an icon. */
+    val isWidget get() = type == "widget" || type == "links"
+
+    fun intersects(ox: Float, oy: Float, osx: Float, osy: Float) =
+        ox < x + sx && x < ox + osx && oy < y + sy && y < oy + osy
+
     fun toJson() = JSONObject().apply {
-        put("t", type); put("p", page); put("x", x); put("y", y); put("sx", sx); put("sy", sy)
+        put("t", type); put("p", page); put("x", x.toDouble()); put("y", y.toDouble()); put("sx", sx.toDouble()); put("sy", sy.toDouble())
         put("pkg", pkg); put("cls", cls); put("user", user); put("label", label)
         put("sid", shortcutId); put("wid", widgetId)
         if (type == "links") {
@@ -74,8 +81,8 @@ data class GridItem(
 
     companion object {
         fun fromJson(o: JSONObject) = GridItem(
-            type = o.optString("t"), page = o.optInt("p"), x = o.optInt("x"), y = o.optInt("y"),
-            sx = o.optInt("sx", 1), sy = o.optInt("sy", 1), pkg = o.optString("pkg"),
+            type = o.optString("t"), page = o.optInt("p"), x = o.optDouble("x", 0.0).toFloat(), y = o.optDouble("y", 0.0).toFloat(),
+            sx = o.optDouble("sx", 1.0).toFloat(), sy = o.optDouble("sy", 1.0).toFloat(), pkg = o.optString("pkg"),
             cls = o.optString("cls"), user = o.optString("user"), label = o.optString("label"),
             shortcutId = o.optString("sid"), widgetId = o.optInt("wid", -1),
             links = o.optJSONArray("links")?.let { a ->
@@ -84,7 +91,7 @@ data class GridItem(
             align = o.optInt("al", 0), textSp = o.optInt("tsp", 18), pad = o.optInt("pad", 5), lineHeight = o.optInt("lh", 100),
         )
 
-        fun fromApp(app: AppModel, page: Int = 0, x: Int = 0, y: Int = 0) = GridItem(
+        fun fromApp(app: AppModel, page: Int = 0, x: Float = 0f, y: Float = 0f) = GridItem(
             type = if (app is AppModel.PinnedShortcut) "shortcut" else "app",
             page = page, x = x, y = y, pkg = app.appPackage,
             cls = (app as? AppModel.App)?.activityClassName.orEmpty(),
@@ -154,33 +161,34 @@ class GridStore(private val prefs: Prefs) {
         prefs.gridLayout = root.toString()
     }
 
-    /** First free spot of size sx by sy on a page, trying (startX, startY) first. */
-    /** True if the sx x sy block at x,y on that page overlaps nothing except [ignore]. */
-    fun isFree(page: Int, x: Int, y: Int, sx: Int, sy: Int, ignore: GridItem?): Boolean {
-        if (x < 0 || y < 0 || x + sx > prefs.gridCols || y + sy > prefs.gridRows) return false
-        return items.none {
-            it !== ignore && it.page == page &&
-                x < it.x + it.sx && it.x < x + sx && y < it.y + it.sy && it.y < y + sy
+    private fun inGrid(x: Float, y: Float, sx: Float, sy: Float) =
+        x >= 0 && y >= 0 && x + sx <= prefs.gridCols && y + sy <= prefs.gridRows
+
+    /** True if [item] may be put on the sx x sy block at x,y: it overlaps nothing, or only what it is allowed to. */
+    fun canPlace(item: GridItem, page: Int, x: Float, y: Float, sx: Float, sy: Float): Boolean =
+        inGrid(x, y, sx, sy) && items.none {
+            it !== item && it.page == page && it.intersects(x, y, sx, sy) &&
+                !(prefs.widgetOverlap && (item.isWidget || it.isWidget))
         }
+
+    /** Whether anything shares part of [item]'s space. */
+    fun overlapsAny(item: GridItem) =
+        items.any { it !== item && it.page == item.page && it.intersects(item.x, item.y, item.sx, item.sy) }
+
+    /** Later items are drawn on top. */
+    fun restack(item: GridItem, front: Boolean) {
+        if (!items.remove(item)) return
+        if (front) items.add(item) else items.add(0, item)
+        save()
     }
 
-    fun findFree(page: Int, sx: Int, sy: Int, startX: Int, startY: Int): IntArray? {
-        val cols = prefs.gridCols
-        val rows = prefs.gridRows
-        if (sx > cols || sy > rows) return null
-        val taken = Array(rows) { BooleanArray(cols) }
-        for (it in items) {
-            if (it.page != page) continue
-            for (yy in it.y until minOf(rows, it.y + it.sy))
-                for (xx in it.x until minOf(cols, it.x + it.sx)) taken[yy][xx] = true
-        }
-        fun fits(x: Int, y: Int): Boolean {
-            if (x + sx > cols || y + sy > rows) return false
-            for (yy in y until y + sy) for (xx in x until x + sx) if (taken[yy][xx]) return false
-            return true
-        }
-        if (fits(startX, startY)) return intArrayOf(startX, startY)
-        for (y in 0 until rows) for (x in 0 until cols) if (fits(x, y)) return intArrayOf(x, y)
+    /** First empty whole-cell spot of size sx by sy on a page, trying (startX, startY) first. */
+    fun findFree(page: Int, sx: Float, sy: Float, startX: Float, startY: Float): FloatArray? {
+        fun free(x: Float, y: Float) =
+            inGrid(x, y, sx, sy) && items.none { it.page == page && it.intersects(x, y, sx, sy) }
+        if (free(startX, startY)) return floatArrayOf(startX, startY)
+        for (y in 0 until prefs.gridRows) for (x in 0 until prefs.gridCols)
+            if (free(x.toFloat(), y.toFloat())) return floatArrayOf(x.toFloat(), y.toFloat())
         return null
     }
 }

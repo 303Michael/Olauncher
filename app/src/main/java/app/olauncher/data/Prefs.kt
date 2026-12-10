@@ -243,6 +243,16 @@ class Prefs(context: Context) {
         get() = prefs.getInt("SUGGESTED_SHOWN", 5)
         set(value) = prefs.edit { putInt("SUGGESTED_SHOWN", value).apply() }
 
+    /** How many snap steps a grid cell has for widgets: 1, 2 or 4. Icons stay on whole cells. */
+    var widgetSnap: Int
+        get() = prefs.getInt("WIDGET_SNAP", 2)
+        set(value) = prefs.edit { putInt("WIDGET_SNAP", value).apply() }
+
+    /** Widgets may overlap each other and icons. */
+    var widgetOverlap: Boolean
+        get() = prefs.getBoolean("WIDGET_OVERLAP", true)
+        set(value) = prefs.edit { putBoolean("WIDGET_OVERLAP", value).apply() }
+
     var appSearch: Boolean
         get() = prefs.getBoolean(APP_SEARCH, true)
         set(value) = prefs.edit { putBoolean(APP_SEARCH, value).apply() }

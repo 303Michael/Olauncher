@@ -26,6 +26,8 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Floating remove target; resize and placement cards at the bottom
 - Accent color picker, including colors from the wallpaper; home and app list text colors separate from the light/dark menu theme
 - Wallpaper row (opens the phone's wallpaper apps); new shortcuts ask: home, app list or both
+- Widgets snap to full, half or quarter cells and can overlap, with Bring to front / Send to back
+- Favorites and suggested apps head the app list (up to 10 of each; suggestions come from a launch log kept on the phone)
 
 ## Earlier plan
 - New grid home (pages, dock, widgets): see the plan; app list stays swipe-up plus a persistent edge strip
@@ -39,13 +41,15 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Swipe gestures on icons (e.g. swipe up for a second action)
 - Custom icon per item (from an icon pack or an image)
 - Notification badges on icons (needs notification access, a privacy cost)
-- Finer widget placement (half/quarter-cell snapping) and widget/icon overlap with Bring to front / Send to back
 - Not planned: a different grid size per page
 
 ## Other-launcher ideas (agreed to add; Niagara, Lawnchair, Pro Launcher)
-- Favorites: a short pinned row of 4-6 apps above A in the app list (suggested first)
-- Suggested apps: apps you usually open at this time of day (needs usage-stats permission)
 - Extended search: the search box also finds contacts, app shortcuts and web results (contacts need a permission)
+
+## Under discussion (not to be built yet)
+- Swipe up opens the app list without lifting the finger, and the same finger keeps going. Ideas: no visible
+  scrubber; right side of the screen scrubs, left side scrolls; draggable divider with a preview, tap width
+  folded into it; mirrored for left-handed use; scrubbing relative to where the finger already is.
 
 ## Possible features
 - Widget stack: one widget space holding several widgets that you swipe through (its swipe must not fight the home page swipe)

@@ -120,6 +120,7 @@ class GridHome(
     private var dragFromDock = false
 
     private fun startDrag(item: GridItem, view: View, fromDock: Boolean = false) {
+        if (dragItem != null) return // a widget and what lies under it can both time the same hold
         if (placing() || dragItem != null || view.width == 0 || view.height == 0) return
         dragItem = item
         dragView = view
@@ -192,17 +193,21 @@ class GridHome(
 
     private fun dockHasRoom() = dragFromDock || store.dock.size < prefs.dockSlots
 
+    private fun step(item: GridItem) = if (item.isWidget) 1f / prefs.widgetSnap else 1f
+
+    private fun snap(value: Float, step: Float) = Math.round(value / step) * step
+
     // Page, column, row the dragged item would drop into, or null when not valid
-    private fun dragTarget(): IntArray? {
+    private fun dragTarget(): FloatArray? {
         val item = dragItem ?: return null
         val pv = pages[pager.currentItem] ?: return null
         val a = IntArray(2); val b = IntArray(2)
         pv.getLocationOnScreen(a); getLocationOnScreen(b)
         val fx = lastX + b[0] - a[0]
         val fy = lastY + b[1] - a[1]
-        val cx = Math.round(fx / pv.cellW() - item.sx / 2f).coerceIn(0, prefs.gridCols - item.sx)
-        val cy = Math.round(fy / pv.cellH() - item.sy / 2f).coerceIn(0, prefs.gridRows - item.sy)
-        return intArrayOf(pager.currentItem, cx, cy)
+        val cx = snap(fx / pv.cellW() - item.sx / 2f, step(item)).coerceIn(0f, prefs.gridCols - item.sx)
+        val cy = snap(fy / pv.cellH() - item.sy / 2f, step(item)).coerceIn(0f, prefs.gridRows - item.sy)
+        return floatArrayOf(pager.currentItem.toFloat(), cx, cy)
     }
 
     private fun moveDrag() {
@@ -236,7 +241,7 @@ class GridHome(
             h.layoutParams = lp
             h.translationX = a[0] - b[0] + t[1] * pv.cellW()
             h.translationY = a[1] - b[1] + t[2] * pv.cellH()
-            h.setBackgroundColor(if (store.isFree(t[0], t[1], t[2], item.sx, item.sy, item)) 0x55FFFFFF else 0x55FF4040)
+            h.setBackgroundColor(if (store.canPlace(item, t[0].toInt(), t[1], t[2], item.sx, item.sy)) 0x55FFFFFF else 0x55FF4040)
             h.visibility = View.VISIBLE
         }
         if (overRemove() != removeBar.isSelected) {
@@ -276,9 +281,12 @@ class GridHome(
                 }
             } else {
                 val t = dragTarget()
-                if (t != null && store.isFree(t[0], t[1], t[2], item.sx, item.sy, item)) {
-                    item.page = t[0]; item.x = t[1]; item.y = t[2]
-                    if (dragFromDock) { store.dock.remove(item); store.items.add(item) }
+                if (t != null && store.canPlace(item, t[0].toInt(), t[1], t[2], item.sx, item.sy)) {
+                    item.page = t[0].toInt(); item.x = t[1]; item.y = t[2]
+                    if (dragFromDock) store.dock.remove(item)
+                    // What was just dropped goes on top
+                    store.items.remove(item)
+                    store.items.add(item)
                     store.save()
                 }
             }
@@ -424,17 +432,18 @@ class GridHome(
         val item = rzItem ?: return
         val pv = pages[item.page] ?: return
         val (a, b) = rzOrigin() ?: return
-        val cx = Math.round((lastX + b[0] - a[0]) / pv.cellW())
-        val cy = Math.round((lastY + b[1] - a[1]) / pv.cellH())
+        val cx = snap((lastX + b[0] - a[0]) / pv.cellW(), step(item))
+        val cy = snap((lastY + b[1] - a[1]) / pv.cellH(), step(item))
         var l = item.x; var t = item.y
         var r = item.x + item.sx; var bt = item.y + item.sy
+        // Never smaller than one cell
         when (rzActive) {
-            0 -> l = cx.coerceIn(0, r - 1)
-            1 -> t = cy.coerceIn(0, bt - 1)
-            2 -> r = cx.coerceIn(l + 1, prefs.gridCols)
-            3 -> bt = cy.coerceIn(t + 1, prefs.gridRows)
+            0 -> l = cx.coerceIn(0f, max(0f, r - 1))
+            1 -> t = cy.coerceIn(0f, max(0f, bt - 1))
+            2 -> r = cx.coerceIn(minOf(l + 1, prefs.gridCols.toFloat()), prefs.gridCols.toFloat())
+            3 -> bt = cy.coerceIn(minOf(t + 1, prefs.gridRows.toFloat()), prefs.gridRows.toFloat())
         }
-        if (store.isFree(item.page, l, t, r - l, bt - t, item)) {
+        if (store.canPlace(item, item.page, l, t, r - l, bt - t)) {
             item.x = l; item.y = t; item.sx = r - l; item.sy = bt - t
             rzLayout()
         }
@@ -483,6 +492,10 @@ class GridHome(
         awm.getAppWidgetInfo(item.widgetId)?.let { info ->
             row(R.string.menu_app_info, R.drawable.ic_info) { openAppInfo(context, info.profile, info.provider.packageName) }
         }
+        if (store.overlapsAny(item)) {
+            row(R.string.bring_front, R.drawable.ic_to_front) { restack(item, true) }
+            row(R.string.send_back, R.drawable.ic_to_back) { restack(item, false) }
+        }
         val w = dp(220)
         list.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
         val loc = IntArray(2)
@@ -498,15 +511,22 @@ class GridHome(
         }
     }
 
+    private fun restack(item: GridItem, front: Boolean) {
+        store.restack(item, front)
+        redraw()
+    }
+
     // ---- removing a widget, with a way back ----
 
     private var removed: GridItem? = null
+    private var removedAt = 0
     private var undoBar: View? = null
     private val forget = Runnable { commitRemoval() }
 
     // The widget's id is only released once undo is gone: releasing it can't be reversed
     private fun removeWithUndo(item: GridItem) {
         commitRemoval()
+        removedAt = store.items.indexOf(item).coerceAtLeast(0)
         store.items.remove(item)
         store.dock.remove(item)
         store.save()
@@ -547,7 +567,7 @@ class GridHome(
     private fun undoRemoval() {
         val item = removed ?: return
         // Back where it was, or the nearest free spot if something has moved in
-        val spot = if (store.isFree(item.page, item.x, item.y, item.sx, item.sy, item)) intArrayOf(item.x, item.y)
+        val spot = if (store.canPlace(item, item.page, item.x, item.y, item.sx, item.sy)) floatArrayOf(item.x, item.y)
         else store.findFree(item.page, item.sx, item.sy, item.x, item.y)
         if (spot == null) {
             Toast.makeText(context, R.string.grid_no_room, Toast.LENGTH_SHORT).show()
@@ -555,7 +575,7 @@ class GridHome(
         }
         clearUndo()
         item.x = spot[0]; item.y = spot[1]
-        store.items.add(item)
+        store.items.add(removedAt.coerceAtMost(store.items.size), item)
         store.save()
         redraw()
     }
@@ -626,7 +646,7 @@ class GridHome(
         val app = viewModel.placeApp
         val widget = viewModel.placeWidget
         if (app != null) {
-            val spot = store.findFree(page, 1, 1, cx, cy)
+            val spot = store.findFree(page, 1f, 1f, cx.toFloat(), cy.toFloat())
             if (spot == null) {
                 Toast.makeText(context, R.string.grid_no_room, Toast.LENGTH_SHORT).show()
                 return
@@ -948,22 +968,18 @@ class GridHome(
             return widgetLongPressFired
         }
 
+        // The widget under the finger, unless something else is drawn over it there
         private fun widgetItemAt(x: Float, y: Float): GridItem? {
-            for (i in 0 until childCount) {
+            for (i in childCount - 1 downTo 0) {
                 val c = getChildAt(i)
-                if (c is AppWidgetHostView && x >= c.left && x <= c.right && y >= c.top && y <= c.bottom)
-                    return c.tag as? GridItem
+                val item = c.tag as? GridItem ?: continue
+                if (x >= c.left && x < c.right && y >= c.top && y < c.bottom)
+                    return if (c is AppWidgetHostView) item else null
             }
             return null
         }
 
-        fun widgetAt(x: Float, y: Float): Boolean {
-            for (i in 0 until childCount) {
-                val c = getChildAt(i)
-                if (c is AppWidgetHostView && x >= c.left && x <= c.right && y >= c.top && y <= c.bottom) return true
-            }
-            return false
-        }
+        fun widgetAt(x: Float, y: Float) = widgetItemAt(x, y) != null
 
         fun render() {
             removeAllViews()
@@ -1292,9 +1308,9 @@ class GridHome(
     // ---- text links widget ----
 
     private fun addLinksWidget(page: Int, x: Int, y: Int) {
-        val sx = minOf(3, prefs.gridCols)
-        val sy = minOf(2, prefs.gridRows)
-        val spot = store.findFree(page, sx, sy, x, y)
+        val sx = minOf(3, prefs.gridCols).toFloat()
+        val sy = minOf(2, prefs.gridRows).toFloat()
+        val spot = store.findFree(page, sx, sy, x.toFloat(), y.toFloat())
         if (spot == null) {
             Toast.makeText(context, R.string.grid_no_room, Toast.LENGTH_SHORT).show()
             return
@@ -1329,6 +1345,10 @@ class GridHome(
             listOf(
                 MenuItem(context.getString(R.string.links_edit)) { showLinksEditor(item) },
                 MenuItem(context.getString(R.string.grid_resize)) { startResize(item) },
+            ),
+            if (!store.overlapsAny(item)) emptyList() else listOf(
+                MenuItem(context.getString(R.string.bring_front)) { restack(item, true) },
+                MenuItem(context.getString(R.string.send_back)) { restack(item, false) },
             ),
         )
         sheet.show()
@@ -1477,9 +1497,9 @@ class GridHome(
         val page = pages[pendingCell[0]]
         val cw = page?.cellW()?.takeIf { it > 0 } ?: (resources.displayMetrics.widthPixels / prefs.gridCols.toFloat())
         val ch = page?.cellH()?.takeIf { it > 0 } ?: (resources.displayMetrics.heightPixels * 0.7f / prefs.gridRows)
-        val sx = ceil(info.minWidth / cw).toInt().coerceIn(1, prefs.gridCols)
-        val sy = ceil(info.minHeight / ch).toInt().coerceIn(1, prefs.gridRows)
-        val spot = store.findFree(pendingCell[0], sx, sy, pendingCell[1], pendingCell[2])
+        val sx = ceil(info.minWidth / cw).coerceIn(1f, prefs.gridCols.toFloat())
+        val sy = ceil(info.minHeight / ch).coerceIn(1f, prefs.gridRows.toFloat())
+        val spot = store.findFree(pendingCell[0], sx, sy, pendingCell[1].toFloat(), pendingCell[2].toFloat())
         if (spot == null) {
             host.deleteAppWidgetId(pendingId)
             Toast.makeText(context, R.string.grid_no_room, Toast.LENGTH_SHORT).show()

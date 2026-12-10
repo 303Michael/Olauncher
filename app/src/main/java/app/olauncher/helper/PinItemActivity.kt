@@ -53,7 +53,7 @@ class PinItemActivity : AppCompatActivity() {
         val prefs = Prefs(this)
         val store = GridStore(prefs)
         for (page in 0 until prefs.homePages) {
-            val spot = store.findFree(page, 1, 1, 0, 0) ?: continue
+            val spot = store.findFree(page, 1f, 1f, 0f, 0f) ?: continue
             store.items.add(
                 GridItem(
                     type = "shortcut", page = page, x = spot[0], y = spot[1],
@@ -84,9 +84,9 @@ class PinItemActivity : AppCompatActivity() {
         val sy = kotlin.math.ceil(info.minHeight / ch).toInt().coerceIn(1, prefs.gridRows)
         val store = GridStore(prefs)
         var page = -1
-        var spot: IntArray? = null
+        var spot: FloatArray? = null
         for (p in 0 until prefs.homePages) {
-            spot = store.findFree(p, sx, sy, 0, 0)
+            spot = store.findFree(p, sx.toFloat(), sy.toFloat(), 0f, 0f)
             if (spot != null) { page = p; break }
         }
         if (spot == null) {
@@ -108,7 +108,7 @@ class PinItemActivity : AppCompatActivity() {
         }
         store.items.add(
             GridItem(
-                type = "widget", page = page, x = spot[0], y = spot[1], sx = sx, sy = sy,
+                type = "widget", page = page, x = spot[0], y = spot[1], sx = sx.toFloat(), sy = sy.toFloat(),
                 pkg = info.provider.packageName, widgetId = id,
             )
         )

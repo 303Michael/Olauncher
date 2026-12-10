@@ -139,6 +139,11 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         val home = ArrayList<View>()
         home += kit.stepperRow(s(R.string.grid_columns), { prefs.gridCols }, { prefs.gridCols = it }, 3, 9, 1)
         home += kit.stepperRow(s(R.string.grid_rows), { prefs.gridRows }, { prefs.gridRows = it }, 3, 12, 1)
+        home += kit.segmentedRow(
+            s(R.string.widget_snap), listOf(s(R.string.snap_full), s(R.string.snap_half), s(R.string.snap_quarter)),
+            { listOf(1, 2, 4).indexOf(prefs.widgetSnap).coerceAtLeast(0) }, { prefs.widgetSnap = listOf(1, 2, 4)[it] },
+        )
+        home += kit.switchRow(s(R.string.widget_overlap), null, { prefs.widgetOverlap }, { prefs.widgetOverlap = it })
         home += kit.stepperRow(s(R.string.grid_icon_size), { prefs.gridIconDp }, { prefs.gridIconDp = it }, 32, 80, 4)
         home += kit.switchRow(s(R.string.grid_labels), null, { prefs.gridLabels }, { prefs.gridLabels = it })
         home += kit.switchRow(s(R.string.dock_enabled), null, { prefs.dockEnabled }, {

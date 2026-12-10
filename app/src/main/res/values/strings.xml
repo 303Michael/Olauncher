@@ -220,4 +220,11 @@
     <string name="favorites_full">Favorites is full (%d). Raise the number in Settings.</string>
     <string name="favorites_shown">Favorites shown</string>
     <string name="suggested_shown">Suggested apps shown</string>
+    <string name="bring_front">Bring to front</string>
+    <string name="send_back">Send to back</string>
+    <string name="widget_snap">Widget snapping</string>
+    <string name="snap_full">Full cell</string>
+    <string name="snap_half">Half</string>
+    <string name="snap_quarter">Quarter</string>
+    <string name="widget_overlap">Widgets can overlap</string>
 </resources>
