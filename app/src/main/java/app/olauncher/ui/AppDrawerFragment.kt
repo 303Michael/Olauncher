@@ -57,6 +57,7 @@ class AppDrawerFragment : BaseFragment() {
     private val viewModel: MainViewModel by activityViewModels()
     private var pendingLetter: String? = null
     private var animateIn = false
+    private var keepTop = false // rows added above a list that was at the top should show, not hide above it
     private var openAnimator: android.animation.Animator? = null
     private var _binding: FragmentAppDrawerBinding? = null
     private val binding get() = _binding!!
@@ -493,6 +494,10 @@ class AppDrawerFragment : BaseFragment() {
         adapter.onListChanged = {
             // The list can finish committing after the drawer was closed
             _binding?.let { b ->
+                if (keepTop) {
+                    keepTop = false
+                    linearLayoutManager.scrollToPositionWithOffset(0, 0)
+                }
                 val positions = adapter.letterPositions()
                 b.waveSideBar.letters = positions.keys.toList()
                 b.waveSideBar.visibility = if (positions.isEmpty()) View.GONE else View.VISIBLE
@@ -566,6 +571,7 @@ class AppDrawerFragment : BaseFragment() {
             }
         }
 
+        keepTop = binding.recyclerView.childCount > 0 && !binding.recyclerView.canScrollVertically(-1)
         adapter.setAppList(combined)
         adapter.filter.filter(binding.search.query)
     }
