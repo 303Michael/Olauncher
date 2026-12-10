@@ -11,8 +11,6 @@
     <string name="black">Black</string>
     <string name="white">White</string>
     <string name="wallpaper">Wallpaper</string>
-    <string name="keep_current">Keep current</string>
-    <string name="theme_wallpaper_message">Keep your current wallpaper, or switch to a plain one that matches the new theme?</string>
     <string name="change_default_launcher">Change default launcher</string>
     <string name="left">Left</string>
     <string name="right">Right</string>
@@ -78,10 +76,8 @@
     <string name="grid_page_delete">Delete this page</string>
     <string name="grid_page_delete_confirm">Delete this page and everything on it?</string>
     <string name="grid_page_max">At most 6 pages</string>
-    <string name="grid_resize_hint">Drag the handles to resize</string>
     <string name="grid_done">Done</string>
     <string name="grid_widgets">Widgets</string>
-    <string name="grid_place_app">Tap a spot to place %1$s</string>
     <string name="grid_cancel">Cancel</string>
     <string name="grid_to_dock">Dock</string>
     <string name="grid_no_widgets">This app has no widgets</string>
@@ -199,4 +195,25 @@
         <item quantity="other">%d widgets</item>
     </plurals>
     <string name="wallpaper_unavailable">No wallpaper picker found</string>
+    <string name="release_to_remove">Release to remove</string>
+    <string name="resize_title">Resize widget</string>
+    <string name="resize_note">Drag the dots. The widget snaps to the grid.</string>
+    <string name="widget_resize">Resize</string>
+    <string name="widget_removed">Widget removed</string>
+    <string name="undo">Undo</string>
+    <string name="place_title">Place %s</string>
+    <string name="place_note">Tap an empty spot. Swipe to change pages.</string>
+    <string name="accent_color">Accent color</string>
+    <string name="accent_sample">Selected tab</string>
+    <string name="accent_wallpaper">Match wallpaper</string>
+    <string name="accent_opposite">Contrast with wallpaper</string>
+    <string name="accent_custom">Custom hue</string>
+    <string name="home_text_color">Home text color</string>
+    <string name="list_text_color">App list text color</string>
+    <string name="auto">Auto</string>
+    <string name="shortcut_to_home">Home screen</string>
+    <string name="shortcut_to_list">App list</string>
+    <string name="shortcut_to_both">Both</string>
+    <string name="shortcut_added_both">Added to home and app list</string>
+    <string name="shortcut_no_room">No room on home. Find it in the app list.</string>
 </resources>

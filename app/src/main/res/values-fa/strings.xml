@@ -10,8 +10,6 @@
     <string name="black">سیاه</string>
     <string name="white">سفید</string>
     <string name="wallpaper">تصویر زمینه</string>
-    <string name="keep_current">حفظ فعلی</string>
-    <string name="theme_wallpaper_message">تصویر زمینهٔ فعلی‌تان حفظ شود یا به یک تصویر ساده متناسب با تم جدید تغییر یابد؟</string>
     <string name="change_default_launcher">تغییر لانچر پیش‌فرض</string>
     <string name="left">چپ</string>
     <string name="right">راست</string>

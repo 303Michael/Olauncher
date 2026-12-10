@@ -1,7 +1,6 @@
 package app.olauncher.helper
 
 import android.annotation.SuppressLint
-import android.app.WallpaperManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -19,7 +18,6 @@ import android.widget.Toast
 import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
 import androidx.annotation.RequiresApi
-import androidx.core.graphics.createBitmap
 import app.olauncher.BuildConfig
 import app.olauncher.R
 import app.olauncher.data.AppModel
@@ -148,7 +146,7 @@ private suspend fun getPinnedShortcuts(
                         )
                         // With the grid home, shortcuts already placed on the home screen stay out of the app list
                         val onGrid = gridPlaced.any { it.first == shortcut.`package` && it.second == shortcut.id }
-                        if (shortcut.isPinned && !onGrid && pinnedShortcuts.none { it.identity == identity }) {
+                        if (shortcut.isPinned && (!onGrid || identity in prefs.shortcutsInList) && pinnedShortcuts.none { it.identity == identity }) {
                             val label = prefs.getAppRenameLabel(identity)
                                 .ifBlank { prefs.getAppRenameLabel(shortcut.id) }
                                 .takeIf { it.isNotBlank() }
@@ -288,22 +286,6 @@ fun openWallpaperPicker(context: Context) {
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), context.getString(R.string.wallpaper)))
     } catch (_: Exception) {
         context.showToast(context.getString(R.string.wallpaper_unavailable))
-    }
-}
-
-fun setPlainWallpaper(context: Context, color: Int) {
-    try {
-        val bitmap = createBitmap(1000, 2000)
-        bitmap.eraseColor(context.getColor(color))
-        val manager = WallpaperManager.getInstance(context)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            manager.setBitmap(bitmap, null, false, WallpaperManager.FLAG_SYSTEM)
-            manager.setBitmap(bitmap, null, false, WallpaperManager.FLAG_LOCK)
-        } else
-            manager.setBitmap(bitmap)
-        bitmap.recycle()
-    } catch (e: Exception) {
-        e.printStackTrace()
     }
 }
 

@@ -102,6 +102,10 @@ class GridStore(private val prefs: Prefs) {
     val items = mutableListOf<GridItem>()
     val dock = mutableListOf<GridItem>()
 
+    /** The saved layout could not be read, so an empty [items] says nothing about what is on the home. */
+    var unreadable = false
+        private set
+
     init {
         load()
     }
@@ -113,6 +117,7 @@ class GridStore(private val prefs: Prefs) {
     }
 
     private fun load() {
+        unreadable = false
         val raw = prefs.gridLayout
         if (raw.isBlank()) {
             // First run: start the dock from the classic home apps
@@ -138,6 +143,7 @@ class GridStore(private val prefs: Prefs) {
             for (i in 0 until d.length()) dock.add(GridItem.fromJson(d.getJSONObject(i)))
         } catch (_: Exception) {
             items.clear(); dock.clear()
+            unreadable = true
         }
     }
 

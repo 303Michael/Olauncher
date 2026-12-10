@@ -1,7 +1,6 @@
 package app.olauncher.ui
 
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -26,7 +25,6 @@ import app.olauncher.helper.hideStatusBar
 import app.olauncher.helper.isTablet
 import app.olauncher.helper.openAppInfo
 import app.olauncher.helper.openWallpaperPicker
-import app.olauncher.helper.setPlainWallpaper
 import app.olauncher.helper.showStatusBar
 import app.olauncher.helper.showToast
 
@@ -121,6 +119,11 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         binding.scrollView.post { update() }
     }
 
+    override fun onResume() {
+        super.onResume()
+        Palette.barIcons(requireActivity().window, !SettingsKit(requireContext()).night)
+    }
+
     // ---- the rows ----
 
     private fun buildSettings() {
@@ -149,6 +152,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             prefs.showStatusBar = it
             applyStatusBar()
         })
+        home += kit.segmentedRow(s(R.string.home_text_color), listOf(s(R.string.white), s(R.string.black), s(R.string.auto)), { prefs.homeTextColor }, { prefs.homeTextColor = it })
         kit.group(binding.sectionHome, home)
 
         // App list
@@ -169,6 +173,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             listOf(s(R.string.drawer_text_only), s(R.string.drawer_icon_and_text), s(R.string.drawer_icon_only)),
             { prefs.drawerDisplay.coerceIn(0, 2) }, { prefs.drawerDisplay = it },
         )
+        list += kit.segmentedRow(s(R.string.list_text_color), listOf(s(R.string.white), s(R.string.black), s(R.string.auto)), { prefs.listTextColor }, { prefs.listTextColor = it })
         list += kit.switchRow(s(R.string.app_search_setting), null, { prefs.appSearch }, { prefs.appSearch = it })
         list += kit.switchRow(s(R.string.auto_show_keyboard), null, { prefs.autoShowKeyboard }, { toggleKeyboardText() })
         list += kit.stepperRow(s(R.string.tap_area_width), { prefs.tapMinWidthDp }, {
@@ -186,6 +191,9 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             listOf(s(R.string.light), s(R.string.dark), s(R.string.system_default)),
             { themes.indexOf(prefs.appTheme).coerceAtLeast(0) }, { updateTheme(themes[it]) },
         )
+        look += kit.colorRow(s(R.string.accent_color), kit.accent) {
+            AccentPicker.show(ctx, prefs) { requireActivity().recreate() }
+        }
         look += kit.actionRow(s(R.string.wallpaper)) { openWallpaperPicker(ctx) }
         look += kit.chevronRow(s(R.string.icon_pack), {
             AppIcons.installedPacks(ctx)[prefs.iconPack] ?: s(R.string.icon_pack_system)
@@ -358,38 +366,12 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
 
     private fun updateTheme(appTheme: Int) {
         if (AppCompatDelegate.getDefaultNightMode() == appTheme) return
-        if (prefs.dailyWallpaper) applyTheme(appTheme)
-        else showThemeWallpaperDialog(appTheme)
+        applyTheme(appTheme)
     }
 
     private fun applyTheme(appTheme: Int) {
         prefs.appTheme = appTheme
         setAppTheme(appTheme)
-    }
-
-    // Daily wallpaper off: keep the user's own wallpaper, or switch to a plain one matching the theme.
-    // Closing the sheet (back or a tap outside) cancels the theme change.
-    private fun showThemeWallpaperDialog(appTheme: Int) {
-        val dark = when (appTheme) {
-            AppCompatDelegate.MODE_NIGHT_YES -> true
-            AppCompatDelegate.MODE_NIGHT_NO -> false
-            else -> Resources.getSystem().configuration.uiMode and
-                    Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        }
-        val color = if (dark) android.R.color.black else android.R.color.white
-        val sheet = Sheet(requireContext())
-        sheet.title(getString(R.string.wallpaper))
-        sheet.message(getString(R.string.theme_wallpaper_message))
-        sheet.buttons(
-            getString(if (dark) R.string.black else R.string.white),
-            {
-                setPlainWallpaper(requireContext(), color)
-                applyTheme(appTheme)
-            },
-            getString(R.string.keep_current),
-            { applyTheme(appTheme) },
-        )
-        sheet.show()
     }
 
     private fun setAppTheme(theme: Int) {

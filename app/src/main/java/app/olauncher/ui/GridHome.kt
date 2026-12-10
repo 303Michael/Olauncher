@@ -1,5 +1,10 @@
 package app.olauncher.ui
 
+import app.olauncher.data.shortcutIdentity
+import android.widget.PopupWindow
+import android.os.Build
+import android.graphics.drawable.ColorDrawable
+import android.graphics.Color
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
@@ -69,6 +74,10 @@ class GridHome(
     private val awm = AppWidgetManager.getInstance(context)
     private val density = resources.displayMetrics.density
     private val textColor = context.getColorFromAttr(R.attr.primaryColor)
+    private val kit = SettingsKit(context)
+    private val surface = Palette.sheetColor(kit.night)
+    private var barTop = 0
+    private var barBottom = 0
     private val pages = HashMap<Int, PageView>()
     private val pager = ViewPager2(context)
     private val dots = TextView(context)
@@ -126,24 +135,36 @@ class GridHome(
         }
         addView(ghost, LayoutParams(view.width, view.height))
         highlight = View(context).also { addView(it, LayoutParams(1, 1)) }
-        removeBar.setText(R.string.grid_remove)
-        removeBar.gravity = Gravity.CENTER
-        removeBar.setTextColor(0xFFFFFFFF.toInt())
-        removeBar.setBackgroundColor(0xE6202020.toInt())
-        removeBar.textSize = 16f
-        removeBar.setPadding(0, max(dp(28), 0) + dp(24), 0, dp(16))
+        removeBar.gravity = Gravity.CENTER_VERTICAL
+        removeBar.textSize = 15f
+        removeBar.compoundDrawablePadding = dp(10)
+        removeBar.setPadding(dp(24), 0, dp(28), 0)
+        removeBar.elevation = dp(6).toFloat()
+        paintRemove(false)
         removeBar.visibility = View.INVISIBLE // a hold that doesn't move opens the menu instead
-        addView(removeBar, LayoutParams(-1, -2, Gravity.TOP))
+        addView(removeBar, LayoutParams(-2, dp(56), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = max(barTop, dp(28)) + dp(8)
+        })
         view.alpha = 0.25f
         performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         moveDrag()
     }
 
-    private fun overRemove() = lastY <= removeBar.bottom
+    private fun overRemove() = removeBar.bottom > 0 && lastY <= removeBar.bottom + dp(16)
+
+    private fun paintRemove(over: Boolean) {
+        val fg = if (!over) kit.text else if (kit.night) 0xFF690005.toInt() else Color.WHITE
+        removeBar.setText(if (over) R.string.release_to_remove else R.string.grid_remove)
+        removeBar.setTextColor(fg)
+        removeBar.background = kit.shape(if (over) kit.danger else surface, kit.radii(28f, 28f))
+        val icon = context.getDrawable(R.drawable.ic_trash)?.mutate()?.apply { setTint(fg) }
+        removeBar.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
+    }
 
     // Removing a shortcut from the home also unpins it, so it does not reappear in the app list
     private fun unpinIfShortcut(item: GridItem) {
         if (item.type != "shortcut") return
+        if (shortcutIdentity(item.pkg, item.shortcutId, item.user) in prefs.shortcutsInList) return
         try {
             context.deletePinnedShortcut(item.pkg, item.shortcutId, getUserHandleFromString(context, item.user))
         } catch (_: Exception) {}
@@ -194,7 +215,6 @@ class GridHome(
         val t = dragTarget()
         val pv = pages[pager.currentItem]
         if (overDock() && !overRemove()) {
-            removeBar.alpha = 0.7f
             val others = store.dock.take(prefs.dockSlots).count { it !== item }
             val slots = others + 1
             val inner = dockRow.width - dockRow.paddingLeft - dockRow.paddingRight
@@ -208,9 +228,7 @@ class GridHome(
             h.visibility = View.VISIBLE
         } else if (t == null || pv == null || overRemove()) {
             h.visibility = View.GONE
-            removeBar.alpha = if (overRemove()) 1f else 0.7f
         } else {
-            removeBar.alpha = 0.7f
             val a = IntArray(2); val b = IntArray(2)
             pv.getLocationOnScreen(a); getLocationOnScreen(b)
             val lp = h.layoutParams
@@ -220,6 +238,10 @@ class GridHome(
             h.translationY = a[1] - b[1] + t[2] * pv.cellH()
             h.setBackgroundColor(if (store.isFree(t[0], t[1], t[2], item.sx, item.sy, item)) 0x55FFFFFF else 0x55FF4040)
             h.visibility = View.VISIBLE
+        }
+        if (overRemove() != removeBar.isSelected) {
+            removeBar.isSelected = overRemove()
+            paintRemove(removeBar.isSelected)
         }
         if (dragMoved) removeBar.visibility = View.VISIBLE else { h.visibility = View.GONE; return }
         val side = if (lastX < dp(36)) -1 else if (lastX > width - dp(36)) 1 else 0
@@ -237,8 +259,9 @@ class GridHome(
         val justHeld = drop && !dragMoved
         val inDock = dragFromDock
         if (drop && !justHeld) {
-            if (overRemove()) {
-                if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
+            if (overRemove() && (item.type == "widget" || item.type == "links")) {
+                removeWithUndo(item)
+            } else if (overRemove()) {
                 unpinIfShortcut(item)
                 store.items.remove(item)
                 store.dock.remove(item)
@@ -263,12 +286,13 @@ class GridHome(
         ghost?.let { removeView(it) }
         highlight?.let { removeView(it) }
         removeView(removeBar)
+        removeBar.isSelected = false
         ghost = null; highlight = null; dragView = null; dragItem = null
         renderDock()
         pages.values.forEach { it.render() }
         // Held and let go without moving: a widget goes into resize mode, everything else opens its menu
         if (justHeld) when (item.type) {
-            "widget" -> startResize(item)
+            "widget" -> showWidgetMenu(item)
             "links" -> showLinksMenu(item)
             else -> showIconMenu(item, inDock)
         }
@@ -307,26 +331,66 @@ class GridHome(
             addView(h, LayoutParams(dp(26), dp(26)))
             rzHandles.add(h)
         }
-        val bar = LinearLayout(context)
-        bar.gravity = Gravity.CENTER_VERTICAL
-        bar.setBackgroundColor(0xE6202020.toInt())
-        bar.setPadding(dp(16), max(dp(28), 0) + dp(16), dp(8), dp(10))
-        val t = TextView(context).apply { setText(R.string.grid_resize_hint); setTextColor(0xFFFFFFFF.toInt()); textSize = 14f }
-        bar.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
-        for ((label, action) in listOf<Pair<Int, () -> Unit>>(
-            R.string.grid_remove to { rzRemove() },
-            R.string.grid_done to { endResize() },
-        )) {
-            val tv = TextView(context)
-            tv.setText(label); tv.setTextColor(0xFFFFFFFF.toInt()); tv.textSize = 14f
-            tv.setPadding(dp(14), dp(8), dp(14), dp(8))
-            tv.setOnClickListener { action() }
-            bar.addView(tv)
-        }
-        addView(bar, LayoutParams(-1, -2, Gravity.TOP))
+        val bar = card(
+            context.getString(R.string.resize_title), context.getString(R.string.resize_note),
+            listOf(cardButton(R.string.grid_done, true) { endResize() }),
+        )
+        addView(bar, LayoutParams(-1, -2, Gravity.BOTTOM))
         rzBar = bar
         rzLayout()
+        // A widget low on the page would be hidden under the card: start it at the top instead
+        bar.post {
+            val handle = rzHandles.getOrNull(3) ?: return@post
+            if (handle.translationY + dp(26) > bar.top) moveCard(bar, true)
+        }
     }
+
+    // ---- bottom cards (resize, placement) ----
+
+    /** A small sheet that leaves the home screen usable. Tapping it moves it to the other edge. */
+    private fun card(title: String, note: String, buttons: List<TextView>): LinearLayout {
+        val box = LinearLayout(context)
+        box.orientation = LinearLayout.VERTICAL
+        box.elevation = dp(6).toFloat()
+        box.addView(
+            View(context).apply { background = kit.shape(kit.outline, kit.radii(2f, 2f)) },
+            LinearLayout.LayoutParams(dp(32), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(10) })
+        box.addView(kit.tv(18f, kit.text).apply { text = title; setPadding(dp(8), 0, dp(8), 0) })
+        box.addView(kit.tv(13f, kit.muted).apply { text = note; setPadding(dp(8), dp(4), dp(8), dp(14)) })
+        val row = LinearLayout(context)
+        buttons.forEachIndexed { i, b ->
+            row.addView(b, LinearLayout.LayoutParams(0, dp(56), 1f).apply { if (i > 0) marginStart = dp(8) })
+        }
+        box.addView(row, LinearLayout.LayoutParams(-1, -2))
+        dressCard(box, false)
+        box.setOnClickListener { moveCard(box, (box.layoutParams as LayoutParams).gravity == Gravity.BOTTOM) }
+        return box
+    }
+
+    private fun cardButton(label: Int, primary: Boolean, action: () -> Unit) = kit.tv(15f, if (primary) kit.onAccent else kit.text, true).apply {
+        setText(label)
+        gravity = Gravity.CENTER
+        background = kit.ripple(if (primary) kit.accent else kit.chipBg, kit.radii(28f, 28f))
+        setOnClickListener { action() }
+    }
+
+    private fun dressCard(box: View, atTop: Boolean) {
+        box.background = kit.shape(surface, if (atTop) kit.radii(0f, 28f) else kit.radii(28f, 0f))
+        box.setPadding(
+            dp(16), if (atTop) max(barTop, dp(28)) + dp(8) else dp(12),
+            dp(16), if (atTop) dp(16) else max(barBottom, dp(12)) + dp(12),
+        )
+    }
+
+    private fun moveCard(box: View, toTop: Boolean) {
+        val lp = box.layoutParams as LayoutParams
+        lp.gravity = if (toTop) Gravity.TOP else Gravity.BOTTOM
+        box.layoutParams = lp
+        dressCard(box, toTop)
+    }
+
+    private fun onCard(card: View?, y: Float) =
+        card != null && card.visibility == View.VISIBLE && y >= card.top && y <= card.bottom
 
     private fun rzLayout() {
         val item = rzItem ?: return
@@ -386,55 +450,152 @@ class GridHome(
         pages.values.forEach { it.render() }
     }
 
-    private fun rzRemove() {
-        val item = rzItem ?: return
-        if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
+    // ---- widget menu ----
+
+    private var popup: PopupWindow? = null
+
+    fun dismissMenu() {
+        popup?.dismiss()
+        popup = null
+    }
+
+    // Opens beside the widget, like Nova's, not as a bottom sheet
+    private fun showWidgetMenu(item: GridItem) {
+        val pv = pages[item.page] ?: return
+        dismissMenu()
+        val list = LinearLayout(context)
+        list.orientation = LinearLayout.VERTICAL
+        list.background = kit.shape(surface, kit.radii(20f, 20f))
+        list.setPadding(0, dp(8), 0, dp(8))
+        fun row(label: Int, icon: Int, action: () -> Unit) {
+            val t = kit.tv(16f, kit.text)
+            t.setText(label)
+            t.gravity = Gravity.CENTER_VERTICAL
+            t.setPadding(dp(20), 0, dp(20), 0)
+            t.compoundDrawablePadding = dp(16)
+            t.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                context.getDrawable(icon)?.mutate()?.apply { setTint(kit.text) }, null, null, null)
+            t.background = kit.ripple(0, kit.radii(0f, 0f))
+            t.setOnClickListener { dismissMenu(); action() }
+            list.addView(t, LinearLayout.LayoutParams(-1, dp(52)))
+        }
+        row(R.string.widget_resize, R.drawable.ic_resize) { startResize(item) }
+        awm.getAppWidgetInfo(item.widgetId)?.let { info ->
+            row(R.string.menu_app_info, R.drawable.ic_info) { openAppInfo(context, info.profile, info.provider.packageName) }
+        }
+        val w = dp(220)
+        list.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        val loc = IntArray(2)
+        pv.getLocationOnScreen(loc)
+        val left = (loc[0] + (item.x + item.sx / 2f) * pv.cellW() - w / 2f).toInt().coerceIn(dp(8), max(dp(8), width - w - dp(8)))
+        var top = (loc[1] + (item.y + item.sy) * pv.cellH()).toInt() + dp(4)
+        if (top + list.measuredHeight > resources.displayMetrics.heightPixels - dp(48))
+            top = (loc[1] + item.y * pv.cellH()).toInt() - list.measuredHeight - dp(4)
+        popup = PopupWindow(list, w, list.measuredHeight, true).apply {
+            elevation = dp(8).toFloat()
+            setBackgroundDrawable(ColorDrawable(0))
+            showAtLocation(this@GridHome, Gravity.NO_GRAVITY, left, max(top, dp(40)))
+        }
+    }
+
+    // ---- removing a widget, with a way back ----
+
+    private var removed: GridItem? = null
+    private var undoBar: View? = null
+    private val forget = Runnable { commitRemoval() }
+
+    // The widget's id is only released once undo is gone: releasing it can't be reversed
+    private fun removeWithUndo(item: GridItem) {
+        commitRemoval()
         store.items.remove(item)
-        endResize()
+        store.dock.remove(item)
+        store.save()
+        removed = item
+        val bar = LinearLayout(context)
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.elevation = dp(6).toFloat()
+        bar.background = kit.shape(surface, kit.radii(28f, 28f))
+        bar.setPadding(dp(24), 0, dp(8), 0)
+        bar.addView(kit.tv(15f, kit.text).apply { setText(R.string.widget_removed) })
+        bar.addView(kit.tv(15f, kit.accent, true).apply {
+            setText(R.string.undo)
+            gravity = Gravity.CENTER
+            setPadding(dp(20), 0, dp(20), 0)
+            background = kit.ripple(0, kit.radii(22f, 22f))
+            setOnClickListener { undoRemoval() }
+        }, LinearLayout.LayoutParams(-2, dp(44)).apply { marginStart = dp(16) })
+        addView(bar, LayoutParams(-2, dp(56), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = max(barBottom, dp(12)) + dp(12)
+        })
+        undoBar = bar
+        postDelayed(forget, 6000)
+    }
+
+    private fun clearUndo() {
+        removeCallbacks(forget)
+        undoBar?.let { removeView(it) }
+        undoBar = null
+        removed = null
+    }
+
+    fun commitRemoval() {
+        val item = removed
+        clearUndo()
+        if (item?.type == "widget") host.deleteAppWidgetId(item.widgetId)
+    }
+
+    private fun undoRemoval() {
+        val item = removed ?: return
+        // Back where it was, or the nearest free spot if something has moved in
+        val spot = if (store.isFree(item.page, item.x, item.y, item.sx, item.sy, item)) intArrayOf(item.x, item.y)
+        else store.findFree(item.page, item.sx, item.sy, item.x, item.y)
+        if (spot == null) {
+            Toast.makeText(context, R.string.grid_no_room, Toast.LENGTH_SHORT).show()
+            return
+        }
+        clearUndo()
+        item.x = spot[0]; item.y = spot[1]
+        store.items.add(item)
+        store.save()
+        redraw()
+    }
+
+    // Releases widget ids that nothing refers to any more, which would otherwise keep updating unseen
+    private fun releaseOrphans() {
+        if (Build.VERSION.SDK_INT < 26 || store.unreadable) return
+        val keep = store.items.filter { it.type == "widget" }.map { it.widgetId }.toMutableSet()
+        keep.add(pendingId)
+        removed?.let { keep.add(it.widgetId) }
+        host.appWidgetIds.filter { it !in keep }.forEach { host.deleteAppWidgetId(it) }
+    }
+
+    override fun onDetachedFromWindow() {
+        dismissMenu()
+        commitRemoval()
+        super.onDetachedFromWindow()
     }
 
     // ---- placing something chosen in the app list ----
 
     private val tapSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
-    private val banner = LinearLayout(context)
-    private val bannerText = TextView(context)
-    private val bannerDock = TextView(context)
+    private var banner: View? = null
     private var placeDownX = 0f
     private var placeDownY = 0f
     private var placeDown = false
 
     private fun placing() = viewModel.placeApp != null || viewModel.placeWidget != null
 
-    private fun buildBanner() {
-        banner.orientation = LinearLayout.HORIZONTAL
-        banner.gravity = Gravity.CENTER_VERTICAL
-        banner.setBackgroundColor(0xE6202020.toInt())
-        banner.setPadding(dp(16), dp(10), dp(8), dp(10))
-        bannerText.setTextColor(0xFFFFFFFF.toInt())
-        bannerText.textSize = 14f
-        banner.addView(bannerText, LinearLayout.LayoutParams(0, -2, 1f))
-        for ((tv, label) in listOf(bannerDock to R.string.grid_to_dock, TextView(context) to R.string.grid_cancel)) {
-            tv.setText(label)
-            tv.setTextColor(0xFFFFFFFF.toInt())
-            tv.textSize = 14f
-            tv.setPadding(dp(14), dp(8), dp(14), dp(8))
-            banner.addView(tv)
-        }
-        bannerDock.setOnClickListener { placeInDock() }
-        (banner.getChildAt(2) as TextView).setOnClickListener { clearPlacement() }
-        banner.visibility = View.GONE
-        addView(banner, LayoutParams(-1, -2, Gravity.TOP))
-    }
-
     private fun refreshPlacement() {
+        banner?.let { removeView(it) }
+        banner = null
         val app = viewModel.placeApp
         val widget = viewModel.placeWidget
-        if (app == null && widget == null) { banner.visibility = View.GONE; return }
+        if (app == null && widget == null) return
         val name = app?.appLabel ?: widget!!.loadLabel(context.packageManager).toString()
-        bannerText.text = context.getString(R.string.grid_place_app, name)
-        bannerDock.visibility = if (app != null && prefs.dockEnabled) View.VISIBLE else View.GONE
-        banner.visibility = View.VISIBLE
-        banner.bringToFront()
+        val buttons = mutableListOf(cardButton(R.string.grid_cancel, false) { clearPlacement() })
+        if (app != null && prefs.dockEnabled) buttons.add(cardButton(R.string.grid_to_dock, true) { placeInDock() })
+        banner = card(context.getString(R.string.place_title, name), context.getString(R.string.place_note), buttons)
+        addView(banner, LayoutParams(-1, -2, Gravity.BOTTOM))
     }
 
     private fun clearPlacement() {
@@ -526,12 +687,12 @@ class GridHome(
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             content.setPadding(0, max(bars.top, dp(28)) + dp(12), 0, max(bars.bottom, dp(12)))
-            banner.setPadding(dp(16), max(bars.top, dp(28)) + dp(8), dp(8), dp(10))
+            barTop = bars.top
+            barBottom = bars.bottom
             insets
         }
         content.setPadding(0, dp(40), 0, dp(16))
 
-        buildBanner()
         refreshPlacement()
         updateDots(0)
         renderDock()
@@ -553,6 +714,7 @@ class GridHome(
 
     fun onResume() {
         if (dragItem == null && rzItem == null) store.reload()
+        releaseOrphans()
         dropUninstalled()
         consumePendingPick()
         refreshPlacement()
@@ -561,6 +723,7 @@ class GridHome(
     }
 
     fun showFirstPage() {
+        dismissMenu()
         if (pager.currentItem != 0) pager.setCurrentItem(0, true)
     }
 
@@ -598,7 +761,7 @@ class GridHome(
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         lastX = ev.x; lastY = ev.y
         if (rzItem != null) {
-            val inBar = rzBar?.let { ev.y <= it.bottom } == true
+            val inBar = onCard(rzBar, ev.y)
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     rzActive = if (inBar) -1 else rzHit()
@@ -647,7 +810,7 @@ class GridHome(
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     placeDownX = ev.rawX; placeDownY = ev.rawY
-                    placeDown = inPager && !(banner.visibility == View.VISIBLE && ev.y <= banner.bottom)
+                    placeDown = inPager && !onCard(banner, ev.y)
                 }
                 MotionEvent.ACTION_UP -> if (placeDown &&
                     abs(ev.rawX - placeDownX) < tapSlop && abs(ev.rawY - placeDownY) < tapSlop
@@ -1065,6 +1228,7 @@ class GridHome(
     }
 
     private fun swapPages(a: Int, b: Int) {
+        commitRemoval()
         store.items.forEach {
             if (it.page == a) it.page = b else if (it.page == b) it.page = a
         }
@@ -1081,6 +1245,7 @@ class GridHome(
             gone.forEach { unpinIfShortcut(it) }
             store.items.removeAll(gone.toSet())
             store.items.filter { it.page > page }.forEach { it.page-- }
+            commitRemoval()
             prefs.homePages = prefs.homePages - 1
             pagesChanged(page)
         }, context.getString(R.string.grid_cancel))
@@ -1109,10 +1274,12 @@ class GridHome(
         val sheet = Sheet(context)
         if (item.label.isNotEmpty()) sheet.title(item.label)
         sheet.menu(listOf(MenuItem(context.getString(R.string.grid_remove), danger = true) {
-            if (item.type == "widget") host.deleteAppWidgetId(item.widgetId)
-            unpinIfShortcut(item)
-            if (fromDock) store.dock.remove(item) else store.items.remove(item)
-            store.save()
+            if (item.type == "widget" || item.type == "links") removeWithUndo(item)
+            else {
+                unpinIfShortcut(item)
+                if (fromDock) store.dock.remove(item) else store.items.remove(item)
+                store.save()
+            }
             redraw()
         }))
         sheet.show()

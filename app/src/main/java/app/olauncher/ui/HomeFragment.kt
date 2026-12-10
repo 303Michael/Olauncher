@@ -43,7 +43,9 @@ class HomeFragment : BaseFragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val vm = ViewModelProvider(requireActivity())[MainViewModel::class.java]
-        val grid = GridHome(requireContext(), Prefs(requireContext()), vm, appWidgetHost, gridCallbacks())
+        val homePrefs = Prefs(requireContext())
+        val themed = Palette.overWallpaper(requireContext(), homePrefs.homeTextColor)
+        val grid = GridHome(themed, homePrefs, vm, appWidgetHost, gridCallbacks())
         gridHome = grid
         return grid
     }
@@ -77,6 +79,8 @@ class HomeFragment : BaseFragment() {
     }
 
     override fun onStop() {
+        gridHome?.dismissMenu()
+        gridHome?.commitRemoval()
         super.onStop()
         appWidgetHost.stopListening()
     }
@@ -96,6 +100,7 @@ class HomeFragment : BaseFragment() {
     override fun onResume() {
         super.onResume()
         gridHome?.onResume()
+        Palette.barIcons(requireActivity().window, Palette.darkText(requireContext(), Prefs(requireContext()).homeTextColor))
         viewModel.isOlauncherDefault()
         if (prefs.showStatusBar) showStatusBar()
         else hideStatusBar()

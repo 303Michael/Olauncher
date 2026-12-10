@@ -1,5 +1,8 @@
 package app.olauncher.helper
 
+import app.olauncher.ui.Sheet
+import app.olauncher.ui.MenuItem
+import app.olauncher.data.shortcutIdentity
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.content.pm.LauncherApps
@@ -22,10 +25,11 @@ class PinItemActivity : AppCompatActivity() {
 
         when (pinItemRequest != null) {
             true -> handleRequestType(pinItemRequest)
-            false -> showToast(R.string.invalid_pin_request)
+            false -> {
+                showToast(R.string.invalid_pin_request)
+                finish()
+            }
         }
-
-        finish()
     }
 
     private fun handleRequestType(pinItemRequest: LauncherApps.PinItemRequest) {
@@ -33,18 +37,20 @@ class PinItemActivity : AppCompatActivity() {
             LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT ->
                 handleShortcutRequest(pinItemRequest)
 
-            LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET ->
+            LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET -> {
                 handleWidgetRequest(pinItemRequest)
+                finish()
+            }
 
-            else -> showToast(R.string.pin_action_not_supported)
+            else -> {
+                showToast(R.string.pin_action_not_supported)
+                finish()
+            }
         }
     }
 
-    // With the grid home, a pinned shortcut goes straight onto the first free home cell instead of the app list.
-    // Chrome web apps (WebAPKs) are real apps, so they stay in the app list.
     private fun placeOnGrid(info: android.content.pm.ShortcutInfo): Boolean {
         val prefs = Prefs(this)
-        if (info.`package`.startsWith("org.chromium.webapk.")) return false
         val store = GridStore(prefs)
         for (page in 0 until prefs.homePages) {
             val spot = store.findFree(page, 1, 1, 0, 0) ?: continue
@@ -110,19 +116,47 @@ class PinItemActivity : AppCompatActivity() {
         showToast(R.string.shortcut_added_home)
     }
 
+    // Ask where it should go. Closing the sheet without choosing turns the request down.
     private fun handleShortcutRequest(pinItemRequest: LauncherApps.PinItemRequest) {
-        val shortcutInfo = pinItemRequest.shortcutInfo
-        if (shortcutInfo != null) {
-            val success = runCatching { pinItemRequest.accept() }.getOrDefault(false)
-            val placed = success && placeOnGrid(shortcutInfo)
-            val message = when {
-                placed -> R.string.shortcut_added_home
-                success -> R.string.shortcut_pinned
-                else -> R.string.shortcut_pin_failed
-            }
-            showToast(message)
-        } else {
+        val info = pinItemRequest.shortcutInfo
+        if (info == null) {
             showToast(R.string.invalid_shortcut)
+            finish()
+            return
         }
+        fun add(home: Boolean, list: Boolean) {
+            if (!runCatching { pinItemRequest.accept() }.getOrDefault(false)) {
+                showToast(R.string.shortcut_pin_failed)
+                return
+            }
+            val prefs = Prefs(this)
+            val identity = shortcutIdentity(info.`package`, info.id, info.userHandle.toString())
+            prefs.shortcutsInList = if (list) prefs.shortcutsInList + identity else prefs.shortcutsInList - identity
+            val placed = home && placeOnGrid(info)
+            showToast(
+                when {
+                    home && !placed -> R.string.shortcut_no_room
+                    home && list -> R.string.shortcut_added_both
+                    home -> R.string.shortcut_added_home
+                    else -> R.string.shortcut_pinned
+                }
+            )
+        }
+        val sheet = Sheet(this)
+        sheet.header(
+            info.shortLabel?.toString() ?: info.longLabel?.toString().orEmpty(),
+            runCatching {
+                getSystemService(LauncherApps::class.java).getShortcutIconDrawable(info, resources.displayMetrics.densityDpi)
+            }.getOrNull(),
+        )
+        sheet.menu(
+            listOf(
+                MenuItem(getString(R.string.shortcut_to_home)) { add(home = true, list = false) },
+                MenuItem(getString(R.string.shortcut_to_list)) { add(home = false, list = true) },
+                MenuItem(getString(R.string.shortcut_to_both)) { add(home = true, list = true) },
+            )
+        )
+        sheet.onDismiss = { window.decorView.post { finish() } }
+        sheet.show()
     }
 }

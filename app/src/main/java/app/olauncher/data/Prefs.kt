@@ -198,6 +198,38 @@ class Prefs(context: Context) {
         set(value) = prefs.edit { putInt(FONT_SCALE_NAV, value).apply() }
 
     // Search box at the top of the app list; flows that need it (rename) show it regardless
+    /** Menu accent: where it comes from (see Palette) and, for a picked colour, its hue. */
+    var accentSource: Int
+        get() = prefs.getInt("ACCENT_SOURCE", 0)
+        set(value) = prefs.edit { putInt("ACCENT_SOURCE", value).apply() }
+
+    var accentHue: Int
+        get() = prefs.getInt("ACCENT_HUE", 340)
+        set(value) = prefs.edit { putInt("ACCENT_HUE", value).apply() }
+
+    // Text over the wallpaper has its own setting, apart from the light / dark theme of the menus.
+    // The first read keeps whatever the theme was showing.
+    private fun textChoice(key: String): Int {
+        if (!prefs.contains(key)) {
+            val black = appTheme == AppCompatDelegate.MODE_NIGHT_NO
+            prefs.edit { putInt(key, if (black) TEXT_BLACK else TEXT_WHITE).apply() }
+        }
+        return prefs.getInt(key, TEXT_WHITE)
+    }
+
+    var homeTextColor: Int
+        get() = textChoice("HOME_TEXT_COLOR")
+        set(value) = prefs.edit { putInt("HOME_TEXT_COLOR", value).apply() }
+
+    var listTextColor: Int
+        get() = textChoice("LIST_TEXT_COLOR")
+        set(value) = prefs.edit { putInt("LIST_TEXT_COLOR", value).apply() }
+
+    /** Pinned shortcuts that stay in the app list even while they are also on the home screen. */
+    var shortcutsInList: Set<String>
+        get() = prefs.getStringSet("SHORTCUTS_IN_LIST", emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit { putStringSet("SHORTCUTS_IN_LIST", value).apply() }
+
     var appSearch: Boolean
         get() = prefs.getBoolean(APP_SEARCH, true)
         set(value) = prefs.edit { putBoolean(APP_SEARCH, value).apply() }
@@ -723,4 +755,10 @@ class Prefs(context: Context) {
     fun getAppRenameLabel(appPackage: String): String = prefs.getString(appPackage, "").toString()
 
     fun setAppRenameLabel(appPackage: String, renameLabel: String) = prefs.edit { putString(appPackage, renameLabel) }
+
+    companion object {
+        const val TEXT_WHITE = 0
+        const val TEXT_BLACK = 1
+        const val TEXT_AUTO = 2
+    }
 }

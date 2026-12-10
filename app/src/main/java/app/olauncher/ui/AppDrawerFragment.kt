@@ -1,5 +1,7 @@
 package app.olauncher.ui
 
+import app.olauncher.data.shortcutIdentity
+import app.olauncher.data.GridStore
 import androidx.core.os.bundleOf
 import android.content.Context
 import android.os.Build
@@ -63,7 +65,8 @@ class AppDrawerFragment : BaseFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View {
-        _binding = FragmentAppDrawerBinding.inflate(inflater, container, false)
+        val themed = Palette.overWallpaper(requireContext(), Prefs(requireContext()).listTextColor)
+        _binding = FragmentAppDrawerBinding.inflate(inflater.cloneInContext(themed), container, false)
         return binding.root
     }
 
@@ -83,6 +86,11 @@ class AppDrawerFragment : BaseFragment() {
         initSearch()
         initAdapter()
         initObservers()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Palette.barIcons(requireActivity().window, Palette.darkText(requireContext(), prefs.listTextColor))
     }
 
     private fun initTapPreview() {
@@ -302,14 +310,19 @@ class AppDrawerFragment : BaseFragment() {
     private fun delete(appModel: AppModel) {
         when (appModel) {
             is AppModel.PrivateSpaceHeader, is AppModel.LetterHeader, is AppModel.ActionRow -> {}
-            is AppModel.PinnedShortcut ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+            is AppModel.PinnedShortcut -> {
+                val identity = shortcutIdentity(appModel.appPackage, appModel.shortcutId, appModel.user.toString())
+                val onHome = GridStore(prefs).let { st -> st.items + st.dock }
+                    .any { it.type == "shortcut" && it.pkg == appModel.appPackage && it.shortcutId == appModel.shortcutId }
+                prefs.shortcutsInList = prefs.shortcutsInList - identity
+                if (!onHome && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
                     requireContext().deletePinnedShortcut(
                         packageName = appModel.appPackage,
                         shortcutIdToDelete = appModel.shortcutId,
                         user = appModel.user,
                     )
                 }
+            }
 
             is AppModel.App -> {
                 if (appModel.user != Process.myUserHandle())

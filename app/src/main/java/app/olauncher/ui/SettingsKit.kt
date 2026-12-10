@@ -13,7 +13,6 @@ import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 import app.olauncher.R
 import app.olauncher.data.Prefs
-import app.olauncher.helper.getColorFromAttr
 
 /** Builds the Material 3 style rows of the settings screen: stepper, switch, segmented buttons, chevron. */
 class SettingsKit(private val ctx: Context) {
@@ -21,16 +20,18 @@ class SettingsKit(private val ctx: Context) {
     private val typeface: Typeface = Fonts.typeface(Prefs(ctx))
     val night = ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
-    val text = ctx.getColorFromAttr(R.attr.primaryColor)
+    // Menus follow the light / dark theme, whatever colour the text over the wallpaper is
+    val text = if (night) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
     val muted = (text and 0x00FFFFFF) or 0xB3000000.toInt()
     val rowBg = if (night) 0xF2211F26.toInt() else 0xF2F3EDF2.toInt()
     val chipBg = (text and 0x00FFFFFF) or 0x33000000
     val outline = (text and 0x00FFFFFF) or 0x66000000
-    val accent = if (night) 0xFFFFB0C9.toInt() else 0xFF8E2D58.toInt()
-    val accentC = if (night) 0xFF7B2949.toInt() else 0xFFFFD9E3.toInt()
-    val onAccentC = if (night) 0xFFFFD9E3.toInt() else 0xFF5E1133.toInt()
+    private val palette = Prefs(ctx).let { Palette.of(ctx, night, it.accentSource, it.accentHue) }
+    val accent = palette.accent
+    val accentC = palette.accentC
+    val onAccentC = palette.onAccentC
     val danger = if (night) 0xFFFFB4AB.toInt() else 0xFFBA1A1A.toInt()
-    val onAccent = if (night) 0xFF5E1133.toInt() else 0xFFFFFFFF.toInt()
+    val onAccent = palette.onAccent
 
     fun dp(v: Int) = (v * d).toInt()
 
@@ -116,6 +117,14 @@ class SettingsKit(private val ctx: Context) {
         row.alpha = if (dim()) 0.5f else 1f
         return row
     }
+
+    /** A row showing a colour, which opens its picker. */
+    fun colorRow(title: String, color: Int, onTap: () -> Unit): View = rowOf(
+        title, null, View(ctx).apply {
+            background = shape(color, radii(14f, 14f))
+            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
+        }, onTap,
+    ).apply { getChildAt(1).layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginStart = dp(12) } }
 
     fun actionRow(title: String, onTap: () -> Unit): View = rowOf(title, null, tv(22f, muted).apply { text = "›" }, onTap)
 
