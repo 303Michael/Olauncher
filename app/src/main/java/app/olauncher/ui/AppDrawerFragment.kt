@@ -285,9 +285,17 @@ class AppDrawerFragment : BaseFragment() {
         }
 
         val manage = mutableListOf<MenuItem>()
-        if (flag != Constants.FLAG_HIDDEN_APPS && prefs.favoritesShown > 0) {
-            val marked = LaunchLog.keyOf(app) in prefs.favoriteApps
+        if (flag != Constants.FLAG_HIDDEN_APPS) {
+            val key = LaunchLog.keyOf(app)
+            val marked = key in prefs.favoriteApps
             place += MenuItem(getString(if (marked) R.string.favorite_remove else R.string.favorite_add)) { toggleFavorite(app) }
+            // An app can head the list as a suggestion without being a favorite
+            if (!marked && flag == Constants.FLAG_LAUNCH_APP &&
+                topApps(ctx.applicationContext, adapter.appsList).any { LaunchLog.keyOf(it) == key }
+            ) place += MenuItem(getString(R.string.suggestion_remove)) {
+                LaunchLog.forget(ctx.applicationContext, key)
+                viewModel.getAppList()
+            }
         }
         if (flag != Constants.FLAG_HIDDEN_APPS) manage += MenuItem(getString(R.string.rename)) {
             AppMenus.rename(ctx, app.appLabel) { name ->
@@ -379,7 +387,7 @@ class AppDrawerFragment : BaseFragment() {
     private fun topApps(context: Context, apps: List<AppModel>): List<AppModel> {
         val real = apps.takeWhile { it !is AppModel.PrivateSpaceHeader }.filter { it.appPackage.isNotEmpty() }
         val marked = prefs.favoriteApps
-        val favorites = real.filter { LaunchLog.keyOf(it) in marked }.take(prefs.favoritesShown)
+        val favorites = real.filter { LaunchLog.keyOf(it) in marked }.take(FavoritesPicker.MAX)
         val byKey = real.associateBy { LaunchLog.keyOf(it) }
         val suggested = LaunchLog.ranked(context)
             .filter { it !in marked }
@@ -393,8 +401,8 @@ class AppDrawerFragment : BaseFragment() {
         val marked = prefs.favoriteApps
         if (key !in marked) {
             val inList = adapter.appsList.count { it.appPackage.isNotEmpty() && LaunchLog.keyOf(it) in marked }
-            if (inList >= prefs.favoritesShown) {
-                requireContext().showToast(getString(R.string.favorites_full, prefs.favoritesShown))
+            if (inList >= FavoritesPicker.MAX) {
+                requireContext().showToast(getString(R.string.favorites_full, FavoritesPicker.MAX))
                 return
             }
         }

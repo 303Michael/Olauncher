@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -190,30 +191,53 @@ class Sheet(private val ctx: Context) {
     fun show(): Sheet {
         // Tall menus (many shortcuts, a small screen) scroll rather than run off the top. A sheet with a
         // list of its own must not, or dragging the list would scroll the whole sheet instead.
-        val content = if (ownScroller) root
-        else ScrollView(ctx).apply { addView(root); isVerticalScrollBarEnabled = false }
-        dialog.setContentView(content, ViewGroup.LayoutParams(-1, -2))
+        // Such a sheet also gets a window that stays full size, and makes room for the keyboard itself:
+        // resizing the window for it could leave the buttons underneath.
+        val steady = ownScroller && Build.VERSION.SDK_INT >= 30
+        val content: View = when {
+            steady -> FrameLayout(ctx).apply {
+                setOnClickListener { dismiss() }
+                root.isClickable = true
+                addView(root, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            }
+            ownScroller -> root
+            else -> ScrollView(ctx).apply { addView(root); isVerticalScrollBarEnabled = false }
+        }
+        val height = if (steady) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
+        dialog.setContentView(content, ViewGroup.LayoutParams(-1, height))
         dialog.setOnDismissListener { open.remove(this); onDismiss?.invoke() }
         val window = dialog.window ?: return this
         window.apply {
             setBackgroundDrawable(ColorDrawable(0))
-            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, height)
             setGravity(Gravity.BOTTOM)
             navigationBarColor = 0
+            // Without this a full-size dialog gets a solid black bar behind the navigation buttons
+            if (steady) addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             if (Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false
             setDimAmount(0.55f)
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            setSoftInputMode(
+                if (steady) WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+                else WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            )
             if (ctx.isEinkDisplay() || ctx.isSystemAnimationsDisabled()) setWindowAnimations(0)
         }
         if (Build.VERSION.SDK_INT >= 30) {
             // Reach the bottom edge, behind the navigation bar, but still sit on top of the keyboard
             window.attributes = window.attributes.apply {
-                fitInsetsTypes = WindowInsets.Type.statusBars() or WindowInsets.Type.ime()
+                fitInsetsTypes = WindowInsets.Type.statusBars() or (if (steady) 0 else WindowInsets.Type.ime())
             }
             // The dialog's own insets report no navigation bar here, so ask the window manager for its height
             val bar = ctx.getSystemService(WindowManager::class.java).currentWindowMetrics.windowInsets
                 .getInsets(WindowInsets.Type.navigationBars()).bottom
             root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, kit.dp(12) + bar)
+            // Ask the top view: the dialog's own wrappers use the insets up before the content sees them
+            if (steady) window.decorView.setOnApplyWindowInsetsListener { v, insets ->
+                val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+                content.setPadding(0, 0, 0, keyboard)
+                root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, kit.dp(12) + if (keyboard > 0) 0 else bar)
+                v.onApplyWindowInsets(insets)
+            }
         }
         val hideBar = !Prefs(ctx).showStatusBar
         if (hideBar) window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)

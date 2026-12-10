@@ -217,8 +217,7 @@
     <string name="shortcut_no_room">No room on home. Find it in the app list.</string>
     <string name="favorite_add">Add to favorites</string>
     <string name="favorite_remove">Remove from favorites</string>
-    <string name="favorites_full">Favorites is full (%d). Raise the number in Settings.</string>
-    <string name="favorites_shown">Favorites shown</string>
+    <string name="favorites_full">You can have %d favorites. Remove one first.</string>
     <string name="suggested_shown">Suggested apps shown</string>
     <string name="bring_front">Bring to front</string>
     <string name="send_back">Send to back</string>
@@ -227,4 +226,9 @@
     <string name="snap_half">Half</string>
     <string name="snap_quarter">Quarter</string>
     <string name="widget_overlap">Widgets can overlap</string>
+    <string name="favorite_apps">Favorite apps</string>
+    <string name="favorites_none">None</string>
+    <string name="favorites_selected">%d selected</string>
+    <string name="favorites_count">%1$d of %2$d selected</string>
+    <string name="suggestion_remove">Remove from suggestions</string>
 </resources>

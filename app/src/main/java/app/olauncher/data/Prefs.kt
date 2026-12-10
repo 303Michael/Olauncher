@@ -235,10 +235,6 @@ class Prefs(context: Context) {
         get() = prefs.getStringSet("FAVORITE_APPS", emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit { putStringSet("FAVORITE_APPS", value).apply() }
 
-    var favoritesShown: Int
-        get() = prefs.getInt("FAVORITES_SHOWN", 10)
-        set(value) = prefs.edit { putInt("FAVORITES_SHOWN", value).apply() }
-
     var suggestedShown: Int
         get() = prefs.getInt("SUGGESTED_SHOWN", 5)
         set(value) = prefs.edit { putInt("SUGGESTED_SHOWN", value).apply() }

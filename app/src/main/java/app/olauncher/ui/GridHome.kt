@@ -151,7 +151,8 @@ class GridHome(
         moveDrag()
     }
 
-    private fun overRemove() = removeBar.bottom > 0 && lastY <= removeBar.bottom + dp(16)
+    private fun overRemove() = removeBar.width > 0 &&
+        lastX >= removeBar.left && lastX <= removeBar.right && lastY >= removeBar.top && lastY <= removeBar.bottom
 
     private fun paintRemove(over: Boolean) {
         val fg = if (!over) kit.text else if (kit.night) 0xFF690005.toInt() else Color.WHITE

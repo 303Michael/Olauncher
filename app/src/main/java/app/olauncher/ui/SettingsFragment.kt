@@ -1,5 +1,8 @@
 package app.olauncher.ui
 
+import kotlinx.coroutines.launch
+import app.olauncher.helper.getAppsList
+import androidx.lifecycle.lifecycleScope
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
@@ -179,7 +182,9 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             { prefs.drawerDisplay.coerceIn(0, 2) }, { prefs.drawerDisplay = it },
         )
         list += kit.segmentedRow(s(R.string.list_text_color), listOf(s(R.string.white), s(R.string.black), s(R.string.auto)), { prefs.listTextColor }, { prefs.listTextColor = it })
-        list += kit.stepperRow(s(R.string.favorites_shown), { prefs.favoritesShown }, { prefs.favoritesShown = it }, 0, 10, 1)
+        list += kit.chevronRow(s(R.string.favorite_apps), {
+            prefs.favoriteApps.size.let { if (it == 0) s(R.string.favorites_none) else getString(R.string.favorites_selected, it) }
+        }, onTap = { showFavoritesPicker() })
         list += kit.stepperRow(s(R.string.suggested_shown), { prefs.suggestedShown }, { prefs.suggestedShown = it }, 0, 10, 1)
         list += kit.switchRow(s(R.string.app_search_setting), null, { prefs.appSearch }, { prefs.appSearch = it })
         list += kit.switchRow(s(R.string.auto_show_keyboard), null, { prefs.autoShowKeyboard }, { toggleKeyboardText() })
@@ -278,6 +283,14 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             Toast.makeText(requireContext(), getString(R.string.backup_saved, name), Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(requireContext(), R.string.backup_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showFavoritesPicker() {
+        val ctx = requireContext()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val apps = getAppsList(ctx, prefs, includeRegularApps = true, includeHiddenApps = false)
+            FavoritesPicker.show(ctx, prefs, apps) { _binding?.let { buildSettings() } }
         }
     }
 

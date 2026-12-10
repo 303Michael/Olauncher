@@ -28,6 +28,12 @@ object LaunchLog {
         prefs(ctx).edit { putString(KEY, (entries.takeLast(KEEP - 1) + line).joinToString("\n")) }
     }
 
+    /** Drops what is known about one app, so it stops being suggested until it is used again. */
+    fun forget(ctx: Context, key: String) {
+        val kept = prefs(ctx).getString(KEY, "").orEmpty().split('\n').filter { it.substringBeforeLast('\t') != key }
+        prefs(ctx).edit { putString(KEY, kept.joinToString("\n")) }
+    }
+
     /** Keys, best first: recent opens count most, and so do opens around this time of day. */
     fun ranked(ctx: Context): List<String> {
         val now = System.currentTimeMillis() / 60000
