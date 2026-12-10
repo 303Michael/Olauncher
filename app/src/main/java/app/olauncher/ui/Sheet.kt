@@ -67,8 +67,8 @@ private class PullPanel(ctx: Context, private val onPulledAway: () -> Unit) : Li
         pulling = false
         downX = e.rawX
         downY = e.rawY
-        // At least the handle and a finger's width below it, for menus that have no title
-        val heading = maxOf((56 * density).toInt(), body?.top ?: 0)
+        // Stop where the rows start: a tap that slips a little on one must still count
+        val heading = body?.top ?: height
         // A tall menu that is scrolled down scrolls back first
         armed = e.y < heading && ((parent as? ScrollView)?.scrollY ?: 0) == 0
         tracker?.recycle()
@@ -161,7 +161,10 @@ class Sheet(private val ctx: Context) {
 
     /** Marks where the heading ends, for pulling the sheet down. */
     private fun startBody(view: View) {
-        if (root.body == null) root.body = view
+        if (root.body != null) return
+        root.body = view
+        // With no title the handle is all there is to take hold of, so give it more room
+        if (root.childCount == 1) (root.getChildAt(0).layoutParams as LinearLayout.LayoutParams).bottomMargin = kit.dp(18)
     }
 
     fun title(t: String) {
