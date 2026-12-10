@@ -6,6 +6,9 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.ViewConfiguration
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -22,6 +25,7 @@ import app.olauncher.data.Prefs
 import app.olauncher.helper.hideStatusBar
 import app.olauncher.helper.isEinkDisplay
 import app.olauncher.helper.isSystemAnimationsDisabled
+import kotlin.math.abs
 
 /** A scroll view that stops growing at [maxPx]. */
 class BoundedScroll(ctx: Context, private val maxPx: Int) : ScrollView(ctx) {
@@ -29,6 +33,87 @@ class BoundedScroll(ctx: Context, private val maxPx: Int) : ScrollView(ctx) {
         // Also give way when the parent has less room than that, e.g. with the keyboard up
         val room = if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) maxPx else minOf(maxPx, MeasureSpec.getSize(h))
         super.onMeasure(w, MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST))
+    }
+}
+
+/**
+ * The body of a sheet: a downward drag that starts on its heading (the handle, the title, and whatever
+ * else sits above a list or the first menu row) pulls the sheet down, and far or fast enough closes it.
+ */
+private class PullPanel(ctx: Context, private val onPulledAway: () -> Unit) : LinearLayout(ctx) {
+    /** The first view that is not part of the heading. */
+    var body: View? = null
+
+    private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+    private val density = ctx.resources.displayMetrics.density
+    private var armed = false
+    private var pulling = false
+    private var downX = 0f
+    private var downY = 0f
+    private var startY = 0f
+    private var tracker: VelocityTracker? = null
+
+    init { isClickable = true }
+
+    // Screen coordinates throughout: the sheet moves under the finger, so its own would jump about
+    private fun track(e: MotionEvent) {
+        val copy = MotionEvent.obtain(e)
+        copy.offsetLocation(e.rawX - e.x, e.rawY - e.y)
+        tracker?.addMovement(copy)
+        copy.recycle()
+    }
+
+    private fun down(e: MotionEvent) {
+        pulling = false
+        downX = e.rawX
+        downY = e.rawY
+        // At least the handle and a finger's width below it, for menus that have no title
+        val heading = maxOf((56 * density).toInt(), body?.top ?: 0)
+        // A tall menu that is scrolled down scrolls back first
+        armed = e.y < heading && ((parent as? ScrollView)?.scrollY ?: 0) == 0
+        tracker?.recycle()
+        tracker = if (armed) VelocityTracker.obtain() else null
+        if (armed) track(e)
+    }
+
+    private fun startsPull(e: MotionEvent): Boolean {
+        val dx = e.rawX - downX
+        val dy = e.rawY - downY
+        // Claim it from a surrounding scroll view before that one reaches its own threshold
+        if (!armed || dy < slop / 2f || dy < abs(dx)) return false
+        pulling = true
+        startY = e.rawY
+        parent.requestDisallowInterceptTouchEvent(true)
+        return true
+    }
+
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> down(e)
+            MotionEvent.ACTION_MOVE -> { if (armed) track(e); return pulling || startsPull(e) }
+        }
+        return false
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                if (armed) track(e)
+                if (!pulling) startsPull(e)
+                if (pulling) translationY = (e.rawY - startY).coerceAtLeast(0f)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (pulling) {
+                pulling = false
+                tracker?.computeCurrentVelocity(1000)
+                val speed = tracker?.yVelocity ?: 0f
+                val far = translationY > minOf(height * 0.3f, 120 * density)
+                val flung = speed > 900 * density && translationY > slop
+                if (e.actionMasked == MotionEvent.ACTION_UP && speed > -300 * density && (far || flung))
+                    animate().translationY(height.toFloat()).setDuration(160).withEndAction(onPulledAway).start()
+                else animate().translationY(0f).setDuration(160).start()
+            }
+        }
+        return true
     }
 }
 
@@ -56,7 +141,11 @@ class Sheet(private val ctx: Context) {
 
     val kit = SettingsKit(ctx)
     val dialog = AppCompatDialog(ctx, R.style.OlSheet)
-    private val root = LinearLayout(ctx).apply {
+    private val root = PullPanel(ctx) {
+        // It has already slid away; the usual exit animation would show it a second time
+        dialog.window?.setWindowAnimations(0)
+        dismiss()
+    }.apply {
         orientation = LinearLayout.VERTICAL
         val sheetColor = if (kit.night) 0xFF2B2930.toInt() else 0xFFECE6F0.toInt()
         background = kit.shape(sheetColor, kit.radii(28f, 0f))
@@ -68,6 +157,11 @@ class Sheet(private val ctx: Context) {
     init {
         val handle = View(ctx).apply { background = kit.shape(kit.outline, kit.radii(2f, 2f)) }
         root.addView(handle, LinearLayout.LayoutParams(kit.dp(32), kit.dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = kit.dp(8) })
+    }
+
+    /** Marks where the heading ends, for pulling the sheet down. */
+    private fun startBody(view: View) {
+        if (root.body == null) root.body = view
     }
 
     fun title(t: String) {
@@ -96,6 +190,7 @@ class Sheet(private val ctx: Context) {
     fun menu(vararg groups: List<MenuItem>) {
         groups.filter { it.isNotEmpty() }.forEachIndexed { g, items ->
             val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            startBody(box)
             items.forEachIndexed { i, item ->
                 val row = LinearLayout(ctx).apply {
                     gravity = Gravity.CENTER_VERTICAL
@@ -127,12 +222,14 @@ class Sheet(private val ctx: Context) {
     }
 
     fun add(view: View, heightPx: Int? = null) {
+        startBody(view)
         root.addView(view, LinearLayout.LayoutParams(-1, heightPx ?: -2))
     }
 
     /** A list that scrolls itself: [heightPx] tall, shorter when the keyboard leaves less room. */
     fun addWeighted(view: View, heightPx: Int) {
         ownScroller = true
+        startBody(view)
         root.addView(view, LinearLayout.LayoutParams(-1, heightPx, 1f))
     }
 
@@ -141,6 +238,7 @@ class Sheet(private val ctx: Context) {
         val maxPx = (ctx.resources.displayMetrics.heightPixels * maxFraction).toInt()
         val sv = BoundedScroll(ctx, maxPx).apply { addView(content); isVerticalScrollBarEnabled = false }
         ownScroller = true
+        startBody(sv)
         root.addView(sv, LinearLayout.LayoutParams(-1, -2, 1f))
     }
 
@@ -185,6 +283,7 @@ class Sheet(private val ctx: Context) {
             setPadding(kit.dp(24), 0, kit.dp(24), 0)
             setOnClickListener { if (dismissOnPrimary) dismiss(); onPrimary() }
         }, LinearLayout.LayoutParams(-2, kit.dp(48)).apply { marginStart = kit.dp(8) })
+        startBody(bar)
         root.addView(bar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = kit.dp(16) })
     }
 
@@ -197,7 +296,6 @@ class Sheet(private val ctx: Context) {
         val content: View = when {
             steady -> FrameLayout(ctx).apply {
                 setOnClickListener { dismiss() }
-                root.isClickable = true
                 addView(root, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
             }
             ownScroller -> root

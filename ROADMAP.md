@@ -20,14 +20,14 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Double tap to lock removed entirely (accessibility service, device admin, setting, strings)
 - Dead-code sweep: promo/review/share nag dialogs, daily wallpaper worker, screen time, classic home slots, unused strings in all languages
 - Settings regrouped into Home / App list / Appearance / Gestures & backup
-- Material 3 settings screen; bottom sheets for every menu, picker and prompt
+- Material 3 settings screen; bottom sheets for every menu, picker and prompt; pull a sheet down by its heading to close it
 - Hold menus on the app list and on home/dock icons: the app's own shortcuts, rename, widgets, app info, remove, uninstall
 - Widget picker with live previews, grouped by app, with a Work tab; Nova-style hold menu on widgets (resize, app info); undo after removing a widget
 - Floating remove target; resize and placement cards at the bottom
 - Accent color picker, including colors from the wallpaper; home and app list text colors separate from the light/dark menu theme
 - Wallpaper row (opens the phone's wallpaper apps); new shortcuts ask: home, app list or both
 - Widgets snap to full, half or quarter cells and can overlap, with Bring to front / Send to back
-- Favorites and suggested apps head the app list (up to 10 of each; suggestions come from a launch log kept on the phone)
+- Favorites (as many as you like, managed from the app list) and up to 10 suggested apps head the app list; suggestions come from a launch log kept on the phone, and apps can be excluded from them
 
 ## Earlier plan
 - New grid home (pages, dock, widgets): see the plan; app list stays swipe-up plus a persistent edge strip

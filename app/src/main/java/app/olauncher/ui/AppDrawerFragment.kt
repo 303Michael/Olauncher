@@ -292,8 +292,8 @@ class AppDrawerFragment : BaseFragment() {
             // An app can head the list as a suggestion without being a favorite
             if (!marked && flag == Constants.FLAG_LAUNCH_APP &&
                 topApps(ctx.applicationContext, adapter.appsList).any { LaunchLog.keyOf(it) == key }
-            ) place += MenuItem(getString(R.string.suggestion_remove)) {
-                LaunchLog.forget(ctx.applicationContext, key)
+            ) place += MenuItem(getString(R.string.suggestion_exclude)) {
+                prefs.excludedSuggestions = prefs.excludedSuggestions + key
                 viewModel.getAppList()
             }
         }
@@ -387,10 +387,11 @@ class AppDrawerFragment : BaseFragment() {
     private fun topApps(context: Context, apps: List<AppModel>): List<AppModel> {
         val real = apps.takeWhile { it !is AppModel.PrivateSpaceHeader }.filter { it.appPackage.isNotEmpty() }
         val marked = prefs.favoriteApps
-        val favorites = real.filter { LaunchLog.keyOf(it) in marked }.take(FavoritesPicker.MAX)
+        val favorites = real.filter { LaunchLog.keyOf(it) in marked }
         val byKey = real.associateBy { LaunchLog.keyOf(it) }
+        val excluded = prefs.excludedSuggestions
         val suggested = LaunchLog.ranked(context)
-            .filter { it !in marked }
+            .filter { it !in marked && it !in excluded }
             .mapNotNull { byKey[it] }
             .take(prefs.suggestedShown)
         return favorites + suggested
@@ -399,13 +400,6 @@ class AppDrawerFragment : BaseFragment() {
     private fun toggleFavorite(app: AppModel) {
         val key = LaunchLog.keyOf(app)
         val marked = prefs.favoriteApps
-        if (key !in marked) {
-            val inList = adapter.appsList.count { it.appPackage.isNotEmpty() && LaunchLog.keyOf(it) in marked }
-            if (inList >= FavoritesPicker.MAX) {
-                requireContext().showToast(getString(R.string.favorites_full, FavoritesPicker.MAX))
-                return
-            }
-        }
         prefs.favoriteApps = if (key in marked) marked - key else marked + key
         viewModel.getAppList()
     }
