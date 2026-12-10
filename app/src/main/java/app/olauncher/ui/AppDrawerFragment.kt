@@ -25,6 +25,7 @@ import app.olauncher.MainViewModel
 import app.olauncher.R
 import app.olauncher.data.AppModel
 import app.olauncher.data.Constants
+import app.olauncher.data.LaunchLog
 import app.olauncher.data.Prefs
 import app.olauncher.databinding.FragmentAppDrawerBinding
 import app.olauncher.helper.deletePinnedShortcut
@@ -283,6 +284,10 @@ class AppDrawerFragment : BaseFragment() {
         }
 
         val manage = mutableListOf<MenuItem>()
+        if (flag != Constants.FLAG_HIDDEN_APPS && prefs.favoritesShown > 0) {
+            val marked = LaunchLog.keyOf(app) in prefs.favoriteApps
+            place += MenuItem(getString(if (marked) R.string.favorite_remove else R.string.favorite_add)) { toggleFavorite(app) }
+        }
         if (flag != Constants.FLAG_HIDDEN_APPS) manage += MenuItem(getString(R.string.rename)) {
             AppMenus.rename(ctx, app.appLabel) { name ->
                 rename(app, name.ifEmpty { AppMenus.originalName(ctx, app.appPackage, app.user) })
@@ -369,6 +374,33 @@ class AppDrawerFragment : BaseFragment() {
         viewModel.getAppList()
     }
 
+    // Favorites first, in list order so they stay put, then the suggested ones; the list doesn't mark which is which
+    private fun topApps(context: Context, apps: List<AppModel>): List<AppModel> {
+        val real = apps.takeWhile { it !is AppModel.PrivateSpaceHeader }.filter { it.appPackage.isNotEmpty() }
+        val marked = prefs.favoriteApps
+        val favorites = real.filter { LaunchLog.keyOf(it) in marked }.take(prefs.favoritesShown)
+        val byKey = real.associateBy { LaunchLog.keyOf(it) }
+        val suggested = LaunchLog.ranked(context)
+            .filter { it !in marked }
+            .mapNotNull { byKey[it] }
+            .take(prefs.suggestedShown)
+        return favorites + suggested
+    }
+
+    private fun toggleFavorite(app: AppModel) {
+        val key = LaunchLog.keyOf(app)
+        val marked = prefs.favoriteApps
+        if (key !in marked) {
+            val inList = adapter.appsList.count { it.appPackage.isNotEmpty() && LaunchLog.keyOf(it) in marked }
+            if (inList >= prefs.favoritesShown) {
+                requireContext().showToast(getString(R.string.favorites_full, prefs.favoritesShown))
+                return
+            }
+        }
+        prefs.favoriteApps = if (key in marked) marked - key else marked + key
+        viewModel.getAppList()
+    }
+
     private fun initAdapter() {
         adapter = AppDrawerAdapter(
             flag,
@@ -436,6 +468,8 @@ class AppDrawerFragment : BaseFragment() {
         }
         binding.waveSideBar.onScrubEnd = { endScrub() }
         adapter.labelContext = requireContext().applicationContext
+        val appContext = requireContext().applicationContext
+        adapter.topApps = { apps -> topApps(appContext, apps) }
         adapter.onAction = { action ->
             when (action) {
                 "settings" -> try {

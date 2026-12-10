@@ -80,6 +80,9 @@ class AppDrawerAdapter(
     /** Tap on an [AppModel.ActionRow]: its action name. */
     var onAction: ((String) -> Unit)? = null
 
+    /** Favorites and suggestions, picked from the list, to head it. */
+    var topApps: ((List<AppModel>) -> List<AppModel>)? = null
+
     /** Used for the labels of the launcher's own section at the end of the list. */
     var labelContext: Context? = null
 
@@ -297,6 +300,12 @@ class AppDrawerAdapter(
         val result = mutableListOf<AppModel>()
         var lastLetter: String? = null
         var inPrivateSpace = false
+        // They appear again under their letter below; searching goes through the plain list, so no doubles there
+        val top = if (flag == Constants.FLAG_LAUNCH_APP) topApps?.invoke(apps).orEmpty() else emptyList()
+        if (top.isNotEmpty()) {
+            result.add(AppModel.LetterHeader("★"))
+            result.addAll(top)
+        }
         for (app in apps) {
             if (app is AppModel.PrivateSpaceHeader) inPrivateSpace = true
             if (!inPrivateSpace && app.appLabel.isNotEmpty()) {

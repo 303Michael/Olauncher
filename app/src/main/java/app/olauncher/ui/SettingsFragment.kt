@@ -174,6 +174,8 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             { prefs.drawerDisplay.coerceIn(0, 2) }, { prefs.drawerDisplay = it },
         )
         list += kit.segmentedRow(s(R.string.list_text_color), listOf(s(R.string.white), s(R.string.black), s(R.string.auto)), { prefs.listTextColor }, { prefs.listTextColor = it })
+        list += kit.stepperRow(s(R.string.favorites_shown), { prefs.favoritesShown }, { prefs.favoritesShown = it }, 0, 10, 1)
+        list += kit.stepperRow(s(R.string.suggested_shown), { prefs.suggestedShown }, { prefs.suggestedShown = it }, 0, 10, 1)
         list += kit.switchRow(s(R.string.app_search_setting), null, { prefs.appSearch }, { prefs.appSearch = it })
         list += kit.switchRow(s(R.string.auto_show_keyboard), null, { prefs.autoShowKeyboard }, { toggleKeyboardText() })
         list += kit.stepperRow(s(R.string.tap_area_width), { prefs.tapMinWidthDp }, {

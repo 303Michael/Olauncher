@@ -230,6 +230,19 @@ class Prefs(context: Context) {
         get() = prefs.getStringSet("SHORTCUTS_IN_LIST", emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit { putStringSet("SHORTCUTS_IN_LIST", value).apply() }
 
+    /** Apps marked as favorites, shown with the suggested ones at the top of the app list. */
+    var favoriteApps: Set<String>
+        get() = prefs.getStringSet("FAVORITE_APPS", emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit { putStringSet("FAVORITE_APPS", value).apply() }
+
+    var favoritesShown: Int
+        get() = prefs.getInt("FAVORITES_SHOWN", 10)
+        set(value) = prefs.edit { putInt("FAVORITES_SHOWN", value).apply() }
+
+    var suggestedShown: Int
+        get() = prefs.getInt("SUGGESTED_SHOWN", 5)
+        set(value) = prefs.edit { putInt("SUGGESTED_SHOWN", value).apply() }
+
     var appSearch: Boolean
         get() = prefs.getBoolean(APP_SEARCH, true)
         set(value) = prefs.edit { putBoolean(APP_SEARCH, value).apply() }

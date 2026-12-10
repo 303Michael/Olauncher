@@ -13,6 +13,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import app.olauncher.data.AppModel
 import app.olauncher.data.Constants
+import app.olauncher.data.LaunchLog
 import app.olauncher.data.Prefs
 import app.olauncher.helper.SingleLiveEvent
 import app.olauncher.helper.getAppsList
@@ -69,6 +70,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (appModel is AppModel.PrivateSpaceHeader || appModel is AppModel.LetterHeader || appModel is AppModel.ActionRow) return
         when (flag) {
             Constants.FLAG_LAUNCH_APP -> {
+                LaunchLog.record(appContext, appModel)
                 when (appModel) {
                     is AppModel.PinnedShortcut -> launchShortcut(appModel)
                     is AppModel.App ->

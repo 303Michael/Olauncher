@@ -215,4 +215,9 @@
     <string name="shortcut_to_both">Both</string>
     <string name="shortcut_added_both">Added to home and app list</string>
     <string name="shortcut_no_room">No room on home. Find it in the app list.</string>
+    <string name="favorite_add">Add to favorites</string>
+    <string name="favorite_remove">Remove from favorites</string>
+    <string name="favorites_full">Favorites is full (%d). Raise the number in Settings.</string>
+    <string name="favorites_shown">Favorites shown</string>
+    <string name="suggested_shown">Suggested apps shown</string>
 </resources>
