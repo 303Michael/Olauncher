@@ -1167,12 +1167,8 @@ class GridHome(
         }
         edit += MenuItem(s(R.string.menu_app_info)) { openAppInfo(context, model.user, item.pkg) }
 
-        val remove = mutableListOf(MenuItem(s(R.string.menu_remove_home)) {
-            unpinIfShortcut(item)
-            if (inDock) store.dock.remove(item) else store.items.remove(item)
-            store.save()
-            redraw()
-        })
+        // Taking an icon off the home is done by dragging it to the Remove pill
+        val remove = mutableListOf<MenuItem>()
         if (isApp && model.user == android.os.Process.myUserHandle() && !context.isSystemApp(item.pkg, model.user))
             remove += MenuItem(s(R.string.delete), danger = true) {
                 pendingUninstall = item.pkg
@@ -1334,11 +1330,6 @@ class GridHome(
                 MenuItem(context.getString(R.string.links_edit)) { showLinksEditor(item) },
                 MenuItem(context.getString(R.string.grid_resize)) { startResize(item) },
             ),
-            listOf(MenuItem(context.getString(R.string.grid_remove), danger = true) {
-                store.items.remove(item)
-                store.save()
-                redraw()
-            }),
         )
         sheet.show()
     }
