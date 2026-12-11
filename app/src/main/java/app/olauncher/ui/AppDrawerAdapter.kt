@@ -271,7 +271,8 @@ class AppDrawerAdapter(
         }
     }
 
-    fun setAppList(appsList: MutableList<AppModel>) {
+    /** The list to show and search. [show] false leaves the screen to a filter run that follows. */
+    fun setAppList(appsList: MutableList<AppModel>, show: Boolean = true) {
         // Add empty app for bottom padding in recyclerview and assign to list
         appsList.add(
             AppModel.App(
@@ -284,6 +285,7 @@ class AppDrawerAdapter(
             )
         )
         this.appsList = appsList
+        if (!show) return
         parkedList = null
         this.appFilteredList = withLetterHeaders(appsList)
         submitList(appFilteredList) { onListChanged?.invoke() }

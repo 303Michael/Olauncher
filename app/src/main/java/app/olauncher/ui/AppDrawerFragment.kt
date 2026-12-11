@@ -809,8 +809,6 @@ class AppDrawerFragment : BaseFragment() {
     }
 
     private fun initObservers() {
-        viewModel.firstOpen.observe(viewLifecycleOwner) {
-        }
         if (flag == Constants.FLAG_HIDDEN_APPS) {
             viewModel.hiddenApps.observe(viewLifecycleOwner) {
                 it?.let {
@@ -818,6 +816,15 @@ class AppDrawerFragment : BaseFragment() {
                 }
             }
         } else {
+            // Build the list once from what is already known; the observers then deliver those same values
+            // as the view starts, and each is let through only if it brings something new
+            currentAppList = viewModel.appList.value
+            if (flag == Constants.FLAG_LAUNCH_APP) {
+                viewModel.privateSpaceAvailable.value?.let { currentPrivateSpaceAvailable = it }
+                viewModel.privateSpaceLocked.value?.let { currentPrivateSpaceLocked = it }
+                currentPrivateSpaceApps = viewModel.privateSpaceApps.value
+            }
+            updateCombinedAppList()
             viewModel.appList.observe(viewLifecycleOwner) {
                 currentAppList = it
                 updateCombinedAppList()
@@ -839,8 +846,30 @@ class AppDrawerFragment : BaseFragment() {
         }
     }
 
+    // What the list on screen was built from, to skip rebuilding it from the same things
+    private var builtFrom: List<Any?>? = null
+    private var combinePosted = false
+    private val combineLater = Runnable { combinePosted = false; combineNow() }
+
     private fun updateCombinedAppList() {
+        // Once a list shows, updates that come together (the private space sends three) make one rebuild.
+        // Before that, build at once: the list must be there for the first frame of the open animation.
+        if (adapter.currentList.isEmpty()) combineNow()
+        else if (!combinePosted) {
+            combinePosted = true
+            binding.recyclerView.post(combineLater)
+        }
+    }
+
+    private fun combineNow() {
+        if (_binding == null) return
         val apps = currentAppList ?: return
+        val showPrivate = flag == Constants.FLAG_LAUNCH_APP && currentPrivateSpaceAvailable
+        val inputs = listOf(apps, showPrivate, showPrivate && currentPrivateSpaceLocked,
+            if (showPrivate && !currentPrivateSpaceLocked) currentPrivateSpaceApps else null)
+        val last = builtFrom
+        if (last != null && last.size == inputs.size && last.indices.all { last[it] === inputs[it] || (last[it] is Boolean && last[it] == inputs[it]) }) return
+        builtFrom = inputs
         val combined = apps.toMutableList()
 
         if (flag == Constants.FLAG_LAUNCH_APP && currentPrivateSpaceAvailable) {
@@ -851,8 +880,13 @@ class AppDrawerFragment : BaseFragment() {
         }
 
         keepTop = binding.recyclerView.childCount > 0 && !binding.recyclerView.canScrollVertically(-1)
-        adapter.setAppList(combined)
-        adapter.filter.filter(binding.search.query)
+        // Without a search, the filter would only make the same list again, off the main thread, and submit it twice
+        val query = binding.search.query
+        if (query.isNullOrBlank()) adapter.setAppList(combined)
+        else {
+            adapter.setAppList(combined, show = false)
+            adapter.filter.filter(query)
+        }
     }
 
     // A vertical drag that starts in the scrub area goes to the scrubber instead of scrolling the list.

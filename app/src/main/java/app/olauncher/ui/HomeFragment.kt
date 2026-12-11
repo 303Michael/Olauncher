@@ -32,6 +32,8 @@ class HomeFragment : BaseFragment() {
     // Grid home (pages, dock, widgets)
     private var gridHome: GridHome? = null
     private val appWidgetHost by lazy { AppWidgetHost(requireContext().applicationContext, 1024) }
+    // Kept for as long as this fragment, which outlives its home view
+    private val widgetViews = GridHome.WidgetViews()
 
     // Registered here (not inside GridHome) so the results survive the home view being rebuilt
     private val bindLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -45,7 +47,7 @@ class HomeFragment : BaseFragment() {
         val vm = ViewModelProvider(requireActivity())[MainViewModel::class.java]
         val homePrefs = Prefs(requireContext())
         val themed = Palette.overWallpaper(requireContext(), homePrefs.homeTextColor)
-        val grid = GridHome(themed, homePrefs, vm, appWidgetHost, gridCallbacks())
+        val grid = GridHome(themed, homePrefs, vm, appWidgetHost, gridCallbacks(), widgetViews)
         gridHome = grid
         return grid
     }
@@ -180,8 +182,8 @@ class HomeFragment : BaseFragment() {
         )
     }
 
-    private fun showAppList(flag: Int, includeHiddenApps: Boolean = false) {
-        viewModel.getAppList(includeHiddenApps)
+    // The apps were read on the way back to the home, and are read again whenever apps change
+    private fun showAppList(flag: Int) {
         try {
             // The list animates itself (so its scrubber stays still under the finger); the home just waits underneath
             val mode = prefs.listAnimation

@@ -54,7 +54,27 @@ class GridHome(
     private val viewModel: MainViewModel,
     private val host: AppWidgetHost,
     private val cb: Callbacks,
+    private val widgetViews: WidgetViews,
 ) : FrameLayout(context) {
+
+    /**
+     * Widget views kept by the home fragment, so they outlive this view: the home is rebuilt each time the
+     * app list closes, and making every widget again (and telling it its size again) is slow and makes it flicker.
+     */
+    class WidgetViews {
+        val views = HashMap<Int, AppWidgetHostView>()
+        val sizes = HashMap<Int, Pair<Int, Int>>()
+        fun forget(id: Int) {
+            views.remove(id)?.let { (it.parent as? ViewGroup)?.removeView(it) }
+            sizes.remove(id)
+        }
+    }
+
+    /** Releases a widget id for good, and the view that showed it. */
+    private fun deleteWidget(id: Int) {
+        host.deleteAppWidgetId(id)
+        widgetViews.forget(id)
+    }
 
     interface Callbacks {
         fun pickApp(flag: Int)
@@ -557,7 +577,7 @@ class GridHome(
     fun commitRemoval() {
         val item = removed
         clearUndo()
-        if (item?.type == "widget") host.deleteAppWidgetId(item.widgetId)
+        if (item?.type == "widget") deleteWidget(item.widgetId)
     }
 
     private fun undoRemoval() {
@@ -582,7 +602,7 @@ class GridHome(
         val keep = store.items.filter { it.type == "widget" }.map { it.widgetId }.toMutableSet()
         keep.add(viewModel.pendingWidgetId)
         removed?.let { keep.add(it.widgetId) }
-        host.appWidgetIds.filter { it !in keep }.forEach { host.deleteAppWidgetId(it) }
+        host.appWidgetIds.filter { it !in keep }.forEach { deleteWidget(it) }
     }
 
     override fun onDetachedFromWindow() {
@@ -704,13 +724,14 @@ class GridHome(
     // ---- public hooks used by HomeFragment ----
 
     fun onResume() {
+        // Coming back from an app usually changes nothing: then leave the pages (and their widgets) as they are
+        val before = prefs.gridLayout
         if (dragItem == null && rzItem == null && !linksEditing) store.reload()
         releaseOrphans()
         takeHomeEdits(redraw = false)
         consumePendingPick()
         refreshPlacement()
-        renderDock()
-        pages.values.forEach { it.render() }
+        if (prefs.gridLayout != before) redraw()
     }
 
     fun showFirstPage() {
@@ -729,7 +750,7 @@ class GridHome(
 
     private fun dropPendingWidget() {
         val id = viewModel.pendingWidgetId
-        if (id != -1) host.deleteAppWidgetId(id)
+        if (id != -1) deleteWidget(id)
         viewModel.pendingWidgetId = -1
         viewModel.pendingWidgetInfo = null
     }
@@ -930,7 +951,6 @@ class GridHome(
         var index = 0
         private var touchX = 0f
         private var touchY = 0f
-        private val lastWidgetSize = HashMap<Int, Pair<Int, Int>>()
         private val hint = TextView(context).apply {
             setText(R.string.grid_empty_hint)
             setTextColor(textColor)
@@ -1062,8 +1082,8 @@ class GridHome(
                     c.layout(x, y, x + c.measuredWidth, y + c.measuredHeight)
                     if (c is AppWidgetHostView) {
                         val size = Pair((c.measuredWidth / density).toInt(), (c.measuredHeight / density).toInt())
-                        if (lastWidgetSize[item.widgetId] != size) {
-                            lastWidgetSize[item.widgetId] = size
+                        if (widgetViews.sizes[item.widgetId] != size) {
+                            widgetViews.sizes[item.widgetId] = size
                             c.updateAppWidgetSize(null, size.first, size.second, size.first, size.second)
                         }
                     }
@@ -1142,10 +1162,19 @@ class GridHome(
         }.also { Fonts.applyImported(prefs, it) }
 
         private fun widgetView(item: GridItem): View? {
-            val info = awm.getAppWidgetInfo(item.widgetId) ?: return brokenWidgetView(item)
-            val hv = host.createView(context.applicationContext, item.widgetId, info)
-            hv.setAppWidget(item.widgetId, info)
-            hv.tag = item
+            val id = item.widgetId
+            val info = awm.getAppWidgetInfo(id) ?: run {
+                widgetViews.forget(id)
+                return brokenWidgetView(item)
+            }
+            // The one made before, unless its app now gives the widget from somewhere else
+            val hv = widgetViews.views[id]?.takeIf { it.appWidgetInfo?.provider == info.provider }
+                ?: host.createView(context.applicationContext, id, info).also {
+                    widgetViews.forget(id)
+                    widgetViews.views[id] = it
+                }
+            (hv.parent as? ViewGroup)?.removeView(hv)
+            hv.tag = item // a new object after every reload
             return hv
         }
     }
@@ -1268,7 +1297,7 @@ class GridHome(
                 changed = owner.links.removeAll { (it.kind == "app" || it.kind == "shortcut") && it.pkg == pkg && sameUser(user, it.user) } or changed
             // A widget whose provider went with it: free its id too
             val deadWidgets = store.items.filter { it.type == "widget" && it.pkg == pkg && awm.getAppWidgetInfo(it.widgetId) == null }
-            deadWidgets.forEach { host.deleteAppWidgetId(it.widgetId) }
+            deadWidgets.forEach { deleteWidget(it.widgetId) }
             changed = store.items.removeAll(deadWidgets.toSet()) or changed
         }
         if (changed) store.save()
@@ -1316,7 +1345,7 @@ class GridHome(
         sheet.note(context.getString(R.string.grid_page_delete_confirm))
         sheet.buttons(context.getString(R.string.grid_delete), {
             val gone = store.items.filter { it.page == page }
-            gone.filter { it.type == "widget" }.forEach { host.deleteAppWidgetId(it.widgetId) }
+            gone.filter { it.type == "widget" }.forEach { deleteWidget(it.widgetId) }
             gone.forEach { unpinIfShortcut(it) }
             store.items.removeAll(gone.toSet())
             store.items.filter { it.page > page }.forEach { it.page-- }
@@ -1576,7 +1605,7 @@ class GridHome(
         val sy = ceil(info.minHeight / ch).coerceIn(1f, prefs.gridRows.toFloat())
         val spot = store.findFree(pendingCell[0], sx, sy, pendingCell[1].toFloat(), pendingCell[2].toFloat())
         if (spot == null) {
-            host.deleteAppWidgetId(pendingId)
+            deleteWidget(pendingId)
             Toast.makeText(context, R.string.grid_no_room, Toast.LENGTH_SHORT).show()
             return
         }
