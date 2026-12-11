@@ -36,11 +36,15 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - New grid home (pages, dock, widgets): see the plan; app list stays swipe-up plus a persistent A–Z scrubber
 
 ## Planned (agreed)
+- Direct visual editor for the home grid: set icon rows, columns, and top, bottom and side padding (each separate) while seeing the result
 - Classic text apps as a placeable widget: the classic home is gone (code is in git history, tag `checkpoint-classic-home`). Plan: a built-in widget type in the grid that can be moved and resized, showing N text rows of chosen apps plus optional clock/date, with its own settings (which apps, count, font, size, alignment). Not a real Android AppWidget, so no RemoteViews limits.
+
+## Before finishing the new app list access (swipe up and scrubber)
+- When it is close to final, and if the timing makes sense, do a full review of the code and the UX/UI with a more capable model
 
 ## Nova-style features (agreed to add; suggested order top to bottom)
 - Folders on the grid home
-- Padding, like Nova: per widget (in its hold menu) and margins for the whole home grid
+- Padding, like Nova: per widget (in its hold menu); home grid margins are covered by the visual editor above
 - Swipe gestures on icons (e.g. swipe up for a second action)
 - Custom icon per item (from an icon pack or an image)
 - Notification badges on icons (needs notification access, a privacy cost)
