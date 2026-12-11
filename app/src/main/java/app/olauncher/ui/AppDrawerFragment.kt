@@ -502,9 +502,7 @@ class AppDrawerFragment : BaseFragment() {
             }
         }
         if (flag != Constants.FLAG_HIDDEN_APPS) manage += MenuItem(getString(R.string.rename)) {
-            AppMenus.rename(ctx, app.appLabel) { name ->
-                rename(app, name.ifEmpty { AppMenus.originalName(ctx, app.appPackage, app.user) })
-            }
+            AppMenus.rename(ctx, app.appLabel) { name -> rename(app, name) }
         }
         if (!shortcut) manage += MenuItem(
             getString(if (flag == Constants.FLAG_HIDDEN_APPS) R.string.adapter_show else R.string.adapter_hide)
@@ -552,20 +550,20 @@ class AppDrawerFragment : BaseFragment() {
     }
 
     private fun toggleHidden(appModel: AppModel) {
-        val position = adapter.appFilteredList.indexOf(appModel)
-        if (position < 0) return
-        adapter.appFilteredList.removeAt(position)
-        adapter.notifyItemRemoved(position)
-        adapter.appsList.remove(appModel)
-
-        val newSet = mutableSetOf<String>()
-        newSet.addAll(prefs.hiddenApps)
-        if (flag == Constants.FLAG_HIDDEN_APPS)
-            newSet.remove(appModel.appPackage + "|" + appModel.user.toString())
-        else
-            newSet.add(appModel.appPackage + "|" + appModel.user.toString())
-
+        // Hiding goes by app and profile, so every entry of that app goes, here and wherever it was listed twice
+        val key = appModel.appPackage + "|" + appModel.user.toString()
+        val newSet = prefs.hiddenApps
+        if (flag == Constants.FLAG_HIDDEN_APPS) newSet.remove(key) else newSet.add(key)
         prefs.hiddenApps = newSet
+
+        // Show it at once with a new list; the one the adapter holds is never changed in place
+        fun isIt(a: AppModel) = a is AppModel.App && a.appPackage + "|" + a.user.toString() == key
+        if (flag == Constants.FLAG_HIDDEN_APPS)
+            adapter.setAppList(adapter.appsList.filter { it.appPackage.isNotEmpty() && !isIt(it) }.toMutableList())
+        else {
+            currentAppList = currentAppList?.filterNot { isIt(it) }
+            updateCombinedAppList()
+        }
         if (newSet.isEmpty())
             closeDrawer()
         if (prefs.firstHide) {
@@ -577,14 +575,28 @@ class AppDrawerFragment : BaseFragment() {
         viewModel.getHiddenApps()
     }
 
+    // An empty name, or the entry's own, takes the rename away
     private fun rename(appModel: AppModel, label: String) {
-        val identifier = when (appModel) {
-            is AppModel.PinnedShortcut -> appModel.identity
-            is AppModel.App -> appModel.appPackage
+        when (appModel) {
+            is AppModel.PinnedShortcut -> prefs.setRenameLabel(appModel.identity, appModel.shortcutId, label)
+            is AppModel.App -> {
+                val own = ownLabel(appModel)
+                prefs.setRenameLabel(
+                    prefs.appRenameKey(appModel.appPackage, appModel.activityClassName, appModel.user.toString()),
+                    appModel.appPackage, if (label == own) "" else label,
+                )
+            }
             else -> return
         }
-        prefs.setAppRenameLabel(identifier, label)
         viewModel.getAppList()
+    }
+
+    private fun ownLabel(app: AppModel.App): String = try {
+        requireContext().getSystemService(android.content.pm.LauncherApps::class.java)
+            .getActivityList(app.appPackage, app.user)
+            .firstOrNull { it.componentName.className == app.activityClassName }?.label?.toString().orEmpty()
+    } catch (_: Exception) {
+        ""
     }
 
     // The apps come in A-Z order, and sorting keeps that order between equals

@@ -44,7 +44,7 @@ object AppIcons {
 
     /** Drops the cached icons of one app, e.g. after an update that may have changed them. */
     fun forget(pkg: String) {
-        cache.snapshot().keys.filter { it.startsWith("$pkg/") || it.startsWith("$pkg|") }.forEach { cache.remove(it) }
+        cache.snapshot().keys.filter { it.startsWith("$pkg/") }.forEach { cache.remove(it) }
     }
 
     fun load(context: Context, app: AppModel): Drawable? {
@@ -53,11 +53,14 @@ object AppIcons {
             cache.evictAll()
             cachedPack = pack
         }
-        val key = app.appPackage + "|" + app.user
+        // Per entry, not per app: an app with two entries can have two icons, in the pack too
+        val cls = (app as? AppModel.App)?.activityClassName.orEmpty()
+        val key = app.appPackage + "/" + cls + "|" + app.user
         cache.get(key)?.let { return it.newDrawable().mutate() }
         return try {
             val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
-            val activity = launcherApps.getActivityList(app.appPackage, app.user).firstOrNull()
+            val activities = launcherApps.getActivityList(app.appPackage, app.user)
+            val activity = activities.firstOrNull { it.componentName.className == cls } ?: activities.firstOrNull()
             val packed = if (pack.isNotEmpty() && activity != null)
                 packIcon(context, pack, activity.componentName.packageName + "/" + activity.componentName.className)
             else null

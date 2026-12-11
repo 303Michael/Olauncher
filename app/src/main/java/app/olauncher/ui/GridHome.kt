@@ -1243,13 +1243,23 @@ class GridHome(
         }
         editsWaiting = false
         val removed = viewModel.takeRemovedPackages()
-        if (removed.isEmpty() || store.unreadable) {
+        val moved = viewModel.takeMovedEntries()
+        if ((removed.isEmpty() && moved.isEmpty()) || store.unreadable) {
             if (redraw) redraw() // apps were updated: their icons may have changed
             return
         }
         val own = android.os.Process.myUserHandle().toString()
         fun sameUser(user: String, itemUser: String) = itemUser == user || (itemUser.isEmpty() && user == own)
         var changed = false
+        // Entries an app update renamed: keep their new name, so the next launch goes straight there
+        for ((pkg, user, old, new) in moved) {
+            for (i in store.items + store.dock) if (i.type == "app" && i.pkg == pkg && i.cls == old && sameUser(user, i.user)) {
+                i.cls = new; changed = true
+            }
+            for (owner in store.items) for (row in owner.links) if (row.kind == "app" && row.pkg == pkg && row.cls == old && sameUser(user, row.user)) {
+                row.cls = new; changed = true
+            }
+        }
         for ((pkg, user) in removed) {
             fun icon(i: GridItem) = (i.type == "app" || i.type == "shortcut") && i.pkg == pkg && sameUser(user, i.user)
             changed = store.items.removeAll { icon(it) } or changed

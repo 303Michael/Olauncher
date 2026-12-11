@@ -10,7 +10,7 @@ data class LinkRow(
     val kind: String, // "app", "shortcut", "url" or "phone"
     var label: String,
     val pkg: String = "",
-    val cls: String = "",
+    var cls: String = "",
     val user: String = "",
     val shortcutId: String = "",
     var target: String = "", // the address or number for "url" and "phone"
@@ -47,7 +47,7 @@ data class GridItem(
     var sx: Float = 1f,
     var sy: Float = 1f,
     val pkg: String = "",
-    val cls: String = "",
+    var cls: String = "",
     val user: String = "",
     var label: String = "",
     val shortcutId: String = "",

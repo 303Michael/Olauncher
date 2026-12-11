@@ -69,7 +69,8 @@ suspend fun getAppsList(
                 }
                 for (app in activityList) {
                     try {
-                        val appLabelShown = prefs.getAppRenameLabel(app.applicationInfo.packageName)
+                        val pkg = app.applicationInfo.packageName
+                        val appLabelShown = prefs.renameLabel(prefs.appRenameKey(pkg, app.componentName.className, profile.toString()), pkg)
                             .ifBlank { app.label.toString() }
                         val appModel = AppModel.App(
                             appLabel = appLabelShown,
@@ -147,8 +148,7 @@ private suspend fun getPinnedShortcuts(
                         // With the grid home, shortcuts already placed on the home screen stay out of the app list
                         val onGrid = gridPlaced.any { it.first == shortcut.`package` && it.second == shortcut.id }
                         if (shortcut.isPinned && (!onGrid || identity in prefs.shortcutsInList) && pinnedShortcuts.none { it.identity == identity }) {
-                            val label = prefs.getAppRenameLabel(identity)
-                                .ifBlank { prefs.getAppRenameLabel(shortcut.id) }
+                            val label = prefs.renameLabel(identity, shortcut.id)
                                 .takeIf { it.isNotBlank() }
                                 ?: shortcut.shortLabel?.toString()
                                 ?: shortcut.longLabel?.toString().orEmpty()
@@ -233,7 +233,8 @@ suspend fun getPrivateSpaceApps(
 
             for (app in launcherApps.getActivityList(null, privateSpaceHandle)) {
                 if (app.applicationInfo.packageName == BuildConfig.APPLICATION_ID) continue
-                val appLabelShown = prefs.getAppRenameLabel(app.applicationInfo.packageName)
+                val pkg = app.applicationInfo.packageName
+                val appLabelShown = prefs.renameLabel(prefs.appRenameKey(pkg, app.componentName.className, privateSpaceHandle.toString()), pkg)
                     .ifBlank { app.label.toString() }
                 appList.add(
                     AppModel.App(
@@ -254,14 +255,17 @@ suspend fun getPrivateSpaceApps(
     }
 }
 
+// Profiles found so far by their string: this runs for every icon and link, and asking the system each time is slow.
+// A profile's string never changes; one that has gone only fails to launch, as it would anyway.
+private val knownUsers = java.util.concurrent.ConcurrentHashMap<String, UserHandle>()
+
 fun getUserHandleFromString(context: Context, userHandleString: String): UserHandle {
+    knownUsers[userHandleString]?.let { return it }
     val userManager = context.getSystemService(Context.USER_SERVICE) as UserManager
     for (userHandle in userManager.userProfiles) {
-        if (userHandle.toString() == userHandleString) {
-            return userHandle
-        }
+        knownUsers[userHandle.toString()] = userHandle
     }
-    return android.os.Process.myUserHandle()
+    return knownUsers[userHandleString] ?: android.os.Process.myUserHandle()
 }
 
 fun isOlauncherDefault(context: Context): Boolean {

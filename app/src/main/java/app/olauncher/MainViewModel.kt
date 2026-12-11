@@ -71,6 +71,16 @@ class MainViewModel(application: Application, private val state: SavedStateHandl
         homeEdits.value = (homeEdits.value ?: 0) + 1
     }
 
+    // Entries found under a new name at launch: "package\nuser\nold name" to the new one, for the home to fix
+    private val movedEntries = LinkedHashMap<String, String>()
+
+    /** Entries whose saved name went out of date, as (package, user, old name, new name); empties the queue. */
+    fun takeMovedEntries(): List<List<String>> {
+        val out = movedEntries.map { (k, v) -> k.split('\n') + v }
+        movedEntries.clear()
+        return out
+    }
+
     /** The removed apps not yet taken off the home, as package to user string; empties the queue. */
     fun takeRemovedPackages(): List<Pair<String, String>> {
         val out = removedPackages.map { it.substringBefore('\n') to it.substringAfter('\n') }
@@ -225,9 +235,13 @@ class MainViewModel(application: Application, private val state: SavedStateHandl
                     return
                 }
 
-                1 -> ComponentName(packageName, activityInfo[0].name)
-                else -> ComponentName(packageName, activityInfo[activityInfo.size - 1].name)
-            }.also { prefs.updateAppActivityClassName(packageName, it.className) }
+                // The saved entry is gone (an update renamed it): the app's main one, which the system lists first
+                else -> ComponentName(packageName, activityInfo[0].name)
+            }.also {
+                prefs.updateAppActivityClassName(packageName, it.className)
+                movedEntries[packageName + "\n" + userHandle + "\n" + activityClassName.orEmpty()] = it.className
+                homeEdits.value = (homeEdits.value ?: 0) + 1
+            }
         }
 
         try {

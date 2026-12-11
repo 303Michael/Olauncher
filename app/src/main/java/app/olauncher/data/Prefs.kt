@@ -812,16 +812,29 @@ class Prefs(context: Context) {
     }
 
     fun updateAppActivityClassName(packageName: String, activityClassName: String) {
-        for (i in 1..8) {
-            if (getAppPackage(i) == packageName) setAppActivityClassName(i, activityClassName)
-        }
         if (appPackageSwipeLeft == packageName) appActivityClassNameSwipeLeft = activityClassName
         if (appPackageSwipeRight == packageName) appActivityClassNameRight = activityClassName
     }
 
-    fun getAppRenameLabel(appPackage: String): String = prefs.getString(appPackage, "").toString()
+    /**
+     * The name given to one entry of the app list, or "" for its own. [key] names the entry: see [appRenameKey],
+     * or a shortcut's identity. Renames used to be kept under [olderKey] (the package, or the shortcut id), which
+     * still counts until this entry has its own.
+     */
+    fun renameLabel(key: String, olderKey: String): String =
+        (if (prefs.contains(key)) prefs.getString(key, "") else prefs.getString(olderKey, "")).orEmpty()
 
-    fun setAppRenameLabel(appPackage: String, renameLabel: String) = prefs.edit { putString(appPackage, renameLabel) }
+    /** An empty [label] goes back to the entry's own name. */
+    fun setRenameLabel(key: String, olderKey: String, label: String) = prefs.edit {
+        when {
+            label.isNotEmpty() -> putString(key, label)
+            prefs.contains(olderKey) -> putString(key, "") // stands in front of the older, wider rename
+            else -> remove(key)
+        }
+    }
+
+    /** One app entry, so renaming one of an app's entries (or its work copy) leaves the others alone. */
+    fun appRenameKey(pkg: String, cls: String?, user: String) = "RENAME|$pkg/${cls.orEmpty()}|$user"
 
     companion object {
         const val TEXT_WHITE = 0
