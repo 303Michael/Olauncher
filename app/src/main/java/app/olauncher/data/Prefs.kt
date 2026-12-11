@@ -400,10 +400,6 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(BOLD_FONT, false)
         set(value) = prefs.edit { putBoolean(BOLD_FONT, value).apply() }
 
-    var launcherRestartTimestamp: Long
-        get() = prefs.getLong(LAUNCHER_RESTART_TIMESTAMP, 0L)
-        set(value) = prefs.edit { putLong(LAUNCHER_RESTART_TIMESTAMP, value).apply() }
-
     // Home button for recents feature disabled
     // var homeButtonShowRecents: Boolean
     //     get() = prefs.getBoolean(HOME_BUTTON_SHOW_RECENTS, false)

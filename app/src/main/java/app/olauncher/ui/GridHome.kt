@@ -83,11 +83,6 @@ class GridHome(
     private val dockRow = LinearLayout(context)
     private val content = LinearLayout(context)
 
-    // Widget being added: its id and where it should go
-    private var pendingId = -1
-    private var pendingInfo: AppWidgetProviderInfo? = null
-    private var pendingCell = intArrayOf(0, 0, 0)
-
     private fun dp(v: Int) = (v * density).toInt()
 
     // ---- moving items already on the pages ----
@@ -584,7 +579,7 @@ class GridHome(
     private fun releaseOrphans() {
         if (Build.VERSION.SDK_INT < 26 || store.unreadable) return
         val keep = store.items.filter { it.type == "widget" }.map { it.widgetId }.toMutableSet()
-        keep.add(pendingId)
+        keep.add(viewModel.pendingWidgetId)
         removed?.let { keep.add(it.widgetId) }
         host.appWidgetIds.filter { it !in keep }.forEach { host.deleteAppWidgetId(it) }
     }
@@ -723,12 +718,19 @@ class GridHome(
     }
 
     fun onBindResult(ok: Boolean) {
-        val info = pendingInfo
-        if (ok && info != null) configureOrFinish(info) else if (pendingId != -1) host.deleteAppWidgetId(pendingId)
+        val info = viewModel.pendingWidgetInfo
+        if (ok && info != null) configureOrFinish(info) else dropPendingWidget()
     }
 
     fun onConfigureResult(ok: Boolean) {
-        if (ok) finishWidget() else if (pendingId != -1) host.deleteAppWidgetId(pendingId)
+        if (ok) finishWidget() else dropPendingWidget()
+    }
+
+    private fun dropPendingWidget() {
+        val id = viewModel.pendingWidgetId
+        if (id != -1) host.deleteAppWidgetId(id)
+        viewModel.pendingWidgetId = -1
+        viewModel.pendingWidgetInfo = null
     }
 
     private fun consumePendingPick() {
@@ -1482,7 +1484,9 @@ class GridHome(
 
     private fun startAddWidget(info: AppWidgetProviderInfo, page: Int, x: Int, y: Int) {
         val id = host.allocateAppWidgetId()
-        pendingId = id; pendingInfo = info; pendingCell = intArrayOf(page, x, y)
+        viewModel.pendingWidgetId = id
+        viewModel.pendingWidgetInfo = info
+        viewModel.pendingWidgetCell = intArrayOf(page, x, y)
         if (awm.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)) {
             configureOrFinish(info)
         } else {
@@ -1502,10 +1506,11 @@ class GridHome(
         }
         try {
             // A work widget's setup screen lives in the work profile; only the widget host can open it there
-            if (info.profile != android.os.Process.myUserHandle()) cb.configureInProfile(pendingId)
+            val id = viewModel.pendingWidgetId
+            if (info.profile != android.os.Process.myUserHandle()) cb.configureInProfile(id)
             else cb.launchConfigure(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
                 component = configure
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingId)
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             })
         } catch (e: Exception) {
             finishWidget() // some widgets can't be set up by a third-party home; keep their defaults
@@ -1513,7 +1518,12 @@ class GridHome(
     }
 
     private fun finishWidget() {
-        val info = pendingInfo ?: return
+        val info = viewModel.pendingWidgetInfo ?: return
+        val pendingId = viewModel.pendingWidgetId
+        val pendingCell = viewModel.pendingWidgetCell
+        viewModel.pendingWidgetId = -1
+        viewModel.pendingWidgetInfo = null
+        if (pendingId == -1) return
         val page = pages[pendingCell[0]]
         val cw = page?.cellW()?.takeIf { it > 0 } ?: (resources.displayMetrics.widthPixels / prefs.gridCols.toFloat())
         val ch = page?.cellH()?.takeIf { it > 0 } ?: (resources.displayMetrics.heightPixels * 0.7f / prefs.gridRows)
@@ -1533,7 +1543,5 @@ class GridHome(
         )
         store.save()
         pages.values.forEach { it.render() }
-        pendingId = -1
-        pendingInfo = null
     }
 }

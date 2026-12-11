@@ -10,6 +10,7 @@ import android.os.UserHandle
 import android.os.UserManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import app.olauncher.data.AppModel
 import app.olauncher.data.Constants
@@ -24,7 +25,19 @@ import app.olauncher.helper.isPrivateSpaceLocked
 import app.olauncher.helper.showToast
 import kotlinx.coroutines.launch
 
-class MainViewModel(application: Application) : AndroidViewModel(application) {
+class MainViewModel(application: Application, private val state: SavedStateHandle) : AndroidViewModel(application) {
+
+    // A widget being added, kept while its bind or setup screen is open: the home view (and the whole
+    // activity, or even the process) can be rebuilt before the result comes back
+    var pendingWidgetId: Int
+        get() = state["pendingWidgetId"] ?: -1
+        set(value) { state["pendingWidgetId"] = value }
+    var pendingWidgetInfo: android.appwidget.AppWidgetProviderInfo?
+        get() = state["pendingWidgetInfo"]
+        set(value) { state["pendingWidgetInfo"] = value }
+    var pendingWidgetCell: IntArray // page, column, row
+        get() = state["pendingWidgetCell"] ?: intArrayOf(0, 0, 0)
+        set(value) { state["pendingWidgetCell"] = value }
 
     // Grid home: where a picked app should land. Held here because the home view is
     // destroyed while the app list is open.

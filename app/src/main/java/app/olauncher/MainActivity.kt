@@ -24,9 +24,6 @@ import androidx.navigation.findNavController
 import app.olauncher.data.Constants
 import app.olauncher.data.Prefs
 import app.olauncher.databinding.ActivityMainBinding
-import app.olauncher.helper.getColorFromAttr
-import app.olauncher.helper.hasBeenHours
-import app.olauncher.helper.hasBeenMinutes
 import app.olauncher.helper.isDefaultLauncher
 import app.olauncher.helper.isEinkDisplay
 import app.olauncher.helper.isSystemAnimationsDisabled
@@ -36,8 +33,6 @@ import app.olauncher.helper.showLauncherSelector
 import app.olauncher.helper.showToast
 import app.olauncher.ui.Sheet
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -87,7 +82,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var navController: NavController
     private lateinit var viewModel: MainViewModel
     private lateinit var binding: ActivityMainBinding
-    private var timerJob: Job? = null
+    private var shownNight = 0
     private var isResumed = false
     private var profileReceiver: BroadcastReceiver? = null
     private var launcherAppsCallback: LauncherApps.Callback? = null
@@ -113,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         if (prefs.boldFont) theme.applyStyle(R.style.BoldFontOverlay, true)
         app.olauncher.ui.Fonts.overlayStyle(prefs.fontFamily).takeIf { it != 0 }?.let { theme.applyStyle(it, true) }
         if (isEinkDisplay() || isSystemAnimationsDisabled()) theme.applyStyle(R.style.NoAnimationOverlay, true)
+        shownNight = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -155,11 +151,6 @@ class MainActivity : AppCompatActivity() {
             }
             registerReceiver(profileReceiver, filter)
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        restartLauncherOrCheckTheme()
     }
 
     override fun onResume() {
@@ -243,7 +234,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        AppCompatDelegate.setDefaultNightMode(prefs.appTheme)
+        // The manifest keeps a light / dark switch from rebuilding the screen, which suits a fixed theme.
+        // Following the system, the screen has to be rebuilt to take the new colours.
+        val night = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (night != shownNight && prefs.appTheme == AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM) recreate()
+        shownNight = night
     }
 
     private fun initObservers(viewModel: MainViewModel) {
@@ -292,28 +287,6 @@ class MainActivity : AppCompatActivity() {
         if (resetFailed) {
             val intent = Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
             startActivity(intent)
-        }
-    }
-
-    private fun restartLauncherOrCheckTheme(forceRestart: Boolean = false) {
-        if (forceRestart || prefs.launcherRestartTimestamp.hasBeenHours(4)) {
-            prefs.launcherRestartTimestamp = System.currentTimeMillis()
-            cacheDir.deleteRecursively()
-            recreate()
-        } else
-            checkTheme()
-    }
-
-    private fun checkTheme() {
-        timerJob?.cancel()
-        timerJob = lifecycleScope.launch {
-            delay(200)
-            val themeMismatch =
-                (prefs.appTheme == AppCompatDelegate.MODE_NIGHT_YES && getColorFromAttr(R.attr.primaryColor) != getColor(R.color.white))
-                        || (prefs.appTheme == AppCompatDelegate.MODE_NIGHT_NO && getColorFromAttr(R.attr.primaryColor) != getColor(R.color.black))
-            // If recreating doesn't fix the theme (e.g. an OEM ROM overriding it), don't recreate in an endless loop (#734)
-            if (themeMismatch && prefs.launcherRestartTimestamp.hasBeenMinutes(1))
-                restartLauncherOrCheckTheme(true)
         }
     }
 
