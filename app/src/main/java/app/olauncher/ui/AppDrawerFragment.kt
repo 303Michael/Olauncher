@@ -185,12 +185,25 @@ class AppDrawerFragment : BaseFragment() {
             place(0f)
             anim.addUpdateListener { place(it.animatedValue as Float) }
             anim.addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: android.animation.Animator) = settle(row)
+                override fun onAnimationEnd(a: android.animation.Animator) {
+                    settle(row)
+                    rowAnims.remove(a)
+                    if (rowAnims.isEmpty()) clipAgain()
+                }
             })
             rowAnims.add(anim)
             anim.start()
         }
         list.alpha = 1f
+        if (rowAnims.isEmpty()) clipAgain()
+    }
+
+    // Rows may only draw outside the list while they fly in; after that the list clips them again, or rows
+    // scrolling past its top and bottom would show beyond the fade
+    private fun clipAgain() {
+        val b = _binding ?: return
+        (b.root as ViewGroup).clipChildren = true
+        b.listLayer.clipChildren = true
     }
 
     private fun settle(row: View) {
@@ -208,6 +221,7 @@ class AppDrawerFragment : BaseFragment() {
         rowsPending = false
         rowAnims.toList().forEach { it.end() }
         rowAnims.clear()
+        clipAgain()
         _binding?.recyclerView?.alpha = 1f
     }
 
