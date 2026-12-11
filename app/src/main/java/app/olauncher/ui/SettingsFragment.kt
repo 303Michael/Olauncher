@@ -231,6 +231,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             handler.post { _binding?.let { buildSettings() } }
         })
         if (prefs.swipeUpOpensList) {
+            gestures += kit.stepperRow(s(R.string.swipe_up_distance), { prefs.swipeUpDistanceDp }, { prefs.swipeUpDistanceDp = it }, 40, 240, 10)
             gestures += kit.switchRow(s(R.string.swipe_scrub), s(R.string.swipe_scrub_note), { prefs.swipeUpScrubs }, {
                 prefs.swipeUpScrubs = it
                 handler.post { _binding?.let { buildSettings() } }

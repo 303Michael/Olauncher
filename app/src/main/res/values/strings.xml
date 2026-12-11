@@ -233,6 +233,7 @@
         <item quantity="other">%d apps</item>
     </plurals>
     <string name="excluded_empty">To leave an app out of the suggestions, hold it at the top of the app list and choose Exclude from suggestions.</string>
+    <string name="swipe_up_distance">Swipe up distance</string>
     <string name="swipe_scrub">Keep swiping to scrub</string>
     <string name="swipe_scrub_note">Without lifting, the swipe moves through the letters</string>
     <string name="swipe_letters_where">Where the letters are</string>

@@ -781,6 +781,8 @@ class GridHome(
     private var downX = 0f
     private var downY = 0f
     private var ignoreGesture = false
+    private var onWidget = false // down and sideways swipes are the widget's
+    private var upIsWidgets = false // the widget under the finger scrolls, so up is its too
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         lastX = ev.x; lastY = ev.y
@@ -855,17 +857,19 @@ class GridHome(
                 ignoreGesture = strip.isEditing ||
                     // Pulling a card down is not a swipe on the home screen
                     onCard(banner, ev.y) || onCard(rzBar, ev.y) ||
-                    (strip.visibility == View.VISIBLE && strip.hitsStrip(ev.x - strip.left, ev.y - strip.top)) ||
-                    pages[pager.currentItem]?.widgetAt(ev.x, ev.y - pager.top) == true
+                    (strip.visibility == View.VISIBLE && strip.hitsStrip(ev.x - strip.left, ev.y - strip.top))
+                val page = pages[pager.currentItem]
+                onWidget = page?.widgetAt(ev.x, ev.y - pager.top) == true
+                upIsWidgets = page != null && scrollsAt(page, ev.rawX, ev.rawY)
             }
 
             // Open the list while the finger is still going up, and let it carry on as a scrub
-            MotionEvent.ACTION_MOVE -> if (!ignoreGesture && prefs.swipeUpOpensList && prefs.swipeUpScrubs &&
+            MotionEvent.ACTION_MOVE -> if (!ignoreGesture && !upIsWidgets && prefs.swipeUpOpensList && prefs.swipeUpScrubs &&
                 ev.pointerCount == 1 && dragItem == null && rzItem == null && !placing()
             ) {
                 val dx = ev.x - downX
                 val dy = ev.y - downY
-                if (-dy > dp(80) && -dy > abs(dx) * 1.5f) {
+                if (-dy > dp(prefs.swipeUpDistanceDp) && -dy > abs(dx) * 1.5f) {
                     ignoreGesture = true
                     val cancel = MotionEvent.obtain(ev)
                     cancel.action = MotionEvent.ACTION_CANCEL
@@ -884,14 +888,37 @@ class GridHome(
                 val dx = ev.x - downX
                 val dy = ev.y - downY
                 val far = dp(80)
-                if (abs(dy) > far && abs(dy) > abs(dx) * 1.5f) {
-                    if (dy < 0) { if (prefs.swipeUpOpensList) { viewModel.openOriginX = ev.x; viewModel.openOriginY = ev.y; cb.openAllApps() } } else cb.swipeDown()
+                if (dy < 0 && -dy > abs(dx) * 1.5f) {
+                    if (!upIsWidgets && prefs.swipeUpOpensList && -dy > dp(prefs.swipeUpDistanceDp)) {
+                        // Or a widget under the whole swipe would take the lift as a tap
+                        val cancel = MotionEvent.obtain(ev)
+                        cancel.action = MotionEvent.ACTION_CANCEL
+                        super.dispatchTouchEvent(cancel)
+                        cancel.recycle()
+                        viewModel.openOriginX = ev.x; viewModel.openOriginY = ev.y
+                        cb.openAllApps()
+                        return true
+                    }
+                } else if (onWidget) {
+                    // nothing: the widget had this one
+                } else if (dy > far && dy > abs(dx) * 1.5f) {
+                    cb.swipeDown()
                 } else if (prefs.homePages == 1 && abs(dx) > far && abs(dx) > abs(dy) * 1.5f) {
                     if (dx < 0) cb.swipeLeft() else cb.swipeRight()
                 }
             }
         }
         return super.dispatchTouchEvent(ev)
+    }
+
+    // Whether anything under this screen point scrolls up and down (lists, calendars, card stacks)
+    private fun scrollsAt(v: View, x: Float, y: Float): Boolean {
+        if (v.visibility != View.VISIBLE) return false
+        val at = IntArray(2)
+        v.getLocationOnScreen(at)
+        if (x < at[0] || x >= at[0] + v.width || y < at[1] || y >= at[1] + v.height) return false
+        if (v.canScrollVertically(1) || v.canScrollVertically(-1) || v is android.widget.StackView) return true
+        return v is ViewGroup && (0 until v.childCount).any { scrollsAt(v.getChildAt(it), x, y) }
     }
 
     // ---- pages ----

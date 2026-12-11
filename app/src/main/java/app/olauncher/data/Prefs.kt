@@ -285,6 +285,11 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(SWIPE_UP_LIST, true)
         set(value) = prefs.edit { putBoolean(SWIPE_UP_LIST, value).apply() }
 
+    /** How far a swipe up from home has to travel to open the app list. */
+    var swipeUpDistanceDp: Int
+        get() = prefs.getInt("SWIPE_UP_DISTANCE", 80)
+        set(value) = prefs.edit { putInt("SWIPE_UP_DISTANCE", value).apply() }
+
     /** A swipe up from home keeps going: the same finger scrubs the letters once the list is there. */
     var swipeUpScrubs: Boolean
         get() = prefs.getBoolean("SWIPE_UP_SCRUBS", true)
