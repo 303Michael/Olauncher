@@ -103,6 +103,14 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
         }
     }
 
+    // Where the list is when nothing is touched: a wide accent hash with its letter set into it
+    private fun hash(c: Canvas, mark: String, x: Float, y: Float) {
+        fill.color = accent.accent
+        c.drawRect(x - dp(22f), y - dp(1.5f), x - dp(9f), y + dp(1.5f), fill)
+        c.drawRect(x + dp(9f), y - dp(1.5f), x + dp(22f), y + dp(1.5f), fill)
+        letter(c, mark, x, y, 12f, accent.accent)
+    }
+
     private fun dots(c: Canvas, s: State, inward: Float) {
         val step = (s.bottom - s.top) / s.letters.size
         val active = s.selected >= 0
@@ -112,7 +120,7 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
         fun dot(i: Int, y: Float, left: Float) {
             val g = swell(s, i)
             val x = onScreen(s, s.cx + inward * out * g, dp(6f))
-            if (i == here) pill(c, x, y, dp(9f), dp(9f), accent.accent)
+            if (i == here) hash(c, s.letters[i], x, y)
             else pill(c, x, y, dp(4f + 6f * g), dp(4f + 6f * g), faded(text, (0.5f + 0.4f * g) * left))
         }
         if (s.rail) {
@@ -174,8 +182,9 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
             val x = onScreen(s, s.cx + inward * out * g, dp(30f))
             val inRange = i in s.letters.indices
             // A few letters are set into their ticks, and the dot that ends the list, as on the A-Z strip
-            val mark = if (inRange) s.letters[i].takeIf { it in MAJOR } else null
-            val half = dp((if (mark != null) 17f else 7f) + 18f * g)
+            val resting = !active && i == here
+            val mark = if (inRange) s.letters[i].takeIf { resting || it in MAJOR } else null
+            val half = dp((if (resting) 22f else if (mark != null) 17f else 7f) + 18f * g)
             fill.color = if (i == here) accent.accent else faded(text, (0.5f + 0.5f * g) * left)
             val thick = dp(if (i == here) 2f else 1f)
             if (mark != null) {
@@ -203,6 +212,6 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
         const val BEAD = 2
         const val DIAL = 3
         private val MAJOR = setOf("★", "A", "E", "J", "O", "T", "Z", "•")
-        private const val FADE_DP = 60f // how far the marks carry on past each end
+        private const val FADE_DP = 100f // how far the marks carry on past each end
     }
 }

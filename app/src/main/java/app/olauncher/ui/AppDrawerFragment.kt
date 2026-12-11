@@ -154,7 +154,7 @@ class AppDrawerFragment : BaseFragment() {
         val slide = prefs.listAnimation == 2
         val side = list.width.toFloat()
         // One pace for all three, set in Settings; a line of icons moves as one
-        val pace = when (prefs.listSpeed) { 0 -> 1.6f; 2 -> 0.55f; else -> 1f }
+        val pace = when (prefs.listSpeed) { 0 -> 1.6f; 2 -> 0.55f; 3 -> 0.3f; else -> 1f }
         val step = if (zoom) 12L else 22L
         var line = -1
         var lastTop = Int.MIN_VALUE
@@ -650,7 +650,14 @@ class AppDrawerFragment : BaseFragment() {
         }
         adapter.labelContext = requireContext().applicationContext
         val appContext = requireContext().applicationContext
-        adapter.topApps = { apps -> topApps(appContext, apps) }
+        adapter.topApps = { apps ->
+            val top = topApps(appContext, apps)
+            // A small heading where the favorites end and the suggestions begin
+            val marked = prefs.favoriteApps
+            val firstSuggested = top.indexOfFirst { LaunchLog.keyOf(it) !in marked }
+            if (firstSuggested > 0) top.toMutableList().also { it.add(firstSuggested, AppModel.LetterHeader("", getString(R.string.suggested_marker))) }
+            else top
+        }
         adapter.onAction = { action ->
             when (action) {
                 "settings" -> try {

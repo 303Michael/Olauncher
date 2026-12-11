@@ -104,7 +104,7 @@ class AppDrawerAdapter(
         val start = full.indexOfFirst { it is AppModel.LetterHeader && it.letter == letter }
         if (start < 0) return
         var end = full.size
-        for (i in start + 1 until full.size) if (full[i] is AppModel.LetterHeader || full[i] is AppModel.PrivateSpaceHeader) { end = i; break }
+        for (i in start + 1 until full.size) if ((full[i] as? AppModel.LetterHeader)?.letter?.isNotEmpty() == true || full[i] is AppModel.PrivateSpaceHeader) { end = i; break }
         appFilteredList = full.subList(start, end).toMutableList()
         submitList(appFilteredList)
     }
@@ -292,7 +292,7 @@ class AppDrawerAdapter(
     fun letterPositions(): LinkedHashMap<String, Int> {
         val map = LinkedHashMap<String, Int>()
         (parkedList ?: appFilteredList).forEachIndexed { i, item ->
-            if (item is AppModel.LetterHeader) map[item.letter] = i
+            if (item is AppModel.LetterHeader && item.letter.isNotEmpty()) map[item.letter] = i // no letter: the Suggested heading
         }
         return map
     }

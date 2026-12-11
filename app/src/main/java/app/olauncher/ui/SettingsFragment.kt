@@ -174,7 +174,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         )
         list += kit.segmentedRow(
             s(R.string.list_speed),
-            listOf(s(R.string.seg_speed_slow), s(R.string.seg_speed_normal), s(R.string.seg_speed_fast)),
+            listOf(s(R.string.seg_speed_slow), s(R.string.seg_speed_normal), s(R.string.seg_speed_fast), s(R.string.seg_speed_faster)),
             { prefs.listSpeed }, { prefs.listSpeed = it },
         )
         list += kit.segmentedRow(

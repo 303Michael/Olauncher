@@ -303,9 +303,9 @@ class Prefs(context: Context) {
         get() = prefs.getInt(LIST_ANIM, 0).coerceIn(0, 3)
         set(value) = prefs.edit { putInt(LIST_ANIM, value).apply() }
 
-    /** How fast rise, slide and zoom play: 0 slow, 1 normal, 2 fast. */
+    /** How fast rise, slide and zoom play: 0 slow, 1 normal, 2 fast, 3 faster. */
     var listSpeed: Int
-        get() = prefs.getInt("LIST_SPEED", 1).coerceIn(0, 2)
+        get() = prefs.getInt("LIST_SPEED", 1).coerceIn(0, 3)
         set(value) = prefs.edit { putInt("LIST_SPEED", value).apply() }
 
     /** Space around each app in the list, in dp; below zero means the screen size's usual. */

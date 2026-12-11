@@ -170,6 +170,8 @@
     <string name="seg_speed_slow">Slow</string>
     <string name="seg_speed_normal">Normal</string>
     <string name="seg_speed_fast">Fast</string>
+    <string name="seg_speed_faster">Faster</string>
+    <string name="suggested_marker">Suggested</string>
     <string name="list_spacing">App spacing</string>
     <string name="scrub_blur">Blur when it moves fast</string>
     <string name="scrubber_look">Scrubber look</string>
