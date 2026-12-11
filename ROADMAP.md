@@ -39,8 +39,8 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Direct visual editor for the home grid: set icon rows, columns, and top, bottom and side padding (each separate) while seeing the result
 - Classic text apps as a placeable widget: the classic home is gone (code is in git history, tag `checkpoint-classic-home`). Plan: a built-in widget type in the grid that can be moved and resized, showing N text rows of chosen apps plus optional clock/date, with its own settings (which apps, count, font, size, alignment). Not a real Android AppWidget, so no RemoteViews limits.
 
-## Before finishing the new app list access (swipe up and scrubber)
-- When it is close to final, and if the timing makes sense, do a full review of the code and the UX/UI with a more capable model
+## Next: full review
+- A full review of the whole project, code and UX/UI separately, with a more capable model (prompts written Dec 2026)
 
 ## Tried and dropped (so we remember we tried them)
 - A-Z scrubber on the home screen (the edge strip that opened the list at a letter, on lift or on touch): dropped Dec 2026. The scrubber in the app list is the only one; swipe up from home is the way in.
