@@ -269,14 +269,27 @@ class AppDrawerFragment : BaseFragment() {
         binding.recyclerView.scrollToPosition(0)
     }
 
+    // The dial closes its scale with a Z even when no app starts with one; it takes you to the group after the letters
+    private fun letterPositions(): Map<String, Int> {
+        val real = adapter.letterPositions()
+        if (prefs.scrubberLook != ScrubberLooks.DIAL || "Z" in real || "•" !in real) return real
+        val out = LinkedHashMap<String, Int>()
+        for ((k, v) in real) {
+            if (k == "•") out["Z"] = v
+            out[k] = v
+        }
+        return out
+    }
+
     private fun scrollToLetter(letter: String) {
         endRows()
+        val letter = if (letter == "Z" && "Z" !in adapter.letterPositions()) "•" else letter
         if (prefs.scrubMode == 1) {
             scrubLetter = letter
             adapter.showOnlyLetter(letter)
             binding.recyclerView.scrollToPosition(0)
         } else if (prefs.scrubMode == 0) {
-            adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
+            letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
         }
     }
 
@@ -284,7 +297,7 @@ class AppDrawerFragment : BaseFragment() {
     // and the list is that far from this letter's header to the next one's
     private fun scrollWithin(letter: String, within: Float) {
         if (prefs.scrubMode != 2) return
-        val positions = adapter.letterPositions()
+        val positions = letterPositions()
         val start = positions[letter] ?: return
         val end = positions.values.firstOrNull { it > start } ?: (adapter.itemCount - 1)
         val target = start + within * (end - start)
@@ -304,7 +317,7 @@ class AppDrawerFragment : BaseFragment() {
         // Scroll only after the full list is on screen, and make sure the rows below get laid out
         adapter.showAll {
             val b = _binding ?: return@showAll
-            adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
+            letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
             b.recyclerView.post { _binding?.recyclerView?.let { it.requestLayout(); it.invalidate() } }
         }
     }
@@ -628,7 +641,7 @@ class AppDrawerFragment : BaseFragment() {
         binding.waveSideBar.onScrubMoved = { letter, within -> scrollWithin(letter, within) }
         binding.waveSideBar.onScrubEnd = { endScrub() }
         binding.waveSideBar.appUnder = { letter ->
-            adapter.letterPositions()[letter]?.let { adapter.currentList.getOrNull(it + 1)?.appLabel }
+            letterPositions()[letter]?.let { adapter.currentList.getOrNull(it + 1)?.appLabel }
         }
         // Still holding the swipe that opened this list: a quick flick has already lifted and gets none of it
         if (flag == Constants.FLAG_LAUNCH_APP && viewModel.scrubActive && viewModel.swipeScrub) {
@@ -665,7 +678,7 @@ class AppDrawerFragment : BaseFragment() {
                     keepTop = false
                     linearLayoutManager.scrollToPositionWithOffset(0, 0)
                 }
-                val positions = adapter.letterPositions()
+                val positions = letterPositions()
                 b.waveSideBar.letters = positions.keys.toList()
                 b.waveSideBar.visibility = if (positions.isEmpty()) View.GONE else View.VISIBLE
                 // Opened from the home edge strip: jump to the chosen letter, once
@@ -787,7 +800,7 @@ class AppDrawerFragment : BaseFragment() {
 
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 val first = linearLayoutManager.findFirstVisibleItemPosition()
-                val passed = adapter.letterPositions().values.count { it <= first }
+                val passed = letterPositions().values.count { it <= first }
                 _binding?.waveSideBar?.listLetter = max(0, passed - 1)
             }
 

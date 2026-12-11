@@ -107,10 +107,13 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
         val step = (s.bottom - s.top) / s.letters.size
         val active = s.selected >= 0
         val out = reach(s, inward)
+        // Where the list is, when nothing is being touched
+        val here = if (active) Int.MIN_VALUE else s.position.toInt().coerceIn(0, s.letters.size - 1)
         fun dot(i: Int, y: Float, left: Float) {
             val g = swell(s, i)
             val x = onScreen(s, s.cx + inward * out * g, dp(6f))
-            pill(c, x, y, dp(4f + 6f * g), dp(4f + 6f * g), faded(text, (0.5f + 0.4f * g) * left))
+            if (i == here) pill(c, x, y, dp(9f), dp(9f), accent.accent)
+            else pill(c, x, y, dp(4f + 6f * g), dp(4f + 6f * g), faded(text, (0.5f + 0.4f * g) * left))
         }
         if (s.rail) {
             for (i in s.letters.indices) if (i != s.selected) dot(i, s.top + step * (i + 0.5f), 1f)
@@ -164,6 +167,8 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
         val step = (s.bottom - s.top) / s.letters.size
         val active = s.selected >= 0
         val out = reach(s, inward)
+        // The tick for the letter under the finger, or for where the list is when nothing is touched
+        val here = if (active) s.selected else s.position.toInt().coerceIn(0, s.letters.size - 1)
         fun tick(i: Int, y: Float, left: Float) {
             val g = swell(s, i)
             val x = onScreen(s, s.cx + inward * out * g, dp(30f))
@@ -171,13 +176,13 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
             // A few letters are set into their ticks, and the dot that ends the list, as on the A-Z strip
             val mark = if (inRange) s.letters[i].takeIf { it in MAJOR } else null
             val half = dp((if (mark != null) 17f else 7f) + 18f * g)
-            fill.color = if (i == s.selected) accent.accent else faded(text, (0.5f + 0.5f * g) * left)
-            val thick = dp(if (i == s.selected) 2f else 1f)
+            fill.color = if (i == here) accent.accent else faded(text, (0.5f + 0.5f * g) * left)
+            val thick = dp(if (i == here) 2f else 1f)
             if (mark != null) {
                 // The tick breaks around its letter
                 c.drawRect(x - half, y - thick, x - dp(7f), y + thick, fill)
                 c.drawRect(x + dp(7f), y - thick, x + half, y + thick, fill)
-                letter(c, mark, x, y, if (mark == "•") 16f else 11f, if (i == s.selected) accent.accent else faded(text, 0.9f))
+                letter(c, mark, x, y, if (mark == "•") 16f else 11f, if (i == here) accent.accent else faded(text, 0.9f))
             } else c.drawRect(x - half, y - thick, x + half, y + thick, fill)
         }
         if (s.rail) {
