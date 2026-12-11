@@ -172,11 +172,11 @@ class Prefs(context: Context) {
         set(value) = prefs.edit { putBoolean(DAILY_WALLPAPER, value).apply() }
 
     var gridCols: Int
-        get() = prefs.getInt(GRID_COLS, 5)
+        get() = prefs.getInt(GRID_COLS, 5).coerceIn(3, 9)
         set(value) = prefs.edit { putInt(GRID_COLS, value).apply() }
 
     var gridRows: Int
-        get() = prefs.getInt(GRID_ROWS, 6)
+        get() = prefs.getInt(GRID_ROWS, 6).coerceIn(3, 12)
         set(value) = prefs.edit { putInt(GRID_ROWS, value).apply() }
 
     // Typeface family key (see Fonts); blank means the theme default
@@ -186,25 +186,25 @@ class Prefs(context: Context) {
 
     // Text size percentages for home icon labels, the app list, and navigation (letter strip, dots, headers)
     var fontScaleHome: Int
-        get() = prefs.getInt(FONT_SCALE_HOME, 100)
+        get() = prefs.getInt(FONT_SCALE_HOME, 100).coerceIn(60, 200)
         set(value) = prefs.edit { putInt(FONT_SCALE_HOME, value).apply() }
 
     var fontScaleList: Int
-        get() = prefs.getInt(FONT_SCALE_LIST, 100)
+        get() = prefs.getInt(FONT_SCALE_LIST, 100).coerceIn(60, 200)
         set(value) = prefs.edit { putInt(FONT_SCALE_LIST, value).apply() }
 
     var fontScaleNav: Int
-        get() = prefs.getInt(FONT_SCALE_NAV, 100)
+        get() = prefs.getInt(FONT_SCALE_NAV, 100).coerceIn(60, 200)
         set(value) = prefs.edit { putInt(FONT_SCALE_NAV, value).apply() }
 
     // Search box at the top of the app list; flows that need it (rename) show it regardless
     /** Menu accent: where it comes from (see Palette) and, for a picked colour, its hue. */
     var accentSource: Int
-        get() = prefs.getInt("ACCENT_SOURCE", 0)
+        get() = prefs.getInt("ACCENT_SOURCE", 0).coerceIn(0, 2)
         set(value) = prefs.edit { putInt("ACCENT_SOURCE", value).apply() }
 
     var accentHue: Int
-        get() = prefs.getInt("ACCENT_HUE", 340)
+        get() = prefs.getInt("ACCENT_HUE", 340).coerceIn(0, 359)
         set(value) = prefs.edit { putInt("ACCENT_HUE", value).apply() }
 
     // Text over the wallpaper has its own setting, apart from the light / dark theme of the menus.
@@ -218,11 +218,11 @@ class Prefs(context: Context) {
     }
 
     var homeTextColor: Int
-        get() = textChoice("HOME_TEXT_COLOR")
+        get() = textChoice("HOME_TEXT_COLOR").coerceIn(0, 2)
         set(value) = prefs.edit { putInt("HOME_TEXT_COLOR", value).apply() }
 
     var listTextColor: Int
-        get() = textChoice("LIST_TEXT_COLOR")
+        get() = textChoice("LIST_TEXT_COLOR").coerceIn(0, 2)
         set(value) = prefs.edit { putInt("LIST_TEXT_COLOR", value).apply() }
 
     /** Pinned shortcuts that stay in the app list even while they are also on the home screen. */
@@ -251,12 +251,12 @@ class Prefs(context: Context) {
         set(value) = prefs.edit { putStringSet("SUGGEST_EXCLUDED", value).apply() }
 
     var suggestedShown: Int
-        get() = prefs.getInt("SUGGESTED_SHOWN", 5)
+        get() = prefs.getInt("SUGGESTED_SHOWN", 5).coerceIn(0, 10)
         set(value) = prefs.edit { putInt("SUGGESTED_SHOWN", value).apply() }
 
     /** How many snap steps a grid cell has for widgets: 1, 2 or 4. Icons stay on whole cells. */
     var widgetSnap: Int
-        get() = prefs.getInt("WIDGET_SNAP", 2)
+        get() = prefs.getInt("WIDGET_SNAP", 2).let { if (it == 1 || it == 2 || it == 4) it else 2 }
         set(value) = prefs.edit { putInt("WIDGET_SNAP", value).apply() }
 
     /** Widgets may overlap each other and icons. */
@@ -269,7 +269,7 @@ class Prefs(context: Context) {
         set(value) = prefs.edit { putBoolean(APP_SEARCH, value).apply() }
 
     var gridIconDp: Int
-        get() = prefs.getInt(GRID_ICON_DP, 52)
+        get() = prefs.getInt(GRID_ICON_DP, 52).coerceIn(32, 80)
         set(value) = prefs.edit { putInt(GRID_ICON_DP, value).apply() }
 
     var gridLabels: Boolean
@@ -281,16 +281,16 @@ class Prefs(context: Context) {
         set(value) = prefs.edit { putBoolean(DOCK_ENABLED, value).apply() }
 
     var dockSlots: Int
-        get() = prefs.getInt(DOCK_SLOTS, 5)
+        get() = prefs.getInt(DOCK_SLOTS, 5).coerceIn(3, 9)
         set(value) = prefs.edit { putInt(DOCK_SLOTS, value).apply() }
 
     var homePages: Int
-        get() = prefs.getInt(HOME_PAGES, 2)
+        get() = prefs.getInt(HOME_PAGES, 2).coerceIn(1, 6)
         set(value) = prefs.edit { putInt(HOME_PAGES, value).apply() }
 
     /** How far a swipe up from home has to travel to open the app list. */
     var swipeUpDistanceDp: Int
-        get() = prefs.getInt("SWIPE_UP_DISTANCE", 80)
+        get() = prefs.getInt("SWIPE_UP_DISTANCE", 80).coerceIn(40, 240)
         set(value) = prefs.edit { putInt("SWIPE_UP_DISTANCE", value).apply() }
 
     /** A swipe up from home keeps going: the same finger scrubs the letters once the list is there. */
@@ -310,7 +310,7 @@ class Prefs(context: Context) {
 
     /** Space around each app in the list, in dp; below zero means the screen size's usual. */
     var listSpacing: Int
-        get() = prefs.getInt("LIST_SPACING", -1)
+        get() = prefs.getInt("LIST_SPACING", -1).coerceIn(-1, 32)
         set(value) = prefs.edit { putInt("LIST_SPACING", value).apply() }
 
     // Scrubbing the A-Z strip: 0 jump the list to the letter, 1 show only that letter's apps until the finger lifts,
@@ -341,7 +341,7 @@ class Prefs(context: Context) {
 
     // What each drawer row shows: 0 = text, 1 = icon + text, 2 = icon only
     var drawerDisplay: Int
-        get() = prefs.getInt(DRAWER_DISPLAY, 0)
+        get() = prefs.getInt(DRAWER_DISPLAY, 0).coerceIn(0, 2)
         set(value) = prefs.edit { putInt(DRAWER_DISPLAY, value).apply() }
 
     // Minimum width (dp) of the tappable area of each app in the drawer list
@@ -351,13 +351,13 @@ class Prefs(context: Context) {
         set(value) = prefs.edit { putBoolean(TAP_PREVIEW, value).apply() }
 
     var tapMinWidthDp: Int
-        get() = prefs.getInt(TAP_MIN_WIDTH, 112)
+        get() = prefs.getInt(TAP_MIN_WIDTH, 112).coerceIn(0, 400)
         set(value) = prefs.edit { putInt(TAP_MIN_WIDTH, value).apply() }
 
     // A-Z scrubber range, as a percentage of the drawer height
     /** Centre of the scrubber's letters as a share of the width; -1 keeps them by the right edge. */
     var scrubberX: Float
-        get() = prefs.getFloat("SCRUBBER_X", -1f)
+        get() = prefs.getFloat("SCRUBBER_X", -1f).let { if (it < 0f) -1f else it.coerceAtMost(1f) }
         set(value) = prefs.edit { putFloat("SCRUBBER_X", value).apply() }
 
     var scrubberPadDp: Float
@@ -365,11 +365,11 @@ class Prefs(context: Context) {
         set(value) = prefs.edit { putFloat("SCRUBBER_PAD", value).apply() }
 
     var scrubberTop: Int
-        get() = prefs.getInt(SCRUBBER_TOP, 30)
+        get() = prefs.getInt(SCRUBBER_TOP, 30).coerceIn(0, 100)
         set(value) = prefs.edit { putInt(SCRUBBER_TOP, value).apply() }
 
     var scrubberBottom: Int
-        get() = prefs.getInt(SCRUBBER_BOTTOM, 90)
+        get() = prefs.getInt(SCRUBBER_BOTTOM, 90).coerceIn(0, 100)
         set(value) = prefs.edit { putInt(SCRUBBER_BOTTOM, value).apply() }
 
     var appLabelAlignment: Int
@@ -393,7 +393,7 @@ class Prefs(context: Context) {
         set(value) = prefs.edit { putInt(APP_THEME, value).apply() }
 
     var textSizeScale: Float
-        get() = prefs.getFloat(TEXT_SIZE_SCALE, 1.0f)
+        get() = prefs.getFloat(TEXT_SIZE_SCALE, 1.0f).let { if (it.isNaN()) 1f else it.coerceIn(0.5f, 2f) }
         set(value) = prefs.edit { putFloat(TEXT_SIZE_SCALE, value).apply() }
 
     var boldFont: Boolean
@@ -410,7 +410,7 @@ class Prefs(context: Context) {
     //     set(value) = prefs.edit { putBoolean(HOME_BUTTON_SHOW_RECENTS, value).apply() }
 
     var hiddenApps: MutableSet<String>
-        get() = prefs.getStringSet(HIDDEN_APPS, mutableSetOf()) as MutableSet<String>
+        get() = prefs.getStringSet(HIDDEN_APPS, emptySet())?.toMutableSet() ?: mutableSetOf()
         set(value) = prefs.edit { putStringSet(HIDDEN_APPS, value).apply() }
 
     var hiddenAppsUpdated: Boolean

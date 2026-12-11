@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Auto backup on Android 11 and older. Imported fonts stay out: they could fill the 25 MB limit. -->
+<!-- Auto backup on Android 11 and older. Imported fonts stay out: they could fill the 25 MB limit.
+     What was opened and when (launch_log) stays on the phone. -->
 <full-backup-content>
     <exclude domain="file" path="fonts/" />
+    <exclude domain="sharedpref" path="launch_log.xml" />
 </full-backup-content>

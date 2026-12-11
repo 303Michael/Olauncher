@@ -256,9 +256,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             dim = { !prefs.swipeRightEnabled }, onTap = { showAppListIfEnabled(Constants.FLAG_SET_SWIPE_RIGHT_APP) },
             onLong = { prefs.swipeRightEnabled = !prefs.swipeRightEnabled; buildSettings() })
         gestures += kit.actionRow(s(R.string.backup_settings)) { backupSettings() }
-        gestures += kit.actionRow(s(R.string.restore_settings)) {
-            (requireActivity() as app.olauncher.MainActivity).restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
-        }
+        gestures += kit.actionRow(s(R.string.restore_settings)) { confirmRestore() }
         kit.group(binding.sectionGestures, gestures)
     }
 
@@ -289,6 +287,18 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         } catch (e: Exception) {
             Toast.makeText(requireContext(), R.string.backup_failed, Toast.LENGTH_LONG).show()
         }
+    }
+
+    // A restore can't be undone, and widgets it leaves out are gone for good
+    private fun confirmRestore() {
+        val sheet = Sheet(requireContext())
+        sheet.title(getString(R.string.restore_settings))
+        sheet.message(getString(R.string.restore_warning))
+        sheet.buttons(getString(R.string.restore_choose), {
+            (activity as? app.olauncher.MainActivity)?.restoreLauncher
+                ?.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+        }, getString(R.string.grid_cancel))
+        sheet.show()
     }
 
     private fun showExcludedApps() {

@@ -52,6 +52,8 @@
     <string name="backup_unsupported">Backup needs Android 10 or newer</string>
     <string name="restore_done">Settings restored</string>
     <string name="restore_failed">That file is not a launcher backup</string>
+    <string name="restore_warning">Restoring replaces every setting and the whole home screen with the ones in the file. Widgets added since that backup was made are removed for good. Widgets from another phone show as unavailable until you add them again.</string>
+    <string name="restore_choose">Choose file</string>
     <string name="grid_empty_hint">Hold an app in the app list and drag it here</string>
     <string name="search_apps">Search apps</string>
     <string name="app_search_setting">App search box</string>

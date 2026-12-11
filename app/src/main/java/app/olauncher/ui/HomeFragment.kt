@@ -191,13 +191,15 @@ class HomeFragment : BaseFragment() {
                 options
             )
         } catch (e: Exception) {
-            findNavController().navigate(
-                R.id.appListFragment,
-                bundleOf(
-                    Constants.Key.FLAG to flag
-                )
-            )
+            // The action fails when the home is no longer the current screen (most often: the list is
+            // already open). Only retry from the home, or a second list would open over the first.
             e.printStackTrace()
+            val nav = findNavController()
+            if (nav.currentDestination?.id == R.id.mainFragment) try {
+                nav.navigate(R.id.appListFragment, bundleOf(Constants.Key.FLAG to flag))
+            } catch (e2: Exception) {
+                e2.printStackTrace()
+            }
         }
     }
 

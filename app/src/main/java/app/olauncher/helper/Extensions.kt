@@ -47,8 +47,9 @@ fun View.showKeyboard(show: Boolean = true) {
     if (show.not()) return
     if (this.requestFocus())
         postDelayed({
+            // Asked for this view, so it also works inside a sheet's own window
             val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, InputMethodManager.HIDE_IMPLICIT_ONLY)
+            imm.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
         }, 100)
 }
 
@@ -98,7 +99,11 @@ fun Context.resetLauncherViaFakeActivity() {
 fun Context.openSearch(query: String? = null) {
     val intent = Intent(Intent.ACTION_WEB_SEARCH)
     intent.putExtra(SearchManager.QUERY, query ?: "")
-    startActivity(intent)
+    try {
+        startActivity(intent)
+    } catch (_: Exception) {
+        showToast(getString(R.string.unable_to_open_app)) // no browser or search app takes it
+    }
 }
 
 private var isEinkDevice: Boolean? = null

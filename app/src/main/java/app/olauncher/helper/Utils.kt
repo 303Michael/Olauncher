@@ -345,7 +345,11 @@ fun Context.openUrl(url: String) {
     if (url.isEmpty()) return
     val intent = Intent(Intent.ACTION_VIEW)
     intent.data = Uri.parse(url)
-    startActivity(intent)
+    try {
+        startActivity(intent)
+    } catch (_: Exception) {
+        showToast(getString(R.string.unable_to_open_app)) // no browser takes it
+    }
 }
 
 fun Context.isSystemApp(packageName: String, user: UserHandle? = null): Boolean {
