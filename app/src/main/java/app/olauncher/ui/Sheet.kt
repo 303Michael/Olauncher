@@ -40,7 +40,7 @@ class BoundedScroll(ctx: Context, private val maxPx: Int) : ScrollView(ctx) {
  * The body of a sheet: a downward drag that starts on its heading (the handle, the title, and whatever
  * else sits above a list or the first menu row) pulls the sheet down, and far or fast enough closes it.
  */
-private class PullPanel(ctx: Context, private val onPulledAway: () -> Unit) : LinearLayout(ctx) {
+internal class PullPanel(ctx: Context, private val onPulledAway: () -> Unit) : LinearLayout(ctx) {
     /** The first view that is not part of the heading. */
     var body: View? = null
 
@@ -102,7 +102,9 @@ private class PullPanel(ctx: Context, private val onPulledAway: () -> Unit) : Li
                 if (!pulling) startsPull(e)
                 if (pulling) translationY = (e.rawY - startY).coerceAtLeast(0f)
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (pulling) {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (!pulling) {
+                if (e.actionMasked == MotionEvent.ACTION_UP && abs(e.rawX - downX) < slop && abs(e.rawY - downY) < slop) performClick()
+            } else {
                 pulling = false
                 tracker?.computeCurrentVelocity(1000)
                 val speed = tracker?.yVelocity ?: 0f

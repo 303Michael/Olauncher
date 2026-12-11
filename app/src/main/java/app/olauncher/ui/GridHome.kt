@@ -343,7 +343,7 @@ class GridHome(
         val bar = card(
             context.getString(R.string.resize_title), context.getString(R.string.resize_note),
             listOf(cardButton(R.string.grid_done, true) { endResize() }),
-        )
+        ) { endResize() }
         addView(bar, LayoutParams(-1, -2, Gravity.BOTTOM))
         rzBar = bar
         rzLayout()
@@ -357,8 +357,8 @@ class GridHome(
     // ---- bottom cards (resize, placement) ----
 
     /** A small sheet that leaves the home screen usable. Tapping it moves it to the other edge. */
-    private fun card(title: String, note: String, buttons: List<TextView>): LinearLayout {
-        val box = LinearLayout(context)
+    private fun card(title: String, note: String, buttons: List<TextView>, onPulledAway: () -> Unit): LinearLayout {
+        val box = PullPanel(context, onPulledAway)
         box.orientation = LinearLayout.VERTICAL
         box.elevation = dp(6).toFloat()
         box.addView(
@@ -367,6 +367,7 @@ class GridHome(
         box.addView(kit.tv(18f, kit.text).apply { text = title; setPadding(dp(8), 0, dp(8), 0) })
         box.addView(kit.tv(13f, kit.muted).apply { text = note; setPadding(dp(8), dp(4), dp(8), dp(14)) })
         val row = LinearLayout(context)
+        box.body = row
         buttons.forEachIndexed { i, b ->
             row.addView(b, LinearLayout.LayoutParams(0, dp(56), 1f).apply { if (i > 0) marginStart = dp(8) })
         }
@@ -615,7 +616,7 @@ class GridHome(
         val name = app?.appLabel ?: widget!!.loadLabel(context.packageManager).toString()
         val buttons = mutableListOf(cardButton(R.string.grid_cancel, false) { clearPlacement() })
         if (app != null && prefs.dockEnabled) buttons.add(cardButton(R.string.grid_to_dock, true) { placeInDock() })
-        banner = card(context.getString(R.string.place_title, name), context.getString(R.string.place_note), buttons)
+        banner = card(context.getString(R.string.place_title, name), context.getString(R.string.place_note), buttons) { clearPlacement() }
         addView(banner, LayoutParams(-1, -2, Gravity.BOTTOM))
     }
 
@@ -850,6 +851,8 @@ class GridHome(
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.x; downY = ev.y
                 ignoreGesture = strip.isEditing ||
+                    // Pulling a card down is not a swipe on the home screen
+                    onCard(banner, ev.y) || onCard(rzBar, ev.y) ||
                     (strip.visibility == View.VISIBLE && strip.hitsStrip(ev.x - strip.left, ev.y - strip.top)) ||
                     pages[pager.currentItem]?.widgetAt(ev.x, ev.y - pager.top) == true
             }
