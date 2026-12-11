@@ -7,6 +7,7 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Own app ID (`com.michael.launcher`), installs next to Olauncher
 - A-Z drawer with letter section headers
 - Right-edge A-Z scrubber: letter bubble, haptic tick, adjustable range (long-press the strip)
+- Swipe up, rest the thumb, and the same finger scrubs; letters at thumb height or at the strip, shown or hidden
 - Tap-to-open app list icon on the home screen (bottom right, under the scrubber column)
 - Hidden apps reachable from the end of the app list (also still under the launcher name in Settings); layout backup/restore
 - Scrubber haptics (needs the phone's system Touch feedback intensity above zero)
@@ -48,9 +49,9 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Extended search: the search box also finds contacts, app shortcuts and web results (contacts need a permission)
 
 ## Under discussion (not to be built yet)
-- Swipe up opens the app list without lifting the finger, and the same finger keeps going. Ideas: no visible
-  scrubber; right side of the screen scrubs, left side scrolls; draggable divider with a preview, tap width
-  folded into it; mirrored for left-handed use; scrubbing relative to where the finger already is.
+- Swipe up and keep going, next steps (a first version is in: hold, then scrub; scrolling needs a lift).
+  Still to try: left side carries on into scrolling, draggable divider with a preview (tap width folded
+  into it), mirrored for left-handed use.
 
 ## Possible features
 - Widget stack: one widget space holding several widgets that you swipe through (its swipe must not fight the home page swipe)

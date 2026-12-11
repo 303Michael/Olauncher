@@ -285,6 +285,20 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(SWIPE_UP_LIST, true)
         set(value) = prefs.edit { putBoolean(SWIPE_UP_LIST, value).apply() }
 
+    /** A swipe up from home keeps going: the same finger scrubs the letters once the list is there. */
+    var swipeUpScrubs: Boolean
+        get() = prefs.getBoolean("SWIPE_UP_SCRUBS", true)
+        set(value) = prefs.edit { putBoolean("SWIPE_UP_SCRUBS", value).apply() }
+
+    /** Where the letters are for that: around the finger, or where the side strip always is. */
+    var swipeLettersUnderThumb: Boolean
+        get() = prefs.getBoolean("SWIPE_LETTERS_UNDER_THUMB", true)
+        set(value) = prefs.edit { putBoolean("SWIPE_LETTERS_UNDER_THUMB", value).apply() }
+
+    var swipeLettersShown: Boolean
+        get() = prefs.getBoolean("SWIPE_LETTERS_SHOWN", true)
+        set(value) = prefs.edit { putBoolean("SWIPE_LETTERS_SHOWN", value).apply() }
+
     // Open the app list the moment the home strip is touched, instead of when the finger lifts
     var edgeStripInstant: Boolean
         get() = prefs.getBoolean(EDGE_STRIP_INSTANT, false)

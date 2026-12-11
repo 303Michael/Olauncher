@@ -472,6 +472,13 @@ class AppDrawerFragment : BaseFragment() {
             scrollToLetter(letter)
         }
         binding.waveSideBar.onScrubEnd = { endScrub() }
+        // Still holding the swipe that opened this list: a quick flick has already lifted and gets none of it
+        if (flag == Constants.FLAG_LAUNCH_APP && viewModel.scrubActive && viewModel.swipeScrub) {
+            viewModel.swipeScrub = false
+            binding.waveSideBar.beginSwipe(
+                prefs.swipeLettersUnderThumb, prefs.swipeLettersShown, viewModel.scrubRawX, viewModel.scrubRawY,
+            )
+        }
         adapter.labelContext = requireContext().applicationContext
         val appContext = requireContext().applicationContext
         adapter.topApps = { apps -> topApps(appContext, apps) }

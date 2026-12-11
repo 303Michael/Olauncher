@@ -93,6 +93,42 @@ class WaveSideBar @JvmOverloads constructor(
     private var touchY = -1f
     private var selected = -1
 
+    /** A scrub carried over from a swipe up on the home screen. */
+    private class Swipe(val underThumb: Boolean, val showLetters: Boolean, var rawX: Float, var rawY: Float) {
+        var anchorY = Float.NaN // where the finger came to rest; scrubbing is measured from here
+        var stillRawY = rawY
+        var moving = false
+        var rangeTop = Float.NaN // set when the letters are placed around the finger
+        var rangeHeight = 0f
+    }
+    private var swipe: Swipe? = null
+    private val armSwipe = object : Runnable {
+        override fun run() {
+            val s = swipe ?: return
+            if (height == 0 || letters.isEmpty()) {
+                postDelayed(this, 30)
+                return
+            }
+            val loc = IntArray(2)
+            getLocationOnScreen(loc)
+            val y = s.rawY - loc[1]
+            s.anchorY = y
+            tick() // ready: the finger can now move through the letters
+            if (s.underThumb) {
+                s.rangeHeight = height * (bottomPercent - topPercent) / 100f
+                s.rangeTop = (y - s.rangeHeight / 2f).coerceIn(height * 0.04f, max(height * 0.04f, height * 0.96f - s.rangeHeight))
+            }
+            invalidate()
+        }
+    }
+
+    /** The finger is still down after swiping up. It scrubs once it has come to rest. */
+    fun beginSwipe(underThumb: Boolean, showLetters: Boolean, rawX: Float, rawY: Float) {
+        swipe = Swipe(underThumb, showLetters, rawX, rawY)
+        removeCallbacks(armSwipe)
+        postDelayed(armSwipe, SWIPE_PAUSE_MS)
+    }
+
     private var editMode = false
     private var dragging = DRAG_NONE
     private var downX = 0f
@@ -120,8 +156,9 @@ class WaveSideBar @JvmOverloads constructor(
         return if (context.theme.resolveAttribute(R.attr.primaryColor, tv, true)) tv.data else 0xFFFFFFFF.toInt()
     }
 
-    private fun stripTop() = height * topPercent / 100f
-    private fun stripBottom() = height * bottomPercent / 100f
+    private fun stripTop() = swipe?.rangeTop?.takeUnless { it.isNaN() } ?: (height * topPercent / 100f)
+    private fun stripBottom() = swipe?.takeUnless { it.rangeTop.isNaN() }?.let { it.rangeTop + it.rangeHeight }
+        ?: (height * bottomPercent / 100f)
     private fun stripRight() = width - edgeMargin
     private fun stripLeft() = stripRight() - stripWidth
     private fun stripCenterX() = stripRight() - stripWidth / 2f
@@ -156,6 +193,20 @@ class WaveSideBar @JvmOverloads constructor(
             canvas.drawRoundRect(rect, 12f * density, 12f * density, outlinePaint)
         }
 
+        val s = swipe
+        if (s != null && !s.showLetters) {
+            // No strip: just the letter, above the finger where it can be seen
+            if (selected >= 0) {
+                val loc = IntArray(2)
+                getLocationOnScreen(loc)
+                val r = 36f * density
+                val x = (s.rawX - loc[0]).coerceIn(r, max(r, width - r))
+                val y = (s.rawY - loc[1] - 100f * density).coerceIn(r, max(r, height - r))
+                drawBubble(canvas, x, y, r)
+            }
+            return
+        }
+
         letters.forEachIndexed { i, letter ->
             val cy = top + itemH * (i + 0.5f)
             val active = i == selected
@@ -169,9 +220,7 @@ class WaveSideBar @JvmOverloads constructor(
             val bubbleR = 36f * density
             val bx = stripLeft() - bubbleR - 16f * density
             val by = min(max(touchY, bubbleR), height - bubbleR)
-            canvas.drawCircle(bx, by, bubbleR, bubblePaint)
-            bubbleTextPaint.getTextBounds(letters[selected], 0, letters[selected].length, bounds)
-            canvas.drawText(letters[selected], bx, by + bounds.height() / 2f, bubbleTextPaint)
+            drawBubble(canvas, bx, by, bubbleR)
         }
 
         if (editMode) {
@@ -182,6 +231,12 @@ class WaveSideBar @JvmOverloads constructor(
             canvas.drawText("Drag the dots", hx, hy - 8f * density, hintPaint)
             canvas.drawText("Tap here when done", hx, hy + 14f * density, hintPaint)
         }
+    }
+
+    private fun drawBubble(canvas: Canvas, x: Float, y: Float, radius: Float) {
+        canvas.drawCircle(x, y, radius, bubblePaint)
+        bubbleTextPaint.getTextBounds(letters[selected], 0, letters[selected].length, bounds)
+        canvas.drawText(letters[selected], x, y + bounds.height() / 2f, bubbleTextPaint)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -267,19 +322,39 @@ class WaveSideBar @JvmOverloads constructor(
 
     val isEditing get() = editMode
 
-    /** Carry on a scrub that started on another screen's strip: [rawY] is the finger's screen position. */
-    fun forwardScrub(action: Int, rawY: Float) {
-        if (letters.isEmpty() || editMode) return
+    /** Carry on a gesture that started on the home screen: [rawX], [rawY] is the finger's screen position. */
+    fun forwardScrub(action: Int, rawX: Float, rawY: Float) {
+        val s = swipe
+        s?.rawX = rawX
+        s?.rawY = rawY
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            onScrubEnd?.invoke()
+            removeCallbacks(armSwipe)
+            if (selected >= 0) onScrubEnd?.invoke()
+            swipe = null
             touchY = -1f
             selected = -1
             invalidate()
-        } else {
-            val loc = IntArray(2)
-            getLocationOnScreen(loc)
-            update(rawY - loc[1])
+            return
         }
+        if (letters.isEmpty() || editMode) return
+        val loc = IntArray(2)
+        getLocationOnScreen(loc)
+        val y = rawY - loc[1]
+        if (s != null && s.anchorY.isNaN()) {
+            // Still travelling: that is only the swipe, so start waiting for the pause again
+            if (abs(rawY - s.stillRawY) > SWIPE_STILL_DP * density) {
+                s.stillRawY = rawY
+                removeCallbacks(armSwipe)
+                postDelayed(armSwipe, SWIPE_PAUSE_MS)
+            }
+            return
+        }
+        if (s != null && !s.moving) {
+            // Not yet far enough from where it rested to mean anything
+            if (abs(y - s.anchorY) < SWIPE_DEAD_ZONE_DP * density) return
+            s.moving = true
+        }
+        update(y)
     }
 
     fun hitsStrip(x: Float, y: Float) =
@@ -298,10 +373,14 @@ class WaveSideBar @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         removeCallbacks(longPressRunnable)
+        removeCallbacks(armSwipe)
         super.onDetachedFromWindow()
     }
 
     companion object {
+        private const val SWIPE_PAUSE_MS = 130L
+        private const val SWIPE_STILL_DP = 6f
+        private const val SWIPE_DEAD_ZONE_DP = 14f
         private const val DRAG_NONE = 0
         private const val DRAG_TOP = 1
         private const val DRAG_BOTTOM = 2

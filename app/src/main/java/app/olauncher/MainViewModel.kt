@@ -38,6 +38,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var openOriginX = -1f // where the finger was when the list was opened; -1 when unknown
     var openOriginY = -1f
     var scrubTarget: app.olauncher.ui.WaveSideBar? = null
+    // Set when the scrub being carried over began as a swipe up, with where the finger was last seen
+    var swipeScrub = false
+    var scrubRawX = 0f
+    var scrubRawY = 0f
     var homePage = 0 // grid home page currently shown, kept across the home view being rebuilt
     val goFirstPage = SingleLiveEvent<Unit?>()
     private val appContext by lazy { application.applicationContext }

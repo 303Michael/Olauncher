@@ -700,6 +700,7 @@ class GridHome(
         strip.onLetterSelected = { lastLetter = it }
         if (prefs.edgeStripInstant) strip.onScrubStart = { letter ->
             viewModel.scrubActive = true
+            viewModel.swipeScrub = false
             viewModel.openOriginX = lastX; viewModel.openOriginY = lastY
             cb.openAppsAtLetter(letter)
         }
@@ -856,6 +857,27 @@ class GridHome(
                     onCard(banner, ev.y) || onCard(rzBar, ev.y) ||
                     (strip.visibility == View.VISIBLE && strip.hitsStrip(ev.x - strip.left, ev.y - strip.top)) ||
                     pages[pager.currentItem]?.widgetAt(ev.x, ev.y - pager.top) == true
+            }
+
+            // Open the list while the finger is still going up, and let it carry on as a scrub
+            MotionEvent.ACTION_MOVE -> if (!ignoreGesture && prefs.swipeUpOpensList && prefs.swipeUpScrubs &&
+                ev.pointerCount == 1 && dragItem == null && rzItem == null && !placing()
+            ) {
+                val dx = ev.x - downX
+                val dy = ev.y - downY
+                if (-dy > dp(80) && -dy > abs(dx) * 1.5f) {
+                    ignoreGesture = true
+                    val cancel = MotionEvent.obtain(ev)
+                    cancel.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                    viewModel.openOriginX = ev.x; viewModel.openOriginY = ev.y
+                    viewModel.scrubRawX = ev.rawX; viewModel.scrubRawY = ev.rawY
+                    viewModel.swipeScrub = true
+                    viewModel.scrubActive = true
+                    cb.openAllApps()
+                    return true
+                }
             }
 
             MotionEvent.ACTION_UP -> if (!ignoreGesture) {

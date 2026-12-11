@@ -77,7 +77,7 @@
 
     <app.olauncher.ui.WaveSideBar
         android:id="@+id/waveSideBar"
-        android:layout_width="220dp"
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_gravity="end"
         android:visibility="gone" />

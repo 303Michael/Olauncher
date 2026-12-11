@@ -197,19 +197,21 @@ class MainActivity : AppCompatActivity() {
         launcherApps.registerCallback(launcherAppsCallback!!)
     }
 
-    // A scrub that began on the home strip carries on in the app list: the home view is gone by then,
+    // A scrub that began on the home strip, or as a swipe up, carries on in the app list: the home view is gone by then,
     // so this is the one place that still sees the finger.
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         if (::viewModel.isInitialized && viewModel.scrubActive) {
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> viewModel.scrubActive = false // stale, new gesture
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
-                    viewModel.scrubTarget?.forwardScrub(ev.actionMasked, ev.rawY)
+                    viewModel.scrubTarget?.forwardScrub(ev.actionMasked, ev.rawX, ev.rawY)
                     viewModel.scrubActive = false
                     return true
                 }
                 else -> {
-                    viewModel.scrubTarget?.forwardScrub(ev.actionMasked, ev.rawY)
+                    viewModel.scrubRawX = ev.rawX
+                    viewModel.scrubRawY = ev.rawY
+                    viewModel.scrubTarget?.forwardScrub(ev.actionMasked, ev.rawX, ev.rawY)
                     return true
                 }
             }

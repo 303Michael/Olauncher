@@ -228,7 +228,21 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         gestures += kit.switchRow(s(R.string.swipe_up_list), null, { prefs.swipeUpOpensList }, {
             if (!it && !prefs.edgeStripOnHome) Toast.makeText(ctx, R.string.keep_one_access, Toast.LENGTH_SHORT).show()
             else prefs.swipeUpOpensList = it
+            handler.post { _binding?.let { buildSettings() } }
         })
+        if (prefs.swipeUpOpensList) {
+            gestures += kit.switchRow(s(R.string.swipe_scrub), s(R.string.swipe_scrub_note), { prefs.swipeUpScrubs }, {
+                prefs.swipeUpScrubs = it
+                handler.post { _binding?.let { buildSettings() } }
+            })
+            if (prefs.swipeUpScrubs) {
+                gestures += kit.segmentedRow(
+                    s(R.string.swipe_letters_where), listOf(s(R.string.swipe_letters_thumb), s(R.string.swipe_letters_strip)),
+                    { if (prefs.swipeLettersUnderThumb) 0 else 1 }, { prefs.swipeLettersUnderThumb = it == 0 },
+                )
+                gestures += kit.switchRow(s(R.string.swipe_letters_shown), null, { prefs.swipeLettersShown }, { prefs.swipeLettersShown = it })
+            }
+        }
         // Off, open the list when the finger lifts, open it on touch
         gestures += kit.segmentedRow(
             s(R.string.edge_strip),
