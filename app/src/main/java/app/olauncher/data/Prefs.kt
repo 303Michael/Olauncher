@@ -9,6 +9,9 @@ import androidx.core.content.edit
 class Prefs(context: Context) {
     private val PREFS_FILENAME = "app.olauncher"
 
+    /** Where imported fonts are kept. */
+    val fontsDir by lazy { java.io.File(context.filesDir, "fonts") }
+
     private val FIRST_OPEN = "FIRST_OPEN"
     private val FIRST_OPEN_TIME = "FIRST_OPEN_TIME"
     private val FIRST_SETTINGS_OPEN = "FIRST_SETTINGS_OPEN"

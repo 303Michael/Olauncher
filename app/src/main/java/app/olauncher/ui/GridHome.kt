@@ -141,6 +141,7 @@ class GridHome(
         removeBar.compoundDrawablePadding = dp(10)
         removeBar.setPadding(dp(24), 0, dp(28), 0)
         removeBar.elevation = dp(6).toFloat()
+        Fonts.applyImported(prefs, removeBar)
         paintRemove(false)
         removeBar.visibility = View.INVISIBLE // a hold that doesn't move opens the menu instead
         addView(removeBar, LayoutParams(-2, dp(56), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
@@ -911,7 +912,7 @@ class GridHome(
             alpha = 0.5f
             gravity = Gravity.CENTER
             textSize = 14f
-        }
+        }.also { Fonts.applyImported(prefs, it) }
 
         private val cols get() = prefs.gridCols
         private val rows get() = prefs.gridRows
@@ -1113,7 +1114,7 @@ class GridHome(
             textSize = 13f
             tag = item
             setOnLongClickListener { startDrag(item, this); true }
-        }
+        }.also { Fonts.applyImported(prefs, it) }
 
         private fun widgetView(item: GridItem): View? {
             val info = awm.getAppWidgetInfo(item.widgetId) ?: return brokenWidgetView(item)

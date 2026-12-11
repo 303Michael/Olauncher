@@ -258,6 +258,7 @@ class Sheet(private val ctx: Context) {
             background = kit.shape(kit.chipBg, kit.radii(28f, 28f))
             setPadding(kit.dp(20), kit.dp(14), kit.dp(20), kit.dp(14))
         }
+        Fonts.applyImported(Prefs(ctx), e)
         root.addView(e, LinearLayout.LayoutParams(-1, -2).apply { topMargin = kit.dp(8) })
         return e
     }

@@ -35,9 +35,11 @@ import app.olauncher.helper.resetLauncherViaFakeActivity
 import app.olauncher.helper.showLauncherSelector
 import app.olauncher.helper.showToast
 import app.olauncher.ui.Sheet
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
@@ -56,6 +58,29 @@ class MainActivity : AppCompatActivity() {
                 recreate()
             } catch (e: Exception) {
                 showToast(getString(R.string.restore_failed))
+            }
+        }
+    }
+    // Here for the same reason as the restore picker
+    val importFontLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) lifecycleScope.launch {
+            val fontPrefs = Prefs(this@MainActivity)
+            val (key, error) = withContext(Dispatchers.IO) {
+                try {
+                    app.olauncher.ui.Fonts.import(applicationContext, fontPrefs, uri) to R.string.font_not_a_font
+                } catch (e: app.olauncher.ui.Fonts.TooBig) {
+                    null to R.string.font_too_big
+                } catch (e: Exception) {
+                    null to R.string.font_import_failed
+                }
+            }
+            if (key == null) showToast(getString(error))
+            else {
+                fontPrefs.fontFamily = key
+                showToast(getString(R.string.font_imported, key.substringAfter(':').substringBeforeLast('.')))
+                recreate()
             }
         }
     }

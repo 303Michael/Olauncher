@@ -17,6 +17,7 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 ## Done recently
 - Grid home: placement, drag, resize, dock dragging, page add/delete/reorder, pinned shortcuts straight to home
 - Font settings, optional app search box, tap-width preview, Olauncher promo/classic home/widget home removed, grid limits 9 cols / 12 rows / 9 dock
+- Import your own .ttf, .otf or .ttc fonts, used across the launcher, with a screen to delete them
 - Double tap to lock removed entirely (accessibility service, device admin, setting, strings)
 - Dead-code sweep: promo/review/share nag dialogs, daily wallpaper worker, screen time, classic home slots, unused strings in all languages
 - Settings regrouped into Home / App list / Appearance / Gestures & backup
@@ -55,7 +56,6 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Widget stack: one widget space holding several widgets that you swipe through (its swipe must not fight the home page swipe)
 - Daily wallpaper (removed with the Olauncher cleanup; could come back as its own feature; INTERNET permission was dropped, add it back then)
 - Status bar auto-hide: with the status bar setting on, fade it out a set number of seconds after returning to the home screen (experiment; unsure how well it behaves)
-- Custom font file (.ttf/.otf) import
 - Folders, gestures, movable app-list icon, edge strip that opens the list on touch (Niagara-like)
 
 ## Later / ideas

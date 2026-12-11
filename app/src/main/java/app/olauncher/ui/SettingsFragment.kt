@@ -54,6 +54,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         viewModel.isOlauncherDefault()
 
         applyStatusBar()
+        Fonts.applyImported(prefs, binding.root)
         buildSettings()
         buildSectionBar()
         (binding.olauncherHiddenApps.parent.parent as View).background = SettingsKit(requireContext()).cardBackground()
@@ -210,9 +211,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         look += kit.chevronRow(s(R.string.icon_pack), {
             AppIcons.installedPacks(ctx)[prefs.iconPack] ?: s(R.string.icon_pack_system)
         }, onTap = { showIconPackPicker() })
-        look += kit.chevronRow(s(R.string.font_setting), {
-            getString(Fonts.options.first { o -> o.key == prefs.fontFamily }.label)
-        }, onTap = { showFontPicker() })
+        look += kit.chevronRow(s(R.string.font_setting), { fontName() }, onTap = { showFontPicker() })
         look += kit.switchRow(s(R.string.bold_font), null, { prefs.boldFont }, { toggleBoldFont() })
         look += kit.stepperRow(
             s(R.string.text_size), { Math.round(pendingOrCurrentTextSizeScale() * 10f) }, { setPendingTextSize(it / 10f) },
@@ -294,21 +293,43 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         }
     }
 
+    private fun fontName(): String {
+        val key = Fonts.current(prefs)
+        return Fonts.imported(prefs).firstOrNull { it.key == key }?.name
+            ?: getString((Fonts.options.firstOrNull { it.key == key } ?: Fonts.options.first()).label)
+    }
+
+    private fun pickFont(key: String) {
+        prefs.fontFamily = key
+        requireActivity().recreate()
+    }
+
     private fun showFontPicker() {
         val ctx = requireContext()
         val sheet = Sheet(ctx)
         sheet.title(getString(R.string.font_setting))
-        sheet.menu(Fonts.options.map { option ->
+        val current = Fonts.current(prefs)
+        val builtIn = Fonts.options.map { option ->
             val family = option.key.ifEmpty { "sans-serif-light" }
             MenuItem(
                 getString(option.label),
-                checked = option.key == prefs.fontFamily,
+                checked = option.key == current,
                 typeface = android.graphics.Typeface.create(family, android.graphics.Typeface.NORMAL),
-            ) {
-                prefs.fontFamily = option.key
-                requireActivity().recreate()
-            }
+            ) { pickFont(option.key) }
+        }
+        val own = Fonts.imported(prefs).map { font ->
+            MenuItem(font.name, checked = font.key == current, typeface = Fonts.load(font.file)) { pickFont(font.key) }
+        }
+        val actions = mutableListOf(MenuItem(getString(R.string.font_import)) {
+            // Any type: file apps label font files in too many ways to filter on
+            (requireActivity() as app.olauncher.MainActivity).importFontLauncher.launch(arrayOf("*/*"))
         })
+        if (own.isNotEmpty()) actions += MenuItem(getString(R.string.fonts_manage)) {
+            ImportedFonts.show(ctx, prefs) { deletedCurrent ->
+                if (deletedCurrent) activity?.recreate() else _binding?.let { buildSettings() }
+            }
+        }
+        sheet.menu(builtIn, own, actions)
         sheet.show()
     }
 
