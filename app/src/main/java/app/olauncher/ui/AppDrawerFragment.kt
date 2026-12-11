@@ -356,10 +356,23 @@ class AppDrawerFragment : BaseFragment() {
         gliding = false
     }
 
+    // A row above the screen is not laid out yet when the list is scrubbed upwards; guessing it is as tall as an app
+    // row put the list off by the difference for a frame at every letter header. Each kind of row's height is
+    // remembered instead.
+    private val heightOfType = android.util.SparseIntArray()
     private fun rowHeight(position: Int): Int {
+        val type = adapter.getItemViewType(position)
+        linearLayoutManager.findViewByPosition(position)?.height?.takeIf { it > 0 }?.let {
+            heightOfType.put(type, it)
+            return it
+        }
         val list = binding.recyclerView
-        return linearLayoutManager.findViewByPosition(position)?.height
-            ?: list.getChildAt(list.childCount / 2)?.height ?: 0
+        for (i in 0 until list.childCount) {
+            val child = list.getChildAt(i)
+            val at = list.getChildAdapterPosition(child)
+            if (at != RecyclerView.NO_POSITION && child.height > 0) heightOfType.put(adapter.getItemViewType(at), child.height)
+        }
+        return heightOfType.get(type, 0).takeIf { it > 0 } ?: list.getChildAt(list.childCount / 2)?.height ?: 0
     }
 
     // Where the list is now, in rows: the first row's position plus how far it has gone off the top
