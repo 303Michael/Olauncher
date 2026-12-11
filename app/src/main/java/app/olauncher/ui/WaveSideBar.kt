@@ -151,8 +151,8 @@ class WaveSideBar @JvmOverloads constructor(
     }
 
     /** A vertical drag began in the scrub area. It scrubs at once; follow it with [forwardScrub]. */
-    fun beginDrag(underThumb: Boolean, showLetters: Boolean, rawX: Float, downRawY: Float) {
-        val s = Swipe(underThumb, showLetters, rawX, downRawY)
+    fun beginDrag(rawX: Float, downRawY: Float) {
+        val s = Swipe(false, true, rawX, downRawY) // the letters stay where they are, in view
         swipe = s
         arm(s)
         s.moving = true

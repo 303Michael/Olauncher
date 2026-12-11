@@ -236,17 +236,19 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             handler.post { _binding?.let { buildSettings() } }
         })
         if (prefs.swipeUpOpensList) {
-            gestures += kit.stepperRow(s(R.string.swipe_up_distance), { prefs.swipeUpDistanceDp }, { prefs.swipeUpDistanceDp = it }, 40, 240, 10)
+            gestures += kit.stepperRow(s(R.string.swipe_up_distance), { prefs.swipeUpDistanceDp }, { prefs.swipeUpDistanceDp = it }, 40, 240, 10) { "$it dp" }
             gestures += kit.switchRow(s(R.string.swipe_scrub), s(R.string.swipe_scrub_note), { prefs.swipeUpScrubs }, {
                 prefs.swipeUpScrubs = it
                 handler.post { _binding?.let { buildSettings() } }
             })
+            if (prefs.swipeUpScrubs) {
+                gestures += kit.segmentedRow(
+                    s(R.string.swipe_letters_where), listOf(s(R.string.swipe_letters_thumb), s(R.string.swipe_letters_strip)),
+                    { if (prefs.swipeLettersUnderThumb) 0 else 1 }, { prefs.swipeLettersUnderThumb = it == 0 },
+                )
+                gestures += kit.switchRow(s(R.string.swipe_letters_shown), null, { prefs.swipeLettersShown }, { prefs.swipeLettersShown = it })
+            }
         }
-        gestures += kit.segmentedRow(
-            s(R.string.swipe_letters_where), listOf(s(R.string.swipe_letters_thumb), s(R.string.swipe_letters_strip)),
-            { if (prefs.swipeLettersUnderThumb) 0 else 1 }, { prefs.swipeLettersUnderThumb = it == 0 },
-        )
-        gestures += kit.switchRow(s(R.string.swipe_letters_shown), null, { prefs.swipeLettersShown }, { prefs.swipeLettersShown = it })
         // Off, open the list when the finger lifts, open it on touch
         gestures += kit.segmentedRow(
             s(R.string.edge_strip),

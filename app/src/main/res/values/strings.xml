@@ -245,10 +245,10 @@
     <string name="swipe_up_distance">Swipe up distance</string>
     <string name="swipe_scrub">Keep swiping to scrub</string>
     <string name="swipe_scrub_note">Without lifting, the swipe moves through the letters</string>
-    <string name="swipe_letters_where">Letters when scrubbing from anywhere</string>
+    <string name="swipe_letters_where">Letters on swipe up</string>
     <string name="swipe_letters_thumb">Around thumb</string>
     <string name="swipe_letters_strip">At the scrubber</string>
-    <string name="swipe_letters_shown">Show letters when scrubbing from anywhere</string>
+    <string name="swipe_letters_shown">Show letters on swipe up</string>
     <string name="font_import">Import a font file…</string>
     <string name="font_imported">Font set to %s</string>
     <string name="font_not_a_font">That file isn\'t a font that can be used</string>

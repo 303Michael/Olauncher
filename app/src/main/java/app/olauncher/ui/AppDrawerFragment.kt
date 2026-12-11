@@ -631,7 +631,7 @@ class AppDrawerFragment : BaseFragment() {
                     val slop = ViewConfiguration.get(rv.context).scaledTouchSlop
                     if (dy > slop && dy > dx) {
                         possible = false
-                        bar.beginDrag(prefs.swipeLettersUnderThumb, prefs.swipeLettersShown, e.rawX, downY)
+                        bar.beginDrag(e.rawX, downY)
                         bar.forwardScrub(e.actionMasked, e.rawX, e.rawY)
                         return true
                     } else if (dx > slop) possible = false
