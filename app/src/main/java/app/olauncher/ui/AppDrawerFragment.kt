@@ -12,6 +12,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import kotlin.math.abs
+import kotlin.math.max
 import android.view.ViewConfiguration
 import android.view.MotionEvent
 import android.view.animation.AnimationUtils
@@ -510,6 +511,9 @@ class AppDrawerFragment : BaseFragment() {
         }
         binding.waveSideBar.onScrubMoved = { letter, within -> scrollWithin(letter, within) }
         binding.waveSideBar.onScrubEnd = { endScrub() }
+        binding.waveSideBar.appUnder = { letter ->
+            adapter.letterPositions()[letter]?.let { adapter.currentList.getOrNull(it + 1)?.appLabel }
+        }
         // Still holding the swipe that opened this list: a quick flick has already lifted and gets none of it
         if (flag == Constants.FLAG_LAUNCH_APP && viewModel.scrubActive && viewModel.swipeScrub) {
             viewModel.swipeScrub = false
@@ -665,6 +669,12 @@ class AppDrawerFragment : BaseFragment() {
         return object : RecyclerView.OnScrollListener() {
 
             var onTop = false
+
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                val first = linearLayoutManager.findFirstVisibleItemPosition()
+                val passed = adapter.letterPositions().values.count { it <= first }
+                _binding?.waveSideBar?.listLetter = max(0, passed - 1)
+            }
 
             override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                 super.onScrollStateChanged(recyclerView, newState)

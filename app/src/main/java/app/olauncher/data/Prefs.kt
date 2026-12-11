@@ -326,6 +326,11 @@ class Prefs(context: Context) {
 
     // Scrubbing the A-Z strip: 0 jump the list to the letter, 1 show only that letter's apps until the finger lifts,
     // 2 scroll smoothly along with the finger
+    // How the scrubber is drawn: one of ScrubberLooks' looks
+    var scrubberLook: Int
+        get() = prefs.getInt("SCRUBBER_LOOK", 0).coerceIn(0, 4)
+        set(value) = prefs.edit { putInt("SCRUBBER_LOOK", value).apply() }
+
     var scrubMode: Int
         get() = prefs.getInt(SCRUB_MODE, 0).coerceIn(0, 2)
         set(value) = prefs.edit { putInt(SCRUB_MODE, value).apply() }

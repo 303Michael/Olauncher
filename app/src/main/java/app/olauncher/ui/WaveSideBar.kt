@@ -45,6 +45,16 @@ class WaveSideBar @JvmOverloads constructor(
             invalidate()
         }
 
+    /** The list moved on its own: where it is now, so a look that marks its place can follow. */
+    var listLetter = 0
+        set(value) {
+            if (field == value) return
+            field = value
+            if (looks != null) invalidate()
+        }
+    /** The first app under a letter, for the looks that name it. */
+    var appUnder: ((String) -> String?)? = null
+
     var topPercent = 30
     var bottomPercent = 90
     var onLetterSelected: ((String) -> Unit)? = null
@@ -101,6 +111,20 @@ class WaveSideBar @JvmOverloads constructor(
     }
     private val areaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (this@WaveSideBar.color and 0x00FFFFFF) or 0x33000000 }
     private val bounds = Rect()
+
+    // Null draws the plain letters
+    private val looks = app.olauncher.data.Prefs(context).scrubberLook.takeIf { it != ScrubberLooks.LETTERS }
+        ?.let { ScrubberLooks(context, it, color, letterPaint.typeface) }
+
+    private fun drawLook(canvas: Canvas, looks: ScrubberLooks, rail: Boolean) {
+        val active = selected >= 0 && touchY >= 0f
+        val position = when {
+            active -> ((touchY - stripTop()) / itemHeight()).coerceIn(0f, letters.size - 0.001f)
+            else -> listLetter.coerceIn(0, letters.size - 1) + 0.5f
+        }
+        looks.draw(canvas, ScrubberLooks.State(width, height, letters, stripTop(), stripBottom(), stripCenterX(), position,
+            if (active) selected else -1, fingerX, fingerY, rail, if (active) appUnder?.invoke(letters[selected]) else null))
+    }
 
     private var touchY = -1f
     private var selected = -1
@@ -280,7 +304,14 @@ class WaveSideBar @JvmOverloads constructor(
         // Letters bound for the thumb aren't drawn anywhere else first
         if (s != null && s.underThumb && s.anchorY.isNaN()) return
         if (s != null && !s.showLetters) {
-            if (selected >= 0) drawBubble(canvas) // no letters, just the one under the finger
+            // No letters, just what follows the finger
+            if (looks != null) drawLook(canvas, looks, rail = false) else if (selected >= 0) drawBubble(canvas)
+            return
+        }
+
+        // Editing always shows the plain letters: they mark out what is being moved
+        if (looks != null && !editMode) {
+            drawLook(canvas, looks, rail = true)
             return
         }
 

@@ -173,6 +173,11 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             { prefs.listAnimation }, { prefs.listAnimation = it },
         )
         list += kit.segmentedRow(
+            s(R.string.scrubber_look),
+            listOf(s(R.string.look_letters), s(R.string.look_dots), s(R.string.look_bead), s(R.string.look_dial), s(R.string.look_wheel)),
+            { prefs.scrubberLook }, { prefs.scrubberLook = it },
+        )
+        list += kit.segmentedRow(
             s(R.string.scrub_setting),
             listOf(s(R.string.seg_scrub_jump), s(R.string.seg_scrub_smooth), s(R.string.seg_scrub_only)),
             // Shown as jump, smooth, only; stored as 0, 2, 1

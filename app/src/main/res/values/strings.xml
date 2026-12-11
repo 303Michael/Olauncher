@@ -171,6 +171,12 @@
     <string name="seg_fade">Fade</string>
     <string name="seg_rise">Rise</string>
     <string name="seg_slide">Slide</string>
+    <string name="scrubber_look">Scrubber look</string>
+    <string name="look_letters">A–Z</string>
+    <string name="look_dots">Dots</string>
+    <string name="look_bead">Bead</string>
+    <string name="look_dial">Dial</string>
+    <string name="look_wheel">Wheel</string>
     <string name="seg_scrub_jump">Jump</string>
     <string name="seg_scrub_smooth">Smooth</string>
     <string name="seg_scrub_only">One letter</string>
