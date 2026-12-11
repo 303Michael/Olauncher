@@ -498,8 +498,19 @@ class WaveSideBar @JvmOverloads constructor(
         update(y)
     }
 
+    // Which way the finger last went along the scrubber, so a tremor back the other way is not taken as a turn
+    private var scrubDir = 0f
+
     private fun update(y: Float) {
-        touchY = min(max(y, stripTop()), stripBottom())
+        val next = min(max(y, stripTop()), stripBottom())
+        if (selected < 0) scrubDir = 0f
+        else {
+            val step = next - touchY
+            if (step == 0f) return
+            if (scrubDir != 0f && kotlin.math.sign(step) != scrubDir && abs(step) < REVERSE_DP * density) return
+            scrubDir = kotlin.math.sign(step)
+        }
+        touchY = next
         val index = min(letters.size - 1, max(0, ((touchY - stripTop()) / itemHeight()).toInt()))
         if (index != selected) {
             selected = index
@@ -531,6 +542,7 @@ class WaveSideBar @JvmOverloads constructor(
         private const val MIN_AREA_PAD_DP = 20f
         private const val AREA_EDGE_REACH_DP = 24f
         private const val STRIP_WIDTH_DP = 34f
+        private const val REVERSE_DP = 1.5f // how far back along the scrubber the finger must go to count as turning
         private const val EDGE_MARGIN_DP = 7f
 
         private fun fit(dp: Float, cx: Float, width: Float, density: Float): Float {

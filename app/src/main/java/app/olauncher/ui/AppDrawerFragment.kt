@@ -49,6 +49,7 @@ import app.olauncher.helper.uninstall
 class AppDrawerFragment : BaseFragment() {
     private companion object {
         const val ZOOM_FROM = 20f // how many times full size the rows start
+        const val GLIDE_MS = 45f // how quickly smooth scrubbing catches up with the finger
     }
 
 
@@ -320,12 +321,52 @@ class AppDrawerFragment : BaseFragment() {
         val start = positions[letter] ?: return
         val end = positions.values.firstOrNull { it > start } ?: (adapter.itemCount - 1)
         val target = start + within * (end - start)
-        val position = target.toInt()
+        if (!gliding) {
+            shownTarget = listPlace()
+            glideAt = android.os.SystemClock.uptimeMillis()
+            gliding = true
+            binding.recyclerView.postOnAnimation(glide)
+        }
+        wantedTarget = target
+        blurFor(target, rowHeight(target.toInt()))
+    }
+
+    // A letter's stretch of the scrubber is a few millimetres and can stand for a screenful of apps, so the list
+    // would magnify every tremor of the finger into a jerk. It glides after where the finger points instead.
+    private var wantedTarget = 0f
+    private var shownTarget = 0f
+    private var glideAt = 0L
+    private var gliding = false
+    private val glide = object : Runnable {
+        override fun run() {
+            val list = _binding?.recyclerView ?: run { gliding = false; return }
+            val now = android.os.SystemClock.uptimeMillis()
+            val gap = wantedTarget - shownTarget
+            shownTarget += gap * (1f - kotlin.math.exp(-(now - glideAt) / GLIDE_MS))
+            glideAt = now
+            if (abs(wantedTarget - shownTarget) < 0.002f) shownTarget = wantedTarget
+            val position = shownTarget.toInt()
+            linearLayoutManager.scrollToPositionWithOffset(position, -((shownTarget - position) * rowHeight(position)).toInt())
+            if (shownTarget != wantedTarget) list.postOnAnimation(this) else gliding = false
+        }
+    }
+
+    private fun stopGlide() {
+        _binding?.recyclerView?.removeCallbacks(glide)
+        gliding = false
+    }
+
+    private fun rowHeight(position: Int): Int {
         val list = binding.recyclerView
-        val row = linearLayoutManager.findViewByPosition(position)?.height
+        return linearLayoutManager.findViewByPosition(position)?.height
             ?: list.getChildAt(list.childCount / 2)?.height ?: 0
-        linearLayoutManager.scrollToPositionWithOffset(position, -((target - position) * row).toInt())
-        blurFor(target, row)
+    }
+
+    // Where the list is now, in rows: the first row's position plus how far it has gone off the top
+    private fun listPlace(): Float {
+        val first = linearLayoutManager.findFirstVisibleItemPosition()
+        val view = linearLayoutManager.findViewByPosition(first) ?: return max(0, first).toFloat()
+        return first + if (view.height > 0) (-view.top).toFloat() / view.height else 0f
     }
 
     private fun endScrub() {
@@ -842,6 +883,7 @@ class AppDrawerFragment : BaseFragment() {
 
                     RecyclerView.SCROLL_STATE_DRAGGING -> {
                         endRows()
+                        stopGlide()
                         onTop = !recyclerView.canScrollVertically(-1)
                         if (onTop)
                             _binding?.search?.hideKeyboard()
@@ -879,6 +921,7 @@ class AppDrawerFragment : BaseFragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         endRows()
+        stopGlide()
         setBlur(0f)
         if (viewModel.scrubTarget === _binding?.waveSideBar) viewModel.scrubTarget = null
         if (::adapter.isInitialized) adapter.onListChanged = null
