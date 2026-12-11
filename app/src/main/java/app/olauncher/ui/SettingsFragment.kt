@@ -169,7 +169,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         val list = ArrayList<View>()
         list += kit.segmentedRow(
             s(R.string.list_animation),
-            listOf(s(R.string.seg_fade), s(R.string.seg_rise), s(R.string.seg_slide)),
+            listOf(s(R.string.seg_fade), s(R.string.seg_rise), s(R.string.seg_slide), s(R.string.seg_zoom)),
             { prefs.listAnimation }, { prefs.listAnimation = it },
         )
         list += kit.segmentedRow(
@@ -181,8 +181,13 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             s(R.string.scrub_setting),
             listOf(s(R.string.seg_scrub_jump), s(R.string.seg_scrub_smooth), s(R.string.seg_scrub_only)),
             // Shown as jump, smooth, only; stored as 0, 2, 1
-            { listOf(0, 2, 1)[prefs.scrubMode] }, { prefs.scrubMode = listOf(0, 2, 1)[it] },
+            { listOf(0, 2, 1)[prefs.scrubMode] }, {
+                prefs.scrubMode = listOf(0, 2, 1)[it]
+                handler.post { _binding?.let { buildSettings() } }
+            },
         )
+        if (prefs.scrubMode == 2 && android.os.Build.VERSION.SDK_INT >= 31)
+            list += kit.switchRow(s(R.string.scrub_blur), null, { prefs.scrubBlur }, { prefs.scrubBlur = it })
         list += kit.segmentedRow(
             s(R.string.drawer_display),
             listOf(s(R.string.drawer_text_only), s(R.string.drawer_icon_and_text), s(R.string.drawer_icon_only)),

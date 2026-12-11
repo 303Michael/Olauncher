@@ -171,6 +171,8 @@
     <string name="seg_fade">Fade</string>
     <string name="seg_rise">Rise</string>
     <string name="seg_slide">Slide</string>
+    <string name="seg_zoom">Zoom</string>
+    <string name="scrub_blur">Blur when it moves fast</string>
     <string name="scrubber_look">Scrubber look</string>
     <string name="look_letters">A–Z</string>
     <string name="look_dots">Dots</string>

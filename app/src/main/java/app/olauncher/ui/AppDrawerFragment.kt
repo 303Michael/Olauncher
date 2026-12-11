@@ -3,6 +3,7 @@ package app.olauncher.ui
 import app.olauncher.data.shortcutIdentity
 import app.olauncher.data.GridStore
 import androidx.core.os.bundleOf
+import androidx.core.view.doOnPreDraw
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
@@ -45,6 +46,10 @@ import app.olauncher.helper.showToast
 import app.olauncher.helper.uninstall
 
 class AppDrawerFragment : BaseFragment() {
+    private companion object {
+        const val ZOOM_FROM = 8f // how many times full size the rows start
+    }
+
 
     private lateinit var prefs: Prefs
     private lateinit var adapter: AppDrawerAdapter
@@ -125,6 +130,10 @@ class AppDrawerFragment : BaseFragment() {
         if (mode == 0 || ctx.isEinkDisplay() || ctx.isSystemAnimationsDisabled()) return
         val layer = binding.listLayer
         val dur = 240L
+        if (mode == 3) {
+            prepareZoom()
+            return
+        }
         layer.visibility = View.INVISIBLE
         binding.shade.alpha = 0f
         layer.post {
@@ -156,6 +165,106 @@ class AppDrawerFragment : BaseFragment() {
         }
     }
 
+    // Zoom: each row comes from behind the viewer, huge, and settles into its place, A first
+    private var zoomPending = false
+    private val zoomRows = mutableListOf<android.animation.ValueAnimator>()
+
+    private fun prepareZoom() {
+        zoomPending = true
+        (binding.root as ViewGroup).clipChildren = false
+        binding.listLayer.clipChildren = false
+        binding.recyclerView.alpha = 0f // until the rows are there to be moved
+        binding.shade.alpha = 0f
+        binding.shade.animate().alpha(1f).setDuration(240L).start()
+        binding.recyclerView.postDelayed({ startZoom() }, 350)
+    }
+
+    private fun startZoom() {
+        val list = _binding?.recyclerView ?: return
+        if (!zoomPending) return
+        zoomPending = false
+        val centreX = list.width / 2f
+        val centreY = list.height / 2f
+        for (i in 0 until list.childCount) {
+            val row = list.getChildAt(i)
+            // Growing and shrinking about the middle of the screen is what makes it read as depth
+            row.pivotX = centreX - row.left
+            row.pivotY = centreY - row.top
+            val anim = android.animation.ValueAnimator.ofFloat(0f, 1f)
+            anim.duration = 300L
+            anim.startDelay = minOf(i * 14L, 220L)
+            anim.interpolator = android.view.animation.DecelerateInterpolator()
+            fun place(t: Float) {
+                // Even steps in distance, not in size: scale goes as one over the distance
+                val scale = 1f / (1f / ZOOM_FROM + (1f - 1f / ZOOM_FROM) * t)
+                row.scaleX = scale
+                row.scaleY = scale
+                row.alpha = (t * 1.6f).coerceAtMost(1f)
+            }
+            place(0f)
+            anim.addUpdateListener { place(it.animatedValue as Float) }
+            anim.addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) = settle(row)
+            })
+            zoomRows.add(anim)
+            anim.start()
+        }
+        list.alpha = 1f
+    }
+
+    private fun settle(row: View) {
+        row.scaleX = 1f
+        row.scaleY = 1f
+        row.alpha = 1f
+        row.pivotX = row.width / 2f
+        row.pivotY = row.height / 2f
+    }
+
+    // Anything that scrolls the list ends the zoom at once, so no row is left part way
+    private fun endZoom() {
+        zoomPending = false
+        zoomRows.toList().forEach { it.end() }
+        zoomRows.clear()
+        _binding?.recyclerView?.alpha = 1f
+    }
+
+    // Motion blur for smooth scrubbing: stronger the faster the list goes by, gone soon after it stops
+    private var blurRadius = 0f
+    private var lastTarget = 0f
+    private var lastMoveAt = 0L
+    private val fadeBlur = object : Runnable {
+        override fun run() {
+            val list = _binding?.recyclerView ?: return
+            setBlur(blurRadius * 0.6f)
+            if (blurRadius > 0f) list.postDelayed(this, 16)
+        }
+    }
+
+    private fun blurFor(target: Float, rowHeight: Int) {
+        if (android.os.Build.VERSION.SDK_INT < 31 || !prefs.scrubBlur) return
+        val now = android.os.SystemClock.uptimeMillis()
+        val elapsed = now - lastMoveAt
+        // The first move of a scrub has nothing to be measured against
+        val speed = if (elapsed in 1..200) abs(target - lastTarget) * rowHeight / elapsed else 0f
+        lastTarget = target
+        lastMoveAt = now
+        val wanted = ((speed - 3f) * 1.4f).coerceIn(0f, 28f)
+        setBlur((blurRadius + wanted) / 2f)
+        binding.recyclerView.removeCallbacks(fadeBlur)
+        binding.recyclerView.postDelayed(fadeBlur, 50)
+    }
+
+    private fun setBlur(radius: Float) {
+        val list = _binding?.recyclerView ?: return
+        if (android.os.Build.VERSION.SDK_INT < 31) return
+        blurRadius = if (radius < 1f) 0f else radius
+        // Up and down only: sideways stays sharp, as with something moving past
+        list.setRenderEffect(
+            if (blurRadius == 0f) null
+            else android.graphics.RenderEffect.createBlurEffect(0.01f, blurRadius, android.graphics.Shader.TileMode.DECAL)
+        )
+    }
+
     // Scrubbing the strip: either jump the list to the letter, or show only that letter's apps until the finger lifts
     private var scrubLetter: String? = null
 
@@ -176,6 +285,7 @@ class AppDrawerFragment : BaseFragment() {
     }
 
     private fun scrollToLetter(letter: String) {
+        endZoom()
         if (prefs.scrubMode == 1) {
             scrubLetter = letter
             adapter.showOnlyLetter(letter)
@@ -198,9 +308,12 @@ class AppDrawerFragment : BaseFragment() {
         val row = linearLayoutManager.findViewByPosition(position)?.height
             ?: list.getChildAt(list.childCount / 2)?.height ?: 0
         linearLayoutManager.scrollToPositionWithOffset(position, -((target - position) * row).toInt())
+        blurFor(target, row)
     }
 
     private fun endScrub() {
+        setBlur(0f)
+        lastMoveAt = 0L
         val letter = scrubLetter ?: return
         scrubLetter = null
         // Scroll only after the full list is on screen, and make sure the rows below get laid out
@@ -561,6 +674,7 @@ class AppDrawerFragment : BaseFragment() {
                         pendingLetter = null
                     }
                 }
+                if (zoomPending && positions.isNotEmpty()) b.recyclerView.doOnPreDraw { startZoom() }
             }
         }
         binding.recyclerView.adapter = adapter
@@ -577,7 +691,7 @@ class AppDrawerFragment : BaseFragment() {
         binding.recyclerView.itemAnimator = null
         if (requireContext().isEinkDisplay())
             binding.recyclerView.overScrollMode = View.OVER_SCROLL_NEVER
-        else if (requireContext().isSystemAnimationsDisabled().not())
+        else if (requireContext().isSystemAnimationsDisabled().not() && prefs.listAnimation != 3)
             binding.recyclerView.layoutAnimation =
                 AnimationUtils.loadLayoutAnimation(requireContext(), R.anim.layout_anim_from_bottom)
     }
@@ -681,6 +795,7 @@ class AppDrawerFragment : BaseFragment() {
                 when (newState) {
 
                     RecyclerView.SCROLL_STATE_DRAGGING -> {
+                        endZoom()
                         onTop = !recyclerView.canScrollVertically(-1)
                         if (onTop)
                             binding.search.hideKeyboard()
@@ -716,6 +831,8 @@ class AppDrawerFragment : BaseFragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         openAnimator?.cancel()
+        endZoom()
+        setBlur(0f)
         if (viewModel.scrubTarget === _binding?.waveSideBar) viewModel.scrubTarget = null
         if (::adapter.isInitialized) adapter.onListChanged = null
         searchTextView = null

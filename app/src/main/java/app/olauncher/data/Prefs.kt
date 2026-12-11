@@ -321,7 +321,7 @@ class Prefs(context: Context) {
 
     // How the app list arrives from the home screen: 0 classic fade, 1 rise from the bottom, 2 slide from the left
     var listAnimation: Int
-        get() = prefs.getInt(LIST_ANIM, 0).coerceIn(0, 2)
+        get() = prefs.getInt(LIST_ANIM, 0).coerceIn(0, 3)
         set(value) = prefs.edit { putInt(LIST_ANIM, value).apply() }
 
     // Scrubbing the A-Z strip: 0 jump the list to the letter, 1 show only that letter's apps until the finger lifts,
@@ -330,6 +330,11 @@ class Prefs(context: Context) {
     var scrubberLook: Int
         get() = prefs.getInt("SCRUBBER_LOOK", 0).coerceIn(0, 4)
         set(value) = prefs.edit { putInt("SCRUBBER_LOOK", value).apply() }
+
+    // With smooth scrubbing, blur the list while it moves fast (Android 12 and up)
+    var scrubBlur: Boolean
+        get() = prefs.getBoolean("SCRUB_BLUR", true)
+        set(value) = prefs.edit { putBoolean("SCRUB_BLUR", value).apply() }
 
     var scrubMode: Int
         get() = prefs.getInt(SCRUB_MODE, 0).coerceIn(0, 2)
