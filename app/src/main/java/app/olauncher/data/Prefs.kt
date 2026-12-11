@@ -35,9 +35,6 @@ class Prefs(context: Context) {
     private val DOCK_ENABLED = "DOCK_ENABLED"
     private val DOCK_SLOTS = "DOCK_SLOTS"
     private val HOME_PAGES = "HOME_PAGES"
-    private val SWIPE_UP_LIST = "SWIPE_UP_LIST"
-    private val EDGE_STRIP_HOME = "EDGE_STRIP_HOME"
-    private val EDGE_STRIP_INSTANT = "EDGE_STRIP_INSTANT"
     private val LIST_ANIM = "LIST_ANIM"
     private val SCRUB_MODE = "SCRUB_MODE"
     private val GRID_LAYOUT = "GRID_LAYOUT"
@@ -291,10 +288,6 @@ class Prefs(context: Context) {
         get() = prefs.getInt(HOME_PAGES, 2)
         set(value) = prefs.edit { putInt(HOME_PAGES, value).apply() }
 
-    var swipeUpOpensList: Boolean
-        get() = prefs.getBoolean(SWIPE_UP_LIST, true)
-        set(value) = prefs.edit { putBoolean(SWIPE_UP_LIST, value).apply() }
-
     /** How far a swipe up from home has to travel to open the app list. */
     var swipeUpDistanceDp: Int
         get() = prefs.getInt("SWIPE_UP_DISTANCE", 80)
@@ -305,30 +298,26 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean("SWIPE_UP_SCRUBS", true)
         set(value) = prefs.edit { putBoolean("SWIPE_UP_SCRUBS", value).apply() }
 
-    /** Where the letters are for that: around the finger, or where the side strip always is. */
-    var swipeLettersUnderThumb: Boolean
-        get() = prefs.getBoolean("SWIPE_LETTERS_UNDER_THUMB", true)
-        set(value) = prefs.edit { putBoolean("SWIPE_LETTERS_UNDER_THUMB", value).apply() }
-
-    var swipeLettersShown: Boolean
-        get() = prefs.getBoolean("SWIPE_LETTERS_SHOWN", true)
-        set(value) = prefs.edit { putBoolean("SWIPE_LETTERS_SHOWN", value).apply() }
-
-    // Open the app list the moment the home strip is touched, instead of when the finger lifts
-    var edgeStripInstant: Boolean
-        get() = prefs.getBoolean(EDGE_STRIP_INSTANT, false)
-        set(value) = prefs.edit { putBoolean(EDGE_STRIP_INSTANT, value).apply() }
-
     // How the app list arrives from the home screen: 0 classic fade, 1 rise from the bottom, 2 slide from the left
     var listAnimation: Int
         get() = prefs.getInt(LIST_ANIM, 0).coerceIn(0, 3)
         set(value) = prefs.edit { putInt(LIST_ANIM, value).apply() }
 
+    /** How fast rise, slide and zoom play: 0 slow, 1 normal, 2 fast. */
+    var listSpeed: Int
+        get() = prefs.getInt("LIST_SPEED", 1).coerceIn(0, 2)
+        set(value) = prefs.edit { putInt("LIST_SPEED", value).apply() }
+
+    /** Space around each app in the list, in dp; below zero means the screen size's usual. */
+    var listSpacing: Int
+        get() = prefs.getInt("LIST_SPACING", -1)
+        set(value) = prefs.edit { putInt("LIST_SPACING", value).apply() }
+
     // Scrubbing the A-Z strip: 0 jump the list to the letter, 1 show only that letter's apps until the finger lifts,
     // 2 scroll smoothly along with the finger
     // How the scrubber is drawn: one of ScrubberLooks' looks
     var scrubberLook: Int
-        get() = prefs.getInt("SCRUBBER_LOOK", 0).coerceIn(0, 4)
+        get() = prefs.getInt("SCRUBBER_LOOK", 0).let { if (it in 0..3) it else 0 } // the wheel is gone
         set(value) = prefs.edit { putInt("SCRUBBER_LOOK", value).apply() }
 
     // With smooth scrubbing, blur the list while it moves fast (Android 12 and up)
@@ -339,10 +328,6 @@ class Prefs(context: Context) {
     var scrubMode: Int
         get() = prefs.getInt(SCRUB_MODE, 0).coerceIn(0, 2)
         set(value) = prefs.edit { putInt(SCRUB_MODE, value).apply() }
-
-    var edgeStripOnHome: Boolean
-        get() = prefs.getBoolean(EDGE_STRIP_HOME, true)
-        set(value) = prefs.edit { putBoolean(EDGE_STRIP_HOME, value).apply() }
 
     // JSON of everything placed on the grid home (see GridStore); lives here so backups include it
     var gridLayout: String

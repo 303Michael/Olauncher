@@ -23,6 +23,7 @@ import android.widget.TextView
 import androidx.appcompat.widget.SearchView
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.fragment.findNavController
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.Recycler
@@ -53,7 +54,7 @@ class AppDrawerFragment : BaseFragment() {
 
     private lateinit var prefs: Prefs
     private lateinit var adapter: AppDrawerAdapter
-    private lateinit var linearLayoutManager: LinearLayoutManager
+    private lateinit var linearLayoutManager: GridLayoutManager
     private var searchTextView: TextView? = null
     private var cachedIsCjkKeyboard: Boolean? = null
 
@@ -152,11 +153,17 @@ class AppDrawerFragment : BaseFragment() {
         val zoom = prefs.listAnimation == 3
         val slide = prefs.listAnimation == 2
         val side = list.width.toFloat()
+        // One pace for all three, set in Settings; a line of icons moves as one
+        val pace = when (prefs.listSpeed) { 0 -> 1.6f; 2 -> 0.55f; else -> 1f }
+        val step = if (zoom) 12L else 22L
+        var line = -1
+        var lastTop = Int.MIN_VALUE
         val centreX = list.width / 2f
         val centreY = list.height / 2f
         val below = list.rootView.height.toFloat()
         for (i in 0 until list.childCount) {
             val row = list.getChildAt(i)
+            if (row.top != lastTop) { line++; lastTop = row.top }
             if (zoom) {
                 // Growing and shrinking about the middle of the screen is what makes it read as depth
                 row.pivotX = centreX - row.left
@@ -164,12 +171,8 @@ class AppDrawerFragment : BaseFragment() {
             }
             val from = below - row.top
             val anim = android.animation.ValueAnimator.ofFloat(0f, 1f)
-            anim.duration = if (slide) 380L else 300L
-            anim.startDelay = when {
-                zoom -> minOf(i * 14L, 220L)
-                slide -> minOf(i * 55L, 880L)
-                else -> minOf(i * 40L, 520L)
-            }
+            anim.duration = (240 * pace).toLong()
+            anim.startDelay = (minOf(line * step, 330L) * pace).toLong()
             anim.interpolator = android.view.animation.DecelerateInterpolator()
             fun place(t: Float) {
                 if (zoom) {
@@ -541,6 +544,7 @@ class AppDrawerFragment : BaseFragment() {
             displayMode = prefs.drawerDisplay,
             navScalePct = prefs.fontScaleNav,
             listScalePct = prefs.fontScaleList,
+            spacingDp = prefs.listSpacing,
             appToHomeListener = if (canPlace()) { app -> toHome(app) } else null,
             appClickListener = { appModel ->
                 viewModel.selectedApp(appModel, flag)
@@ -559,7 +563,20 @@ class AppDrawerFragment : BaseFragment() {
             }
         )
 
-        linearLayoutManager = object : LinearLayoutManager(requireContext()) {
+        // Icon only fills each row with icons, up to where the scrub area starts; every other row is one wide
+        val iconOnly = prefs.drawerDisplay == 2
+        val density = resources.displayMetrics.density
+        val screenW = resources.displayMetrics.widthPixels.toFloat()
+        val (areaLeft, areaRight) = WaveSideBar.areaEdges(screenW, prefs.scrubberX, prefs.scrubberPadDp, density)
+        val onRight = if (prefs.scrubberX < 0f) true else prefs.scrubberX * screenW > screenW / 2f
+        val gap = (if (prefs.listSpacing >= 0) prefs.listSpacing * density else resources.getDimension(R.dimen.app_padding_vertical))
+        val cell = 36f * density + 2f * gap
+        val room = if (onRight) areaLeft else screenW - areaRight
+        val span = if (iconOnly) (room / cell).toInt().coerceAtLeast(1) else 1
+        if (iconOnly) binding.recyclerView.setPadding(
+            if (onRight) 0 else areaRight.toInt(), 0, if (onRight) (screenW - areaLeft).toInt() else 0, 0,
+        )
+        linearLayoutManager = object : GridLayoutManager(requireContext(), span) {
             override fun scrollVerticallyBy(
                 dx: Int,
                 recycler: Recycler,
@@ -573,6 +590,10 @@ class AppDrawerFragment : BaseFragment() {
             }
         }
 
+        linearLayoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int) =
+                if (span > 1 && adapter.currentList.getOrNull(position) is AppModel.App) 1 else span
+        }
         binding.recyclerView.layoutManager = linearLayoutManager
         // Let the last letters scroll up to the top of the screen, as Niagara does. This also keeps the list
         // where it is when a letter-only scrub ends and the full list returns.
@@ -612,9 +633,7 @@ class AppDrawerFragment : BaseFragment() {
         // Still holding the swipe that opened this list: a quick flick has already lifted and gets none of it
         if (flag == Constants.FLAG_LAUNCH_APP && viewModel.scrubActive && viewModel.swipeScrub) {
             viewModel.swipeScrub = false
-            binding.waveSideBar.beginSwipe(
-                prefs.swipeLettersUnderThumb, prefs.swipeLettersShown, viewModel.scrubRawX, viewModel.scrubRawY,
-            )
+            binding.waveSideBar.beginSwipe(viewModel.scrubRawX, viewModel.scrubRawY)
         }
         adapter.labelContext = requireContext().applicationContext
         val appContext = requireContext().applicationContext

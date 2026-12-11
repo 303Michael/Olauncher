@@ -173,8 +173,13 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             { prefs.listAnimation }, { prefs.listAnimation = it },
         )
         list += kit.segmentedRow(
+            s(R.string.list_speed),
+            listOf(s(R.string.seg_speed_slow), s(R.string.seg_speed_normal), s(R.string.seg_speed_fast)),
+            { prefs.listSpeed }, { prefs.listSpeed = it },
+        )
+        list += kit.segmentedRow(
             s(R.string.scrubber_look),
-            listOf(s(R.string.look_letters), s(R.string.look_dots), s(R.string.look_bead), s(R.string.look_dial), s(R.string.look_wheel)),
+            listOf(s(R.string.look_letters), s(R.string.look_dots), s(R.string.look_bead), s(R.string.look_dial)),
             { prefs.scrubberLook }, { prefs.scrubberLook = it },
         )
         list += kit.segmentedRow(
@@ -193,6 +198,8 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             listOf(s(R.string.drawer_text_only), s(R.string.drawer_icon_and_text), s(R.string.drawer_icon_only)),
             { prefs.drawerDisplay.coerceIn(0, 2) }, { prefs.drawerDisplay = it },
         )
+        // Space above and below each app (and around each icon when only icons show)
+        list += kit.stepperRow(s(R.string.list_spacing), { prefs.listSpacing.takeIf { it >= 0 } ?: defaultSpacing() }, { prefs.listSpacing = it }, 0, 32, 2) { "$it dp" }
         list += kit.segmentedRow(s(R.string.list_text_color), listOf(s(R.string.white), s(R.string.black), s(R.string.auto)), { prefs.listTextColor }, { prefs.listTextColor = it })
         list += kit.segmentedRow(
             s(R.string.favorite_sort),
@@ -228,7 +235,6 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             AppIcons.installedPacks(ctx)[prefs.iconPack] ?: s(R.string.icon_pack_system)
         }, onTap = { showIconPackPicker() })
         look += kit.chevronRow(s(R.string.font_setting), { fontName() }, onTap = { showFontPicker() })
-        look += kit.switchRow(s(R.string.bold_font), null, { prefs.boldFont }, { toggleBoldFont() })
         look += kit.stepperRow(
             s(R.string.text_size), { Math.round(pendingOrCurrentTextSizeScale() * 10f) }, { setPendingTextSize(it / 10f) },
             5, if (isTablet(ctx)) 20 else 15, 1, { String.format("%.1f", it / 10f) },
@@ -241,41 +247,8 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         // Gestures & backup
         binding.sectionGestures.addView(kit.sectionLabel(s(R.string.gestures_backup)))
         val gestures = ArrayList<View>()
-        gestures += kit.switchRow(s(R.string.swipe_up_list), null, { prefs.swipeUpOpensList }, {
-            if (!it && !prefs.edgeStripOnHome) Toast.makeText(ctx, R.string.keep_one_access, Toast.LENGTH_SHORT).show()
-            else prefs.swipeUpOpensList = it
-            handler.post { _binding?.let { buildSettings() } }
-        })
-        if (prefs.swipeUpOpensList) {
-            gestures += kit.stepperRow(s(R.string.swipe_up_distance), { prefs.swipeUpDistanceDp }, { prefs.swipeUpDistanceDp = it }, 40, 240, 10) { "$it dp" }
-            gestures += kit.switchRow(s(R.string.swipe_scrub), s(R.string.swipe_scrub_note), { prefs.swipeUpScrubs }, {
-                prefs.swipeUpScrubs = it
-                handler.post { _binding?.let { buildSettings() } }
-            })
-            if (prefs.swipeUpScrubs) {
-                gestures += kit.segmentedRow(
-                    s(R.string.swipe_letters_where), listOf(s(R.string.swipe_letters_thumb), s(R.string.swipe_letters_strip)),
-                    { if (prefs.swipeLettersUnderThumb) 0 else 1 }, { prefs.swipeLettersUnderThumb = it == 0 },
-                )
-                gestures += kit.switchRow(s(R.string.swipe_letters_shown), null, { prefs.swipeLettersShown }, { prefs.swipeLettersShown = it })
-            }
-        }
-        // Off, open the list when the finger lifts, open it on touch
-        gestures += kit.segmentedRow(
-            s(R.string.edge_strip),
-            listOf(s(R.string.edge_strip_off), s(R.string.seg_strip_lift), s(R.string.seg_strip_touch)),
-            { if (!prefs.edgeStripOnHome) 0 else if (prefs.edgeStripInstant) 2 else 1 },
-            {
-                when (it) {
-                    0 -> if (!prefs.swipeUpOpensList) {
-                        // Off would leave no way to reach the app list from home
-                        Toast.makeText(ctx, R.string.keep_one_access, Toast.LENGTH_SHORT).show()
-                    } else { prefs.edgeStripOnHome = false; prefs.edgeStripInstant = false }
-                    1 -> { prefs.edgeStripOnHome = true; prefs.edgeStripInstant = false }
-                    else -> { prefs.edgeStripOnHome = true; prefs.edgeStripInstant = true }
-                }
-            },
-        )
+        gestures += kit.stepperRow(s(R.string.swipe_up_distance), { prefs.swipeUpDistanceDp }, { prefs.swipeUpDistanceDp = it }, 40, 240, 10) { "$it dp" }
+        gestures += kit.switchRow(s(R.string.swipe_scrub), s(R.string.swipe_scrub_note), { prefs.swipeUpScrubs }, { prefs.swipeUpScrubs = it })
         gestures += kit.chevronRow(s(R.string.swipe_left_app), { swipeLabel(prefs.appNameSwipeLeft, prefs.swipeLeftEnabled) },
             dim = { !prefs.swipeLeftEnabled }, onTap = { showAppListIfEnabled(Constants.FLAG_SET_SWIPE_LEFT_APP) },
             onLong = { prefs.swipeLeftEnabled = !prefs.swipeLeftEnabled; buildSettings() })
@@ -288,6 +261,8 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         }
         kit.group(binding.sectionGestures, gestures)
     }
+
+    private fun defaultSpacing() = Math.round(resources.getDimension(R.dimen.app_padding_vertical) / resources.displayMetrics.density)
 
     private fun swipeLabel(app: String, enabled: Boolean) =
         if (enabled) app else app + " · " + getString(R.string.swipe_off_hint)
@@ -351,6 +326,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         val own = Fonts.imported(prefs).map { font ->
             MenuItem(font.name, checked = font.key == current, typeface = Fonts.load(font.file)) { pickFont(font.key) }
         }
+        val bold = listOf(MenuItem(getString(R.string.bold_font), checked = prefs.boldFont) { toggleBoldFont() })
         val actions = mutableListOf(MenuItem(getString(R.string.font_import)) {
             // Any type: file apps label font files in too many ways to filter on
             (requireActivity() as app.olauncher.MainActivity).importFontLauncher.launch(arrayOf("*/*"))
@@ -360,7 +336,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
                 if (deletedCurrent) activity?.recreate() else _binding?.let { buildSettings() }
             }
         }
-        sheet.menu(builtIn, own, actions)
+        sheet.menu(builtIn, own, bold, actions)
         sheet.show()
     }
 

@@ -141,12 +141,10 @@ class WaveSideBar @JvmOverloads constructor(
     private var tapToFinish = false
 
     /** A scrub carried over from a swipe up on the home screen. */
-    private class Swipe(val underThumb: Boolean, val showLetters: Boolean, var rawX: Float, var rawY: Float) {
+    private class Swipe(var rawX: Float, var rawY: Float) {
         var anchorY = Float.NaN // where the finger came to rest; scrubbing is measured from here
         var stillRawY = rawY
         var moving = false
-        var rangeTop = Float.NaN // set when the letters are placed around the finger
-        var rangeHeight = 0f
     }
     private var swipe: Swipe? = null
     private val armSwipe = object : Runnable {
@@ -167,16 +165,12 @@ class WaveSideBar @JvmOverloads constructor(
         getLocationOnScreen(loc)
         val y = s.rawY - loc[1]
         s.anchorY = y
-        if (s.underThumb) {
-            s.rangeHeight = height * (bottomPercent - topPercent) / 100f
-            s.rangeTop = (y - s.rangeHeight / 2f).coerceIn(height * 0.04f, max(height * 0.04f, height * 0.96f - s.rangeHeight))
-        }
         invalidate()
     }
 
     /** A vertical drag began in the scrub area. It scrubs at once; follow it with [forwardScrub]. */
     fun beginDrag(rawX: Float, downRawY: Float) {
-        val s = Swipe(false, true, rawX, downRawY) // the letters stay where they are, in view
+        val s = Swipe(rawX, downRawY) // the letters stay where they are, in view
         swipe = s
         arm(s)
         s.moving = true
@@ -191,11 +185,7 @@ class WaveSideBar @JvmOverloads constructor(
     }
 
     // The scrub area never takes so much that nothing is left beside it to scroll
-    private fun fitPad(dp: Float): Float {
-        val cx = stripCenterX()
-        val most = (max(cx, width - cx) - stripWidth / 2f - width * MIN_SCROLL_SHARE) / density
-        return dp.coerceIn(MIN_AREA_PAD_DP, max(MIN_AREA_PAD_DP, most))
-    }
+    private fun fitPad(dp: Float): Float = fit(dp, stripCenterX(), width.toFloat(), density)
 
     private fun areaRect(): RectF {
         val pad = fitPad(areaPadDp) * density
@@ -223,8 +213,8 @@ class WaveSideBar @JvmOverloads constructor(
     }
 
     /** The finger is still down after swiping up. It scrubs once it has come to rest. */
-    fun beginSwipe(underThumb: Boolean, showLetters: Boolean, rawX: Float, rawY: Float) {
-        swipe = Swipe(underThumb, showLetters, rawX, rawY)
+    fun beginSwipe(rawX: Float, rawY: Float) {
+        swipe = Swipe(rawX, rawY)
         removeCallbacks(armSwipe)
         postDelayed(armSwipe, SWIPE_PAUSE_MS)
     }
@@ -259,9 +249,8 @@ class WaveSideBar @JvmOverloads constructor(
         return if (context.theme.resolveAttribute(R.attr.primaryColor, tv, true)) tv.data else 0xFFFFFFFF.toInt()
     }
 
-    private fun stripTop() = swipe?.rangeTop?.takeUnless { it.isNaN() } ?: (height * topPercent / 100f)
-    private fun stripBottom() = swipe?.takeUnless { it.rangeTop.isNaN() }?.let { it.rangeTop + it.rangeHeight }
-        ?: (height * bottomPercent / 100f)
+    private fun stripTop() = height * topPercent / 100f
+    private fun stripBottom() = height * bottomPercent / 100f
     private fun stripCenterX() =
         if (xFraction < 0f) width - edgeMargin - stripWidth / 2f
         else (xFraction * width).coerceIn(stripWidth / 2f, max(stripWidth / 2f, width - stripWidth / 2f))
@@ -298,15 +287,6 @@ class WaveSideBar @JvmOverloads constructor(
             val round = if (areaEnabled) min(rect.width(), rect.height()) / 2f else 12f * density
             canvas.drawRoundRect(rect, round, round, if (areaEnabled) areaPaint else panelPaint)
             canvas.drawRoundRect(rect, round, round, outlinePaint)
-        }
-
-        val s = swipe
-        // Letters bound for the thumb aren't drawn anywhere else first
-        if (s != null && s.underThumb && s.anchorY.isNaN()) return
-        if (s != null && !s.showLetters) {
-            // No letters, just what follows the finger
-            if (looks != null) drawLook(canvas, looks, rail = false) else if (selected >= 0) drawBubble(canvas)
-            return
         }
 
         // Editing always shows the plain letters: they mark out what is being moved
@@ -544,5 +524,21 @@ class WaveSideBar @JvmOverloads constructor(
         const val DEFAULT_AREA_PAD_DP = 56f
         private const val MIN_AREA_PAD_DP = 20f
         private const val AREA_EDGE_REACH_DP = 24f
+        private const val STRIP_WIDTH_DP = 34f
+        private const val EDGE_MARGIN_DP = 7f
+
+        private fun fit(dp: Float, cx: Float, width: Float, density: Float): Float {
+            val most = (max(cx, width - cx) - STRIP_WIDTH_DP * density / 2f - width * MIN_SCROLL_SHARE) / density
+            return dp.coerceIn(MIN_AREA_PAD_DP, max(MIN_AREA_PAD_DP, most))
+        }
+
+        /** Left and right edges of the scrub area, before the view exists: where the list has to stop. */
+        fun areaEdges(widthPx: Float, xFraction: Float, padDp: Float, density: Float): Pair<Float, Float> {
+            val half = STRIP_WIDTH_DP * density / 2f
+            val cx = if (xFraction < 0f) widthPx - EDGE_MARGIN_DP * density - half
+            else (xFraction * widthPx).coerceIn(half, max(half, widthPx - half))
+            val pad = fit(padDp, cx, widthPx, density) * density
+            return (cx - half - pad) to (cx + half + pad)
+        }
     }
 }

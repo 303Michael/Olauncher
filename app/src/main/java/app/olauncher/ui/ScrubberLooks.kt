@@ -9,13 +9,10 @@ import android.text.TextPaint
 import android.text.TextUtils
 import androidx.core.graphics.ColorUtils
 import app.olauncher.data.Prefs
-import kotlin.math.abs
-import kotlin.math.cos
+import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.sin
 
 /** The other ways of drawing the scrubber. Only the drawing differs: touch and layout stay [WaveSideBar]'s. */
 class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, typeface: Typeface) {
@@ -74,7 +71,6 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
             DOTS -> dots(c, s, inward)
             BEAD -> bead(c, s, inward)
             DIAL -> dial(c, s, inward)
-            WHEEL -> wheel(c, s, inward)
         }
     }
 
@@ -93,27 +89,44 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
         return exp(-d * d / 8f)
     }
 
+    // The marks carry on past both ends and fade out, so the rail has no hard stop. [mark] gets the index the mark
+    // would have, where it goes, and how much of it is left (1 at the end, 0 at the far tip)
+    private fun carryOn(s: State, mark: (Int, Float, Float) -> Unit) {
+        val step = (s.bottom - s.top) / s.letters.size
+        val reach = dp(FADE_DP)
+        for (n in 1..ceil(reach / step).toInt()) {
+            val d = (n - 0.5f) * step
+            val left = 1f - d / reach
+            if (left <= 0f) break
+            mark(-n, s.top - d, left)
+            mark(s.letters.size - 1 + n, s.bottom + d, left)
+        }
+    }
+
     private fun dots(c: Canvas, s: State, inward: Float) {
         val step = (s.bottom - s.top) / s.letters.size
         val active = s.selected >= 0
         val out = reach(s, inward)
-        if (s.rail) for (i in s.letters.indices) {
-            if (i == s.selected) continue
+        fun dot(i: Int, y: Float, left: Float) {
             val g = swell(s, i)
             val x = onScreen(s, s.cx + inward * out * g, dp(6f))
-            pill(c, x, s.top + step * (i + 0.5f), dp(4f + 6f * g), dp(4f + 6f * g), faded(text, 0.5f + 0.4f * g))
+            pill(c, x, y, dp(4f + 6f * g), dp(4f + 6f * g), faded(text, (0.5f + 0.4f * g) * left))
+        }
+        if (s.rail) {
+            for (i in s.letters.indices) if (i != s.selected) dot(i, s.top + step * (i + 0.5f), 1f)
+            carryOn(s, ::dot)
         }
         if (!active) return
         val markX = onScreen(s, s.cx + inward * out, dp(28f))
         val markY = s.top + step * (s.selected + 0.5f)
         pill(c, markX, markY, dp(52f), dp(52f), accent.accent)
-        // The letter and the first app under it, above the marker
+        // The letter and the first app under it, held in one place above the scrubber
         ink.textSize = dp(19f)
         ink.typeface = Typeface.DEFAULT
         val name = s.label?.let { TextUtils.ellipsize(it, ink, dp(160f), TextUtils.TruncateAt.END).toString() }.orEmpty()
         val w = dp(52f) + if (name.isEmpty()) 0f else ink.measureText(name) + dp(22f)
-        val left = (if (inward < 0) markX + dp(28f) - w else markX - dp(28f)).coerceIn(dp(8f), max(dp(8f), s.width - w - dp(8f)))
-        val y = (markY - dp(88f)).coerceAtLeast(dp(30f))
+        val left = (if (inward < 0) s.cx + dp(20f) - w else s.cx - dp(20f)).coerceIn(dp(8f), max(dp(8f), s.width - w - dp(8f)))
+        val y = (s.top - dp(FADE_DP + 30f)).coerceAtLeast(dp(30f))
         pill(c, left + w / 2f, y, w, dp(52f), panel)
         pill(c, left + dp(26f), y, dp(40f), dp(40f), accent.accent)
         letter(c, s.letters[s.selected], left + dp(26f), y, 22f, accent.onAccent)
@@ -151,22 +164,25 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
         val step = (s.bottom - s.top) / s.letters.size
         val active = s.selected >= 0
         val out = reach(s, inward)
-        // Z closes the scale as A opens it, whether or not any app starts with it
-        val last = s.letters.indexOf("Z").takeIf { it >= 0 } ?: s.letters.lastIndex
-        if (s.rail) for (i in s.letters.indices) {
-            val y = s.top + step * (i + 0.5f)
+        fun tick(i: Int, y: Float, left: Float) {
             val g = swell(s, i)
             val x = onScreen(s, s.cx + inward * out * g, dp(30f))
-            val mark = if (i == last) "Z" else s.letters[i].takeIf { it in MAJOR }
+            val inRange = i in s.letters.indices
+            // A few letters are set into their ticks, and the dot that ends the list, as on the A-Z strip
+            val mark = if (inRange) s.letters[i].takeIf { it in MAJOR } else null
             val half = dp((if (mark != null) 17f else 7f) + 18f * g)
-            fill.color = if (i == s.selected) accent.accent else faded(text, 0.5f + 0.5f * g)
+            fill.color = if (i == s.selected) accent.accent else faded(text, (0.5f + 0.5f * g) * left)
             val thick = dp(if (i == s.selected) 2f else 1f)
             if (mark != null) {
                 // The tick breaks around its letter
                 c.drawRect(x - half, y - thick, x - dp(7f), y + thick, fill)
                 c.drawRect(x + dp(7f), y - thick, x + half, y + thick, fill)
-                letter(c, mark, x, y, 11f, if (i == s.selected) accent.accent else faded(text, 0.9f))
+                letter(c, mark, x, y, if (mark == "•") 16f else 11f, if (i == s.selected) accent.accent else faded(text, 0.9f))
             } else c.drawRect(x - half, y - thick, x + half, y + thick, fill)
+        }
+        if (s.rail) {
+            for (i in s.letters.indices) tick(i, s.top + step * (i + 0.5f), 1f)
+            carryOn(s, ::tick)
         }
         if (!active) return
         val x = onScreen(s, s.cx + inward * out, dp(56f))
@@ -176,37 +192,12 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
         ink.clearShadowLayer()
     }
 
-    private fun wheel(c: Canvas, s: State, inward: Float) {
-        if (s.selected < 0) {
-            // At rest only a small handle: the first and last letters with a dot between
-            if (!s.rail) return
-            val y = (s.top + s.bottom) / 2f
-            pill(c, s.cx, y, dp(34f), dp(96f), panel)
-            letter(c, s.letters.first(), s.cx, y - dp(28f), 13f, text)
-            letter(c, "•", s.cx, y, 13f, text)
-            letter(c, s.letters.last { it != "•" }, s.cx, y + dp(28f), 13f, text)
-            return
-        }
-        val half = dp(146f)
-        val y = s.fingerY.coerceIn(half, max(half, s.height - half))
-        val x = (s.fingerX + inward * dp(90f)).coerceIn(dp(46f), max(dp(46f), s.width - dp(46f)))
-        pill(c, x, y, dp(84f), half * 2f, panel)
-        for (i in s.letters.indices) {
-            val d = i + 0.5f - s.position
-            if (abs(d) >= 3.4f) continue
-            val angle = (d * 0.4f).coerceIn(-1.4f, 1.4f)
-            val size = 14f + 36f * max(0f, cos(angle)).pow(4)
-            val color = if (i == s.selected) accent.accent else faded(text, 1f - abs(d) / 3.6f)
-            letter(c, s.letters[i], x, y + dp(128f) * sin(angle), size, color)
-        }
-    }
-
     companion object {
         const val LETTERS = 0
         const val DOTS = 1
         const val BEAD = 2
         const val DIAL = 3
-        const val WHEEL = 4
-        private val MAJOR = setOf("★", "A", "E", "J", "O", "T")
+        private val MAJOR = setOf("★", "A", "E", "J", "O", "T", "Z", "•")
+        private const val FADE_DP = 60f // how far the marks carry on past each end
     }
 }

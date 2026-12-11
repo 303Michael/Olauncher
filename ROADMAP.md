@@ -42,6 +42,13 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 ## Before finishing the new app list access (swipe up and scrubber)
 - When it is close to final, and if the timing makes sense, do a full review of the code and the UX/UI with a more capable model
 
+## Tried and dropped (so we remember we tried them)
+- A-Z scrubber on the home screen (the edge strip that opened the list at a letter, on lift or on touch): dropped Dec 2026. The scrubber in the app list is the only one; swipe up from home is the way in.
+- Letters "around the thumb" on a swipe up, and the setting to hide them: dropped Dec 2026. A swipe up that keeps scrubbing now always uses the scrubber where it sits.
+- The "Swipe up opens app list" switch went with them: with the home strip gone it would have left no way to open the list.
+- Scrubber look "Wheel" (letters on a wheel beside the finger): dropped Dec 2026. A saved Wheel falls back to the plain letters.
+- Home-screen dividers for the scrub side: replaced earlier by the pill-shaped scrub area.
+
 ## Nova-style features (agreed to add; suggested order top to bottom)
 - Folders on the grid home
 - Padding, like Nova: per widget (in its hold menu); home grid margins are covered by the visual editor above

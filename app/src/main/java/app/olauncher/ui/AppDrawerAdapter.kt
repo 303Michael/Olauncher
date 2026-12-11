@@ -32,6 +32,7 @@ class AppDrawerAdapter(
     private val displayMode: Int = 0,
     private val navScalePct: Int = 100,
     private val listScalePct: Int = 100,
+    private val spacingDp: Int = -1,
     private val appToHomeListener: ((AppModel) -> Unit)? = null,
 ) : ListAdapter<AppModel, RecyclerView.ViewHolder>(DIFF_CALLBACK), Filterable {
 
@@ -140,7 +141,7 @@ class AppDrawerAdapter(
                 android.widget.TextView(parent.context, null, 0, R.style.TextLarge).apply {
                     layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT)
                     val d = resources.displayMetrics.density
-                    val v = resources.getDimensionPixelSize(R.dimen.app_padding_vertical)
+                    val v = if (spacingDp >= 0) (spacingDp * d).toInt() else resources.getDimensionPixelSize(R.dimen.app_padding_vertical)
                     setPadding((24 * d).toInt(), v, (24 * d).toInt(), v)
                     maxLines = 1
                     typeface = Fonts.typeface(Prefs(parent.context))
@@ -205,6 +206,8 @@ class AppDrawerAdapter(
                     appMenuListener,
                     appToHomeListener,
                     listScalePct,
+                    if (spacingDp >= 0) (spacingDp * holder.itemView.resources.displayMetrics.density).toInt()
+                    else holder.itemView.resources.getDimensionPixelSize(R.dimen.app_padding_vertical),
                 )
             }
         } catch (e: Exception) {
@@ -384,6 +387,7 @@ class AppDrawerAdapter(
             menuListener: (AppModel) -> Unit,
             toHomeListener: ((AppModel) -> Unit)? = null,
             scalePct: Int = 100,
+            padV: Int = 0,
         ) = with(binding) {
             if (baseTitleSize == 0f) baseTitleSize = appTitle.textSize
             appTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, baseTitleSize * scalePct / 100f)
@@ -404,12 +408,15 @@ class AppDrawerAdapter(
             } else {
                 appTitle.setCompoundDrawablesRelative(null, null, null, null)
             }
-            appTitle.gravity = appLabelGravity
-            appTitle.minWidth = minTapWidthPx
+            // Icon only: each icon sits in the middle of its cell of the grid, with the spacing all round it
+            val side = if (iconOnly) padV else (24 * root.resources.displayMetrics.density).toInt()
+            appTitle.setPadding(side, padV, side, padV)
+            appTitle.gravity = if (iconOnly) android.view.Gravity.CENTER else appLabelGravity
+            appTitle.minWidth = if (iconOnly) 0 else minTapWidthPx
             // The title only spans its own text (plus a minimum width), so a tap in the
             // blank space beside an app name does nothing. Keep it aligned as configured.
             (appTitle.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let {
-                it.gravity = appLabelGravity
+                it.gravity = if (iconOnly) android.view.Gravity.CENTER_HORIZONTAL else appLabelGravity
                 appTitle.layoutParams = it
             }
             otherProfileIndicator.isVisible = appModel.user != myUserHandle

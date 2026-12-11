@@ -46,8 +46,8 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /**
- * The grid home: swipeable pages of apps and widgets, an optional dock, and an edge A-Z
- * strip that opens the app list at a letter. Lives inside HomeFragment when Home style is Grid.
+ * The grid home: swipeable pages of apps and widgets, and an optional dock.
+ * Lives inside HomeFragment when Home style is Grid.
  */
 class GridHome(
     context: Context,
@@ -60,7 +60,6 @@ class GridHome(
     interface Callbacks {
         fun pickApp(flag: Int)
         fun openAllApps()
-        fun openAppsAtLetter(letter: String)
         fun openSettings()
         fun launchBind(intent: Intent)
         fun launchConfigure(intent: Intent)
@@ -82,9 +81,7 @@ class GridHome(
     private val pager = ViewPager2(context)
     private val dots = TextView(context)
     private val dockRow = LinearLayout(context)
-    private val strip = WaveSideBar(context)
     private val content = LinearLayout(context)
-    private var lastLetter: String? = null
 
     // Widget being added: its id and where it should go
     private var pendingId = -1
@@ -694,25 +691,6 @@ class GridHome(
 
         addView(content, LayoutParams(-1, -1))
 
-        strip.topPercent = prefs.scrubberTop
-        strip.bottomPercent = prefs.scrubberBottom
-        strip.xFraction = prefs.scrubberX
-        strip.onPlaceChanged = {
-            prefs.scrubberTop = strip.topPercent
-            prefs.scrubberBottom = strip.bottomPercent
-            prefs.scrubberX = strip.xFraction
-        }
-        strip.onLetterSelected = { lastLetter = it }
-        if (prefs.edgeStripInstant) strip.onScrubStart = { letter ->
-            viewModel.scrubActive = true
-            viewModel.swipeScrub = false
-            viewModel.openOriginX = lastX; viewModel.openOriginY = lastY
-            cb.openAppsAtLetter(letter)
-        }
-        strip.onReleased = { lastLetter?.let { viewModel.openOriginX = lastX; viewModel.openOriginY = lastY; cb.openAppsAtLetter(it) } }
-        strip.visibility = View.GONE
-        addView(strip, LayoutParams(-1, -1))
-
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             content.setPadding(0, max(bars.top, dp(28)) + dp(12), 0, max(bars.bottom, dp(12)))
@@ -728,18 +706,6 @@ class GridHome(
     }
 
     // ---- public hooks used by HomeFragment ----
-
-    fun setLetters(apps: List<AppModel>?) {
-        val letters = LinkedHashSet<String>()
-        for (app in apps.orEmpty()) {
-            if (app is AppModel.PrivateSpaceHeader) break
-            if (app.appLabel.isEmpty()) continue
-            val c = app.appLabel.first()
-            letters.add(if (c.isLetter()) c.uppercaseChar().toString() else "#")
-        }
-        strip.letters = letters.toList()
-        strip.visibility = if (prefs.edgeStripOnHome && letters.isNotEmpty()) View.VISIBLE else View.GONE
-    }
 
     fun onResume() {
         if (dragItem == null && rzItem == null) store.reload()
@@ -836,8 +802,7 @@ class GridHome(
             return true
         }
         if (placing()) {
-            val inPager = ev.y >= pager.top && ev.y <= pager.bottom &&
-                !(strip.visibility == View.VISIBLE && strip.hitsStrip(ev.x - strip.left, ev.y - strip.top))
+            val inPager = ev.y >= pager.top && ev.y <= pager.bottom
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     placeDownX = ev.rawX; placeDownY = ev.rawY
@@ -859,17 +824,15 @@ class GridHome(
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.x; downY = ev.y
-                ignoreGesture = strip.isEditing ||
-                    // Pulling a card down is not a swipe on the home screen
-                    onCard(banner, ev.y) || onCard(rzBar, ev.y) ||
-                    (strip.visibility == View.VISIBLE && strip.hitsStrip(ev.x - strip.left, ev.y - strip.top))
+                // Pulling a card down is not a swipe on the home screen
+                ignoreGesture = onCard(banner, ev.y) || onCard(rzBar, ev.y)
                 val page = pages[pager.currentItem]
                 onWidget = page?.widgetAt(ev.x, ev.y - pager.top) == true
                 upIsWidgets = page != null && scrollsAt(page, ev.rawX, ev.rawY)
             }
 
             // Open the list while the finger is still going up, and let it carry on as a scrub
-            MotionEvent.ACTION_MOVE -> if (!ignoreGesture && !upIsWidgets && prefs.swipeUpOpensList && prefs.swipeUpScrubs &&
+            MotionEvent.ACTION_MOVE -> if (!ignoreGesture && !upIsWidgets && prefs.swipeUpScrubs &&
                 ev.pointerCount == 1 && dragItem == null && rzItem == null && !placing()
             ) {
                 val dx = ev.x - downX
@@ -894,7 +857,7 @@ class GridHome(
                 val dy = ev.y - downY
                 val far = dp(80)
                 if (dy < 0 && -dy > abs(dx) * 1.5f) {
-                    if (!upIsWidgets && prefs.swipeUpOpensList && -dy > dp(prefs.swipeUpDistanceDp)) {
+                    if (!upIsWidgets && -dy > dp(prefs.swipeUpDistanceDp)) {
                         // Or a widget under the whole swipe would take the lift as a tap
                         val cancel = MotionEvent.obtain(ev)
                         cancel.action = MotionEvent.ACTION_CANCEL

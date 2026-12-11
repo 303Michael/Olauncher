@@ -57,7 +57,6 @@ class HomeFragment : BaseFragment() {
 
         override fun pickApp(flag: Int) = showAppList(flag)
         override fun openAllApps() = showAppList(Constants.FLAG_LAUNCH_APP)
-        override fun openAppsAtLetter(letter: String) = showAppList(Constants.FLAG_LAUNCH_APP, letter = letter)
         override fun openSettings() {
             try {
                 findNavController().navigate(R.id.action_mainFragment_to_settingsFragment)
@@ -92,7 +91,6 @@ class HomeFragment : BaseFragment() {
             ViewModelProvider(this)[MainViewModel::class.java]
         } ?: throw Exception("Invalid Activity")
 
-        viewModel.appList.observe(viewLifecycleOwner) { gridHome?.setLetters(it) }
         viewModel.goFirstPage.observe(viewLifecycleOwner) { gridHome?.showFirstPage() }
         viewModel.widgetConfigured.observe(viewLifecycleOwner) { gridHome?.onConfigureResult(it) }
     }
