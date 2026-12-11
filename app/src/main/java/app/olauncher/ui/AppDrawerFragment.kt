@@ -384,7 +384,19 @@ class AppDrawerFragment : BaseFragment() {
         viewModel.getAppList()
     }
 
-    // Favorites first, in list order so they stay put, then the suggested ones; the list doesn't mark which is which
+    // The apps come in A-Z order, and sorting keeps that order between equals
+    private fun sortFavorites(context: Context, favorites: List<AppModel>): List<AppModel> = when (prefs.favoriteSort) {
+        1 -> LaunchLog.history(context).groupingBy { it }.eachCount().let { count ->
+            favorites.sortedByDescending { count[LaunchLog.keyOf(it)] ?: 0 }
+        }
+        2 -> LaunchLog.history(context).let { history ->
+            favorites.sortedByDescending { history.lastIndexOf(LaunchLog.keyOf(it)) }
+        }
+        3 -> prefs.favoriteOrder.let { order -> favorites.sortedBy { order.indexOf(LaunchLog.keyOf(it)) } }
+        else -> favorites
+    }
+
+    // Favorites first, sorted as chosen, then the suggested ones; the list doesn't mark which is which
     private fun topApps(context: Context, apps: List<AppModel>): List<AppModel> {
         val real = apps.takeWhile { it !is AppModel.PrivateSpaceHeader }.filter { it.appPackage.isNotEmpty() }
         val marked = prefs.favoriteApps
@@ -396,13 +408,14 @@ class AppDrawerFragment : BaseFragment() {
             .filter { it !in marked && it !in excluded }
             .mapNotNull { byKey[it] }
             .take(prefs.suggestedShown)
-        return favorites + suggested
+        return sortFavorites(context, favorites) + suggested
     }
 
     private fun toggleFavorite(app: AppModel) {
         val key = LaunchLog.keyOf(app)
         val marked = prefs.favoriteApps
         prefs.favoriteApps = if (key in marked) marked - key else marked + key
+        prefs.favoriteOrder = if (key in marked) prefs.favoriteOrder - key else prefs.favoriteOrder - key + key
         viewModel.getAppList()
     }
 

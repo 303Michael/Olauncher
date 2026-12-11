@@ -131,7 +131,7 @@
     <string name="edge_strip_off">Off</string>
     <string name="edge_strip_lift">Open list on lift</string>
     <string name="edge_strip_touch">Open list on touch</string>
-    <string name="edge_strip">Edge strip on home</string>
+    <string name="edge_strip">A–Z scrubber on home screen</string>
     <string name="keep_one_access">Keep at least one way to open the app list</string>
     <string name="icon_pack">Icon pack</string>
     <string name="icon_pack_system">System</string>
@@ -215,6 +215,11 @@
     <string name="shortcut_to_both">Both</string>
     <string name="shortcut_added_both">Added to home and app list</string>
     <string name="shortcut_no_room">No room on home. Find it in the app list.</string>
+    <string name="favorite_sort">Sort favorites</string>
+    <string name="sort_az">A–Z</string>
+    <string name="sort_most">Most used</string>
+    <string name="sort_recent">Recent</string>
+    <string name="sort_added">Added</string>
     <string name="favorite_add">Add to favorites</string>
     <string name="favorite_remove">Remove from favorites</string>
     <string name="suggested_shown">Suggested apps shown</string>
@@ -238,7 +243,7 @@
     <string name="swipe_scrub_note">Without lifting, the swipe moves through the letters</string>
     <string name="swipe_letters_where">Where the letters are</string>
     <string name="swipe_letters_thumb">Around thumb</string>
-    <string name="swipe_letters_strip">Side strip place</string>
+    <string name="swipe_letters_strip">At the scrubber</string>
     <string name="swipe_letters_shown">Show the letters while swiping</string>
     <string name="font_import">Import a font file…</string>
     <string name="font_imported">Font set to %s</string>

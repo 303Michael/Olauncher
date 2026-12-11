@@ -28,6 +28,11 @@ object LaunchLog {
         prefs(ctx).edit { putString(KEY, (entries.takeLast(KEEP - 1) + line).joinToString("\n")) }
     }
 
+    /** The key of every recorded open, oldest first. */
+    fun history(ctx: Context): List<String> =
+        prefs(ctx).getString(KEY, "").orEmpty().split('\n')
+            .filter { it.indexOf('\t') > 0 }.map { it.substring(0, it.lastIndexOf('\t')) }
+
     /** Keys, best first: recent opens count most, and so do opens around this time of day. */
     fun ranked(ctx: Context): List<String> {
         val now = System.currentTimeMillis() / 60000

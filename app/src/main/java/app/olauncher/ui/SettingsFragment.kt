@@ -183,6 +183,11 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
             { prefs.drawerDisplay.coerceIn(0, 2) }, { prefs.drawerDisplay = it },
         )
         list += kit.segmentedRow(s(R.string.list_text_color), listOf(s(R.string.white), s(R.string.black), s(R.string.auto)), { prefs.listTextColor }, { prefs.listTextColor = it })
+        list += kit.segmentedRow(
+            s(R.string.favorite_sort),
+            listOf(s(R.string.sort_az), s(R.string.sort_most), s(R.string.sort_recent), s(R.string.sort_added)),
+            { prefs.favoriteSort }, { prefs.favoriteSort = it },
+        )
         list += kit.stepperRow(s(R.string.suggested_shown), { prefs.suggestedShown }, { prefs.suggestedShown = it }, 0, 10, 1)
         list += kit.chevronRow(s(R.string.excluded_suggestions), {
             (prefs.excludedSuggestions + app.olauncher.data.GridStore.appsOnHome(ctx, prefs).keys).size.let { if (it == 0) s(R.string.excluded_none) else resources.getQuantityString(R.plurals.excluded_count, it, it) }

@@ -238,6 +238,16 @@ class Prefs(context: Context) {
         get() = prefs.getStringSet("FAVORITE_APPS", emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit { putStringSet("FAVORITE_APPS", value).apply() }
 
+    /** 0 A-Z, 1 most opened, 2 last opened first, 3 the order they were added */
+    var favoriteSort: Int
+        get() = prefs.getInt("FAVORITE_SORT", 0).coerceIn(0, 3)
+        set(value) = prefs.edit { putInt("FAVORITE_SORT", value).apply() }
+
+    /** Favorite keys in the order they were added. Ones marked before this was kept aren't in it. */
+    var favoriteOrder: List<String>
+        get() = prefs.getString("FAVORITE_ORDER", "").orEmpty().split('\n').filter { it.isNotEmpty() }
+        set(value) = prefs.edit { putString("FAVORITE_ORDER", value.joinToString("\n")).apply() }
+
     /** Apps never to be suggested, keyed like the favorites. */
     var excludedSuggestions: Set<String>
         get() = prefs.getStringSet("SUGGEST_EXCLUDED", emptySet())?.toSet() ?: emptySet()

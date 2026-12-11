@@ -32,7 +32,7 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Favorites (as many as you like, managed from the app list) and up to 10 suggested apps head the app list; suggestions come from a launch log kept on the phone, and apps can be excluded from them (apps already on the home screen are left out by themselves)
 
 ## Earlier plan
-- New grid home (pages, dock, widgets): see the plan; app list stays swipe-up plus a persistent edge strip
+- New grid home (pages, dock, widgets): see the plan; app list stays swipe-up plus a persistent A–Z scrubber
 
 ## Planned (agreed)
 - Classic text apps as a placeable widget: the classic home is gone (code is in git history, tag `checkpoint-classic-home`). Plan: a built-in widget type in the grid that can be moved and resized, showing N text rows of chosen apps plus optional clock/date, with its own settings (which apps, count, font, size, alignment). Not a real Android AppWidget, so no RemoteViews limits.
