@@ -17,6 +17,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import app.olauncher.R
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -24,7 +25,7 @@ import kotlin.math.min
  * A-Z scrubber. Drag along the letters to jump through the list: a large letter bubble
  * sits up and to the left of the finger and the phone ticks on every letter.
  * Long-press the letters to move them, change how tall they are and, in the app list,
- * set the divider between the side that scrubs and the side that scrolls.
+ * widen or narrow the pill-shaped scrub area around them.
  *
  * The view fills its parent; the letters span [topPercent]..[bottomPercent] of the
  * height, centred at [xFraction] of the width. Touches elsewhere fall through. The
@@ -55,13 +56,13 @@ class WaveSideBar @JvmOverloads constructor(
     private var handedOff = false
     /** Called when a scrub finishes, whichever strip it began on. */
     var onScrubEnd: (() -> Unit)? = null
-    /** The letters or the divider were moved. */
+    /** The letters were moved, or the scrub area resized. */
     var onPlaceChanged: (() -> Unit)? = null
 
     /** Centre of the letters as a share of the width; below zero means by the right edge. */
     var xFraction = -1f
-    /** Where the scrub area ends, as a share of the width. It runs from here to the letters' side. */
-    var divider = DEFAULT_DIVIDER
+    /** How far the scrub area reaches beyond the letters, the same on every side. */
+    var areaPadDp = DEFAULT_AREA_PAD_DP
     /** Whether this scrubber has a scrub area (the app list) or just its letters (home). */
     var areaEnabled = false
 
@@ -98,11 +99,6 @@ class WaveSideBar @JvmOverloads constructor(
         textSize = 15f * density
         color = 0xFFFFFFFF.toInt()
     }
-    private val gripPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER
-        textSize = 24f * density
-        color = 0xFF000000.toInt()
-    }
     private val areaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (this@WaveSideBar.color and 0x00FFFFFF) or 0x33000000 }
     private val bounds = Rect()
 
@@ -116,6 +112,8 @@ class WaveSideBar @JvmOverloads constructor(
     private var grabY = 0f
     private var grabTop = 0
     private var grabBottom = 0
+    private var grabPad = 0f
+    private var grabFromEdge = 0f
     private var tapToFinish = false
 
     /** A scrub carried over from a swipe up on the home screen. */
@@ -161,26 +159,43 @@ class WaveSideBar @JvmOverloads constructor(
     }
 
     /** Whether a drag starting at this screen position should scrub. */
-    fun inScrubArea(rawX: Float): Boolean {
+    fun inScrubArea(rawX: Float, rawY: Float): Boolean {
         if (!areaEnabled || editMode || letters.isEmpty() || visibility != VISIBLE) return false
         val loc = IntArray(2)
         getLocationOnScreen(loc)
-        val x = rawX - loc[0]
-        return if (lettersOnRight()) x >= divider * width else x <= divider * width
+        return fromAreaEdge(rawX - loc[0], rawY - loc[1]) <= 0f
     }
 
-    // The handle for moving the letters sits in from them: a sideways drag that starts by the
-    // screen edge is taken by Android's back gesture
-    private fun gripX() = stripCenterX() + (if (lettersOnRight()) -1 else 1) * GRIP_OFFSET_DP * density
-    private fun gripY() = (stripTop() + stripBottom()) / 2f
+    // The scrub area never takes so much that nothing is left beside it to scroll
+    private fun fitPad(dp: Float): Float {
+        val cx = stripCenterX()
+        val most = (max(cx, width - cx) - stripWidth / 2f - width * MIN_SCROLL_SHARE) / density
+        return dp.coerceIn(MIN_AREA_PAD_DP, max(MIN_AREA_PAD_DP, most))
+    }
 
-    private fun lettersOnRight() = xFraction < 0f || xFraction >= 0.5f
+    private fun areaRect(): RectF {
+        val pad = fitPad(areaPadDp) * density
+        return RectF(stripLeft() - pad, stripTop() - pad, stripRight() + pad, stripBottom() + pad)
+    }
 
-    // The scrub area keeps holding the letters, and never takes so much that nothing is left to scroll
-    private fun fitDivider(d: Float): Float {
-        val c = stripCenterX() / width
-        return if (lettersOnRight()) d.coerceIn(MIN_SCROLL_SHARE, max(MIN_SCROLL_SHARE, c))
-        else d.coerceIn(min(c, 1f - MIN_SCROLL_SHARE), 1f - MIN_SCROLL_SHARE)
+    // How far a point is from the pill's outline: below zero inside it
+    private fun fromAreaEdge(x: Float, y: Float): Float {
+        val a = areaRect()
+        val r = min(a.width(), a.height()) / 2f
+        val qx = abs(x - a.centerX()) - (a.width() / 2f - r)
+        val qy = abs(y - a.centerY()) - (a.height() / 2f - r)
+        return hypot(max(qx, 0f), max(qy, 0f)) + min(max(qx, qy), 0f) - r
+    }
+
+    // Dragging sideways from the screen edge is Android's back gesture. While editing, claim the
+    // pill from it; Android honours at most 200dp of height, so that is taken around the middle
+    private fun claimEdge() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        systemGestureExclusionRects = if (!editMode) emptyList() else {
+            val a = areaRect()
+            val half = min(a.height() / 2f, 100f * density)
+            listOf(Rect(max(0f, a.left).toInt(), (a.centerY() - half).toInt(), min(width.toFloat(), a.right).toInt(), (a.centerY() + half).toInt()))
+        }
     }
 
     /** The finger is still down after swiping up. It scrubs once it has come to rest. */
@@ -199,6 +214,7 @@ class WaveSideBar @JvmOverloads constructor(
     private val longPressRunnable = Runnable {
         longPressed = true
         editMode = true
+        claimEdge()
         touchY = -1f
         selected = -1
         tapToFinish = false // the finger that held is still down; its lift must not close this
@@ -254,10 +270,10 @@ class WaveSideBar @JvmOverloads constructor(
 
         if (editMode) {
             canvas.drawColor(0xB3000000.toInt())
-            if (areaEnabled) drawArea(canvas)
-            val rect = RectF(stripLeft(), top, stripRight(), stripBottom())
-            canvas.drawRoundRect(rect, 12f * density, 12f * density, panelPaint)
-            canvas.drawRoundRect(rect, 12f * density, 12f * density, outlinePaint)
+            val rect = if (areaEnabled) areaRect() else RectF(stripLeft(), top, stripRight(), stripBottom())
+            val round = if (areaEnabled) min(rect.width(), rect.height()) / 2f else 12f * density
+            canvas.drawRoundRect(rect, round, round, if (areaEnabled) areaPaint else panelPaint)
+            canvas.drawRoundRect(rect, round, round, outlinePaint)
         }
 
         val s = swipe
@@ -282,25 +298,13 @@ class WaveSideBar @JvmOverloads constructor(
         if (editMode) {
             canvas.drawCircle(cx, top, handleRadius, handlePaint)
             canvas.drawCircle(cx, stripBottom(), handleRadius, handlePaint)
-            canvas.drawCircle(gripX(), gripY(), GRIP_RADIUS_DP * density, handlePaint)
-            canvas.drawText("↔", gripX(), gripY() + 8f * density, gripPaint)
             hint(canvas, context.getString(R.string.scrub_edit_move), width / 2f, height * 0.07f)
-            hint(canvas, context.getString(R.string.scrub_edit_done), width / 2f, height * 0.07f + 24f * density)
+            if (areaEnabled) hint(canvas, context.getString(R.string.scrub_edit_area), width / 2f, height * 0.07f + 24f * density)
+            hint(canvas, context.getString(R.string.scrub_edit_done), width / 2f, height * 0.07f + 48f * density)
         }
     }
 
     private fun hint(canvas: Canvas, text: String, x: Float, y: Float) = canvas.drawText(text, x, y, hintPaint)
-
-    private fun drawArea(canvas: Canvas) {
-        val x = divider * width
-        val edge = if (lettersOnRight()) width.toFloat() else 0f
-        canvas.drawRect(min(x, edge), height * 0.12f, max(x, edge), height * 0.96f, areaPaint)
-        canvas.drawRect(x - 1.5f * density, height * 0.12f, x + 1.5f * density, height * 0.96f, handlePaint)
-        canvas.drawCircle(x, height * 0.2f, handleRadius, handlePaint)
-        val other = width - edge
-        hint(canvas, context.getString(R.string.scrub_area_scrub), (x + edge) / 2f, height * 0.15f)
-        hint(canvas, context.getString(R.string.scrub_area_scroll), (x + other) / 2f, height * 0.15f)
-    }
 
     // At half past ten from the finger, so the thumb doesn't cover it; half past one when there's no room
     private fun drawBubble(canvas: Canvas) {
@@ -368,16 +372,21 @@ class WaveSideBar @JvmOverloads constructor(
     private fun handleEdit(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val slop = handleRadius * 2.5f
+                val slop = handleRadius * 2f
                 val cx = stripCenterX()
+                val fromEdge = if (areaEnabled) fromAreaEdge(event.x, event.y) else Float.MAX_VALUE
+                val onLetters = abs(event.x - cx) < stripWidth / 2f + 4f * density && event.y > stripTop() && event.y < stripBottom()
                 dragging = when {
                     abs(event.y - stripTop()) < slop && abs(event.x - cx) < slop -> DRAG_TOP
                     abs(event.y - stripBottom()) < slop && abs(event.x - cx) < slop -> DRAG_BOTTOM
-                    abs(event.x - gripX()) < slop && abs(event.y - gripY()) < slop -> DRAG_LETTERS
-                    abs(event.x - cx) < slop && event.y > stripTop() && event.y < stripBottom() -> DRAG_LETTERS
-                    areaEnabled && abs(event.x - divider * width) < 28f * density -> DRAG_DIVIDER
+                    onLetters -> DRAG_LETTERS
+                    abs(fromEdge) < AREA_EDGE_REACH_DP * density -> DRAG_AREA
+                    fromEdge < 0f -> DRAG_LETTERS
                     else -> DRAG_NONE
                 }
+                if (areaEnabled) areaPadDp = fitPad(areaPadDp)
+                grabPad = areaPadDp
+                grabFromEdge = fromEdge
                 grabDx = event.x - cx
                 grabY = event.y
                 grabTop = topPercent
@@ -394,19 +403,22 @@ class WaveSideBar @JvmOverloads constructor(
                     DRAG_TOP -> topPercent = min(max(pct, 5), bottomPercent - minGapPercent)
                     DRAG_BOTTOM -> bottomPercent = max(min(pct, 98), topPercent + minGapPercent)
                     DRAG_LETTERS -> {
-                        val wasRight = lettersOnRight()
                         val half = stripWidth / 2f / width
                         xFraction = ((event.x - grabDx) / width).coerceIn(half, 1f - half)
                         // Pushed all the way right, they go back to their usual place by the edge
                         if (xFraction * width >= width - edgeMargin - half * width) xFraction = -1f
-                        // Crossing the middle mirrors the whole layout, for the other hand
-                        if (wasRight != lettersOnRight()) divider = 1f - divider
-                        divider = fitDivider(divider)
                         val span = grabBottom - grabTop
                         topPercent = (grabTop + ((event.y - grabY) / height * 100f).toInt()).coerceIn(5, max(5, 98 - span))
                         bottomPercent = topPercent + span
                     }
-                    DRAG_DIVIDER -> divider = fitDivider(event.x / width)
+                    // The outline follows the finger: as much padding as it has moved out or in
+                    DRAG_AREA -> {
+                        val now = areaPadDp
+                        areaPadDp = grabPad // measure against the pill as it was when the drag began
+                        val moved = fromAreaEdge(event.x, event.y) - grabFromEdge
+                        areaPadDp = now
+                        areaPadDp = fitPad(grabPad + moved / density)
+                    }
                 }
                 invalidate()
             }
@@ -414,11 +426,13 @@ class WaveSideBar @JvmOverloads constructor(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 if (tapToFinish && event.actionMasked == MotionEvent.ACTION_UP) {
                     editMode = false
+                    claimEdge()
                     onPlaceChanged?.invoke()
                     invalidate()
                 } else if (dragging != DRAG_NONE) onPlaceChanged?.invoke()
                 dragging = DRAG_NONE
                 tapToFinish = false
+                if (editMode) claimEdge()
             }
         }
         // Consume everything while editing so the list underneath doesn't scroll.
@@ -493,11 +507,11 @@ class WaveSideBar @JvmOverloads constructor(
         private const val DRAG_TOP = 1
         private const val DRAG_BOTTOM = 2
         private const val DRAG_LETTERS = 3
-        private const val DRAG_DIVIDER = 4
-        private const val GRIP_OFFSET_DP = 52f
-        private const val GRIP_RADIUS_DP = 22f
+        private const val DRAG_AREA = 4
         private const val BUBBLE_DISTANCE_DP = 100f
         private const val MIN_SCROLL_SHARE = 0.15f
-        const val DEFAULT_DIVIDER = 0.55f
+        const val DEFAULT_AREA_PAD_DP = 56f
+        private const val MIN_AREA_PAD_DP = 20f
+        private const val AREA_EDGE_REACH_DP = 24f
     }
 }

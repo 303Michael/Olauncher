@@ -697,7 +697,6 @@ class GridHome(
         strip.topPercent = prefs.scrubberTop
         strip.bottomPercent = prefs.scrubberBottom
         strip.xFraction = prefs.scrubberX
-        strip.divider = prefs.scrubberDivider
         strip.onPlaceChanged = {
             prefs.scrubberTop = strip.topPercent
             prefs.scrubberBottom = strip.bottomPercent

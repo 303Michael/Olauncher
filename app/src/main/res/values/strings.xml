@@ -216,10 +216,9 @@
     <string name="shortcut_to_both">Both</string>
     <string name="shortcut_added_both">Added to home and app list</string>
     <string name="shortcut_no_room">No room on home. Find it in the app list.</string>
-    <string name="scrub_edit_move">Drag the arrows, dots or line</string>
+    <string name="scrub_edit_move">Drag to move, or a dot for length</string>
     <string name="scrub_edit_done">Tap anywhere else when done</string>
-    <string name="scrub_area_scrub">Scrub</string>
-    <string name="scrub_area_scroll">Scroll</string>
+    <string name="scrub_edit_area">Drag the edge in or out</string>
     <string name="favorite_sort">Sort favorites</string>
     <string name="sort_az">A–Z</string>
     <string name="sort_most">Most used</string>

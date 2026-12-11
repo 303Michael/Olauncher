@@ -496,13 +496,13 @@ class AppDrawerFragment : BaseFragment() {
         binding.waveSideBar.topPercent = prefs.scrubberTop
         binding.waveSideBar.bottomPercent = prefs.scrubberBottom
         binding.waveSideBar.xFraction = prefs.scrubberX
-        binding.waveSideBar.divider = prefs.scrubberDivider
+        binding.waveSideBar.areaPadDp = prefs.scrubberPadDp
         binding.waveSideBar.areaEnabled = true
         binding.waveSideBar.onPlaceChanged = {
             prefs.scrubberTop = binding.waveSideBar.topPercent
             prefs.scrubberBottom = binding.waveSideBar.bottomPercent
             prefs.scrubberX = binding.waveSideBar.xFraction
-            prefs.scrubberDivider = binding.waveSideBar.divider
+            prefs.scrubberPadDp = binding.waveSideBar.areaPadDp
         }
         binding.recyclerView.addOnItemTouchListener(scrubAreaListener())
         binding.waveSideBar.onLetterSelected = { letter ->
@@ -638,7 +638,7 @@ class AppDrawerFragment : BaseFragment() {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.rawX
                     downY = e.rawY
-                    possible = bar.inScrubArea(e.rawX)
+                    possible = bar.inScrubArea(e.rawX, e.rawY)
                 }
                 MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> possible = false
                 MotionEvent.ACTION_MOVE -> if (possible) {

@@ -365,9 +365,9 @@ class Prefs(context: Context) {
         get() = prefs.getFloat("SCRUBBER_X", -1f)
         set(value) = prefs.edit { putFloat("SCRUBBER_X", value).apply() }
 
-    var scrubberDivider: Float
-        get() = prefs.getFloat("SCRUBBER_DIVIDER", app.olauncher.ui.WaveSideBar.DEFAULT_DIVIDER)
-        set(value) = prefs.edit { putFloat("SCRUBBER_DIVIDER", value).apply() }
+    var scrubberPadDp: Float
+        get() = prefs.getFloat("SCRUBBER_PAD", app.olauncher.ui.WaveSideBar.DEFAULT_AREA_PAD_DP)
+        set(value) = prefs.edit { putFloat("SCRUBBER_PAD", value).apply() }
 
     var scrubberTop: Int
         get() = prefs.getInt(SCRUBBER_TOP, 30)

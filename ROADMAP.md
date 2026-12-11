@@ -54,7 +54,7 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Extended search: the search box also finds contacts, app shortcuts and web results (contacts need a permission)
 
 ## Under discussion (not to be built yet)
-- Scrubber, still to try: fold the app-name tap width into the divider; keep Android's back swipe off the letters when they sit by the edge.
+- Scrubber, still to try: tie the app-name tap width to the scrub area, so the two don't overlap.
 
 ## Possible features
 - Widget stack: one widget space holding several widgets that you swipe through (its swipe must not fight the home page swipe)
