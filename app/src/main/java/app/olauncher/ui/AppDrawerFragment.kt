@@ -67,7 +67,6 @@ class AppDrawerFragment : BaseFragment() {
     private var pendingLetter: String? = null
     private var animateIn = false
     private var keepTop = false // rows added above a list that was at the top should show, not hide above it
-    private var openAnimator: android.animation.Animator? = null
     private var _binding: FragmentAppDrawerBinding? = null
     private val binding get() = _binding!!
 
@@ -123,44 +122,16 @@ class AppDrawerFragment : BaseFragment() {
 
     private fun searchVisible() = prefs.appSearch
 
-    // Only the list layer moves; the A-Z strip stays put because a finger may still be on it
+    // Only the rows move; the A-Z strip stays put because a finger may still be on it
     private fun playOpenAnimation() {
         val ctx = requireContext()
         val mode = prefs.listAnimation
         if (mode == 0 || ctx.isEinkDisplay() || ctx.isSystemAnimationsDisabled()) return
-        val layer = binding.listLayer
-        val dur = 420L // the slide
-        if (mode != 2) { // rise and zoom move the rows one by one
-            prepareRows()
-            return
-        }
-        layer.visibility = View.INVISIBLE
-        binding.shade.alpha = 0f
-        layer.post {
-            if (_binding == null) return@post
-            layer.visibility = View.VISIBLE
-            val w = layer.width.toFloat()
-            layer.translationX = -w
-            val anim = android.animation.ObjectAnimator.ofFloat(layer, View.TRANSLATION_X, -w, 0f)
-            anim.duration = dur
-            anim.interpolator = android.view.animation.DecelerateInterpolator()
-            // The backdrop fades in on its own instead of travelling with the list
-            val fade = android.animation.ObjectAnimator.ofFloat(binding.shade, View.ALPHA, 0f, 1f)
-            fade.duration = dur
-            val both = android.animation.AnimatorSet()
-            both.playTogether(anim, fade)
-            both.addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: android.animation.Animator) {
-                    _binding?.let { it.listLayer.translationX = 0f; it.listLayer.translationY = 0f; it.shade.alpha = 1f }
-                }
-            })
-            openAnimator = both
-            both.start()
-        }
+        prepareRows() // rise, slide and zoom all move the rows one by one
     }
 
-    // Rise and zoom bring the rows in one at a time, the top one first. Rise stacks them up from below the
-    // screen; zoom brings each from behind the viewer, huge, to settle into its place
+    // Rise, slide and zoom bring the rows in one at a time, the top one first. Rise stacks them up from below the
+    // screen; slide brings each in from the left; zoom brings each from behind the viewer, huge, to settle into its place
     private var rowsPending = false
     private val rowAnims = mutableListOf<android.animation.ValueAnimator>()
 
@@ -179,6 +150,8 @@ class AppDrawerFragment : BaseFragment() {
         if (!rowsPending) return
         rowsPending = false
         val zoom = prefs.listAnimation == 3
+        val slide = prefs.listAnimation == 2
+        val side = list.width.toFloat()
         val centreX = list.width / 2f
         val centreY = list.height / 2f
         val below = list.rootView.height.toFloat()
@@ -191,8 +164,12 @@ class AppDrawerFragment : BaseFragment() {
             }
             val from = below - row.top
             val anim = android.animation.ValueAnimator.ofFloat(0f, 1f)
-            anim.duration = 300L
-            anim.startDelay = if (zoom) minOf(i * 14L, 220L) else minOf(i * 40L, 520L)
+            anim.duration = if (slide) 380L else 300L
+            anim.startDelay = when {
+                zoom -> minOf(i * 14L, 220L)
+                slide -> minOf(i * 55L, 880L)
+                else -> minOf(i * 40L, 520L)
+            }
             anim.interpolator = android.view.animation.DecelerateInterpolator()
             fun place(t: Float) {
                 if (zoom) {
@@ -201,7 +178,8 @@ class AppDrawerFragment : BaseFragment() {
                     row.scaleX = scale
                     row.scaleY = scale
                     row.alpha = (t * 1.6f).coerceAtMost(1f)
-                } else row.translationY = from * (1f - t)
+                } else if (slide) row.translationX = -side * (1f - t)
+                else row.translationY = from * (1f - t)
             }
             place(0f)
             anim.addUpdateListener { place(it.animatedValue as Float) }
@@ -215,6 +193,7 @@ class AppDrawerFragment : BaseFragment() {
     }
 
     private fun settle(row: View) {
+        row.translationX = 0f
         row.translationY = 0f
         row.scaleX = 1f
         row.scaleY = 1f
@@ -694,7 +673,7 @@ class AppDrawerFragment : BaseFragment() {
         binding.recyclerView.itemAnimator = null
         if (requireContext().isEinkDisplay())
             binding.recyclerView.overScrollMode = View.OVER_SCROLL_NEVER
-        else if (requireContext().isSystemAnimationsDisabled().not() && prefs.listAnimation != 1 && prefs.listAnimation != 3)
+        else if (requireContext().isSystemAnimationsDisabled().not() && prefs.listAnimation == 0)
             binding.recyclerView.layoutAnimation =
                 AnimationUtils.loadLayoutAnimation(requireContext(), R.anim.layout_anim_from_bottom)
     }
@@ -833,7 +812,6 @@ class AppDrawerFragment : BaseFragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
-        openAnimator?.cancel()
         endRows()
         setBlur(0f)
         if (viewModel.scrubTarget === _binding?.waveSideBar) viewModel.scrubTarget = null
