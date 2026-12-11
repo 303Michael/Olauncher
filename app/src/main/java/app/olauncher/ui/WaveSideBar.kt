@@ -96,6 +96,11 @@ class WaveSideBar @JvmOverloads constructor(
         textSize = 15f * density
         color = 0xFFFFFFFF.toInt()
     }
+    private val gripPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        textSize = 24f * density
+        color = 0xFF000000.toInt()
+    }
     private val areaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (this@WaveSideBar.color and 0x00FFFFFF) or 0x33000000 }
     private val bounds = Rect()
 
@@ -161,6 +166,11 @@ class WaveSideBar @JvmOverloads constructor(
         val x = rawX - loc[0]
         return if (lettersOnRight()) x >= divider * width else x <= divider * width
     }
+
+    // The handle for moving the letters sits in from them: a sideways drag that starts by the
+    // screen edge is taken by Android's back gesture
+    private fun gripX() = stripCenterX() + (if (lettersOnRight()) -1 else 1) * GRIP_OFFSET_DP * density
+    private fun gripY() = (stripTop() + stripBottom()) / 2f
 
     private fun lettersOnRight() = xFraction < 0f || xFraction >= 0.5f
 
@@ -268,6 +278,8 @@ class WaveSideBar @JvmOverloads constructor(
         if (editMode) {
             canvas.drawCircle(cx, top, handleRadius, handlePaint)
             canvas.drawCircle(cx, stripBottom(), handleRadius, handlePaint)
+            canvas.drawCircle(gripX(), gripY(), GRIP_RADIUS_DP * density, handlePaint)
+            canvas.drawText("↔", gripX(), gripY() + 8f * density, gripPaint)
             hint(canvas, context.getString(R.string.scrub_edit_move), width / 2f, height * 0.07f)
             hint(canvas, context.getString(R.string.scrub_edit_done), width / 2f, height * 0.07f + 24f * density)
         }
@@ -357,6 +369,7 @@ class WaveSideBar @JvmOverloads constructor(
                 dragging = when {
                     abs(event.y - stripTop()) < slop && abs(event.x - cx) < slop -> DRAG_TOP
                     abs(event.y - stripBottom()) < slop && abs(event.x - cx) < slop -> DRAG_BOTTOM
+                    abs(event.x - gripX()) < slop && abs(event.y - gripY()) < slop -> DRAG_LETTERS
                     abs(event.x - cx) < slop && event.y > stripTop() && event.y < stripBottom() -> DRAG_LETTERS
                     areaEnabled && abs(event.x - divider * width) < 28f * density -> DRAG_DIVIDER
                     else -> DRAG_NONE
@@ -476,6 +489,8 @@ class WaveSideBar @JvmOverloads constructor(
         private const val DRAG_BOTTOM = 2
         private const val DRAG_LETTERS = 3
         private const val DRAG_DIVIDER = 4
+        private const val GRIP_OFFSET_DP = 52f
+        private const val GRIP_RADIUS_DP = 22f
         private const val BUBBLE_DISTANCE_DP = 100f
         private const val MIN_SCROLL_SHARE = 0.15f
         const val DEFAULT_DIVIDER = 0.55f
