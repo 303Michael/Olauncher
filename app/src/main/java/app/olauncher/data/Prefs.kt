@@ -324,9 +324,10 @@ class Prefs(context: Context) {
         get() = prefs.getInt(LIST_ANIM, 0).coerceIn(0, 2)
         set(value) = prefs.edit { putInt(LIST_ANIM, value).apply() }
 
-    // Scrubbing the A-Z strip: 0 jump the list to the letter, 1 show only that letter's apps until the finger lifts
+    // Scrubbing the A-Z strip: 0 jump the list to the letter, 1 show only that letter's apps until the finger lifts,
+    // 2 scroll smoothly along with the finger
     var scrubMode: Int
-        get() = prefs.getInt(SCRUB_MODE, 0).coerceIn(0, 1)
+        get() = prefs.getInt(SCRUB_MODE, 0).coerceIn(0, 2)
         set(value) = prefs.edit { putInt(SCRUB_MODE, value).apply() }
 
     var edgeStripOnHome: Boolean

@@ -48,6 +48,8 @@ class WaveSideBar @JvmOverloads constructor(
     var bottomPercent = 90
     var onLetterSelected: ((String) -> Unit)? = null
     var onReleased: (() -> Unit)? = null
+    /** Every move while scrubbing: the letter, and how far through its stretch of the strip (0 to 1). */
+    var onScrubMoved: ((String, Float) -> Unit)? = null
     /** When set, touching the strip calls this with the letter under the finger and the gesture is handed on. */
     var onScrubStart: ((String) -> Unit)? = null
     private var handedOff = false
@@ -259,6 +261,8 @@ class WaveSideBar @JvmOverloads constructor(
         }
 
         val s = swipe
+        // Letters bound for the thumb aren't drawn anywhere else first
+        if (s != null && s.underThumb && s.anchorY.isNaN()) return
         if (s != null && !s.showLetters) {
             if (selected >= 0) drawBubble(canvas) // no letters, just the one under the finger
             return
@@ -471,6 +475,7 @@ class WaveSideBar @JvmOverloads constructor(
             tick()
             onLetterSelected?.invoke(letters[index])
         }
+        onScrubMoved?.invoke(letters[index], ((touchY - stripTop()) / itemHeight() - index).coerceIn(0f, 1f))
         invalidate()
     }
 

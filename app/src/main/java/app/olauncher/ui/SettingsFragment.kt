@@ -174,8 +174,9 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         )
         list += kit.segmentedRow(
             s(R.string.scrub_setting),
-            listOf(s(R.string.seg_scrub_jump), s(R.string.seg_scrub_only)),
-            { prefs.scrubMode }, { prefs.scrubMode = it },
+            listOf(s(R.string.seg_scrub_jump), s(R.string.seg_scrub_smooth), s(R.string.seg_scrub_only)),
+            // Shown as jump, smooth, only; stored as 0, 2, 1
+            { listOf(0, 2, 1)[prefs.scrubMode] }, { prefs.scrubMode = listOf(0, 2, 1)[it] },
         )
         list += kit.segmentedRow(
             s(R.string.drawer_display),

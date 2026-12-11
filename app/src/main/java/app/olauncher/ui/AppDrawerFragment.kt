@@ -175,13 +175,28 @@ class AppDrawerFragment : BaseFragment() {
     }
 
     private fun scrollToLetter(letter: String) {
-        if (prefs.scrubMode != 0) {
+        if (prefs.scrubMode == 1) {
             scrubLetter = letter
             adapter.showOnlyLetter(letter)
             binding.recyclerView.scrollToPosition(0)
-        } else {
+        } else if (prefs.scrubMode == 0) {
             adapter.letterPositions()[letter]?.let { linearLayoutManager.scrollToPositionWithOffset(it, 0) }
         }
+    }
+
+    // Smooth scrubbing: [within] is how far the finger is through this letter's stretch of the scrubber,
+    // and the list is that far from this letter's header to the next one's
+    private fun scrollWithin(letter: String, within: Float) {
+        if (prefs.scrubMode != 2) return
+        val positions = adapter.letterPositions()
+        val start = positions[letter] ?: return
+        val end = positions.values.firstOrNull { it > start } ?: (adapter.itemCount - 1)
+        val target = start + within * (end - start)
+        val position = target.toInt()
+        val list = binding.recyclerView
+        val row = linearLayoutManager.findViewByPosition(position)?.height
+            ?: list.getChildAt(list.childCount / 2)?.height ?: 0
+        linearLayoutManager.scrollToPositionWithOffset(position, -((target - position) * row).toInt())
     }
 
     private fun endScrub() {
@@ -493,6 +508,7 @@ class AppDrawerFragment : BaseFragment() {
         binding.waveSideBar.onLetterSelected = { letter ->
             scrollToLetter(letter)
         }
+        binding.waveSideBar.onScrubMoved = { letter, within -> scrollWithin(letter, within) }
         binding.waveSideBar.onScrubEnd = { endScrub() }
         // Still holding the swipe that opened this list: a quick flick has already lifted and gets none of it
         if (flag == Constants.FLAG_LAUNCH_APP && viewModel.scrubActive && viewModel.swipeScrub) {
