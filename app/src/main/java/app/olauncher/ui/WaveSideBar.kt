@@ -24,8 +24,8 @@ import kotlin.math.min
 /**
  * A-Z scrubber. Drag along the letters to jump through the list: a large letter bubble
  * sits up and to the left of the finger and the phone ticks on every letter.
- * Long-press the letters to move them, change how tall they are and, in the app list,
- * widen or narrow the pill-shaped scrub area around them.
+ * Long-press the letters to move them, change how tall they are, and widen or narrow
+ * the pill-shaped scrub area around them.
  *
  * The view fills its parent; the letters span [topPercent]..[bottomPercent] of the
  * height, centred at [xFraction] of the width. Touches elsewhere fall through. The
@@ -58,12 +58,8 @@ class WaveSideBar @JvmOverloads constructor(
     var topPercent = 30
     var bottomPercent = 90
     var onLetterSelected: ((String) -> Unit)? = null
-    var onReleased: (() -> Unit)? = null
     /** Every move while scrubbing: the letter, and how far through its stretch of the strip (0 to 1). */
     var onScrubMoved: ((String, Float) -> Unit)? = null
-    /** When set, touching the strip calls this with the letter under the finger and the gesture is handed on. */
-    var onScrubStart: ((String) -> Unit)? = null
-    private var handedOff = false
     /** Called when a scrub finishes, whichever strip it began on. */
     var onScrubEnd: (() -> Unit)? = null
     /** The letters were moved, or the scrub area resized. */
@@ -73,8 +69,8 @@ class WaveSideBar @JvmOverloads constructor(
     var xFraction = -1f
     /** How far the scrub area reaches beyond the letters, the same on every side. */
     var areaPadDp = DEFAULT_AREA_PAD_DP
-    /** Whether this scrubber has a scrub area (the app list) or just its letters (home). */
-    var areaEnabled = false
+    /** Edit mode began (true) or ended (false), so Back can end it. */
+    var onEditing: ((Boolean) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
     private val stripWidth = 34f * density
@@ -97,7 +93,6 @@ class WaveSideBar @JvmOverloads constructor(
         textSize = 34f * density
         color = this@WaveSideBar.color
     }
-    private val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
     private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.5f * density
@@ -111,6 +106,9 @@ class WaveSideBar @JvmOverloads constructor(
     }
     private val areaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (this@WaveSideBar.color and 0x00FFFFFF) or 0x33000000 }
     private val bounds = Rect()
+    private val loc = IntArray(2)
+    private val area = RectF()
+    private val lookState = ScrubberLooks.State()
 
     // Null draws the plain letters
     private val looks = app.olauncher.data.Prefs(context).scrubberLook.takeIf { it != ScrubberLooks.LETTERS }
@@ -122,8 +120,20 @@ class WaveSideBar @JvmOverloads constructor(
             active -> ((touchY - stripTop()) / itemHeight()).coerceIn(0f, letters.size - 0.001f)
             else -> listLetter.coerceIn(0, letters.size - 1) + 0.5f
         }
-        looks.draw(canvas, ScrubberLooks.State(width, height, letters, stripTop(), stripBottom(), stripCenterX(), position,
-            if (active) selected else -1, fingerX, fingerY, rail, if (active) appUnder?.invoke(letters[selected]) else null))
+        val st = lookState // one, reused: this runs on every frame of a scrub
+        st.width = width
+        st.height = height
+        st.letters = letters
+        st.top = stripTop()
+        st.bottom = stripBottom()
+        st.cx = stripCenterX()
+        st.position = position
+        st.selected = if (active) selected else -1
+        st.fingerX = fingerX
+        st.fingerY = fingerY
+        st.rail = rail
+        st.label = if (active) appUnder?.invoke(letters[selected]) else null
+        looks.draw(canvas, st)
     }
 
     private var touchY = -1f
@@ -141,7 +151,7 @@ class WaveSideBar @JvmOverloads constructor(
     private var tapToFinish = false
 
     /** A scrub carried over from a swipe up on the home screen. */
-    private class Swipe(var rawX: Float, var rawY: Float) {
+    private class Swipe(var rawY: Float) {
         var anchorY = Float.NaN // where the finger came to rest; scrubbing is measured from here
         var stillRawY = rawY
         var moving = false
@@ -159,9 +169,8 @@ class WaveSideBar @JvmOverloads constructor(
         }
     }
 
-    // Take where the finger is as the starting point, and put the letters around it if asked to
+    // Take where the finger is as the starting point
     private fun arm(s: Swipe) {
-        val loc = IntArray(2)
         getLocationOnScreen(loc)
         val y = s.rawY - loc[1]
         s.anchorY = y
@@ -169,8 +178,8 @@ class WaveSideBar @JvmOverloads constructor(
     }
 
     /** A vertical drag began in the scrub area. It scrubs at once; follow it with [forwardScrub]. */
-    fun beginDrag(rawX: Float, downRawY: Float) {
-        val s = Swipe(rawX, downRawY) // the letters stay where they are, in view
+    fun beginDrag(downRawY: Float) {
+        val s = Swipe(downRawY) // the letters stay where they are, in view
         swipe = s
         arm(s)
         s.moving = true
@@ -178,8 +187,7 @@ class WaveSideBar @JvmOverloads constructor(
 
     /** Whether a drag starting at this screen position should scrub. */
     fun inScrubArea(rawX: Float, rawY: Float): Boolean {
-        if (!areaEnabled || editMode || letters.isEmpty() || visibility != VISIBLE) return false
-        val loc = IntArray(2)
+        if (editMode || letters.isEmpty() || visibility != VISIBLE) return false
         getLocationOnScreen(loc)
         return fromAreaEdge(rawX - loc[0], rawY - loc[1]) <= 0f
     }
@@ -189,7 +197,8 @@ class WaveSideBar @JvmOverloads constructor(
 
     private fun areaRect(): RectF {
         val pad = fitPad(areaPadDp) * density
-        return RectF(stripLeft() - pad, stripTop() - pad, stripRight() + pad, stripBottom() + pad)
+        area.set(stripLeft() - pad, stripTop() - pad, stripRight() + pad, stripBottom() + pad)
+        return area
     }
 
     // How far a point is from the pill's outline: below zero inside it
@@ -213,8 +222,8 @@ class WaveSideBar @JvmOverloads constructor(
     }
 
     /** The finger is still down after swiping up. It scrubs once it has come to rest. */
-    fun beginSwipe(rawX: Float, rawY: Float) {
-        swipe = Swipe(rawX, rawY)
+    fun beginSwipe(rawY: Float) {
+        swipe = Swipe(rawY)
         removeCallbacks(armSwipe)
         postDelayed(armSwipe, SWIPE_PAUSE_MS)
     }
@@ -229,6 +238,7 @@ class WaveSideBar @JvmOverloads constructor(
         longPressed = true
         editMode = true
         claimEdge()
+        onEditing?.invoke(true)
         touchY = -1f
         selected = -1
         tapToFinish = false // the finger that held is still down; its lift must not close this
@@ -283,9 +293,9 @@ class WaveSideBar @JvmOverloads constructor(
 
         if (editMode) {
             canvas.drawColor(0xB3000000.toInt())
-            val rect = if (areaEnabled) areaRect() else RectF(stripLeft(), top, stripRight(), stripBottom())
-            val round = if (areaEnabled) min(rect.width(), rect.height()) / 2f else 12f * density
-            canvas.drawRoundRect(rect, round, round, if (areaEnabled) areaPaint else panelPaint)
+            val rect = areaRect()
+            val round = min(rect.width(), rect.height()) / 2f
+            canvas.drawRoundRect(rect, round, round, areaPaint)
             canvas.drawRoundRect(rect, round, round, outlinePaint)
         }
 
@@ -310,7 +320,7 @@ class WaveSideBar @JvmOverloads constructor(
             canvas.drawCircle(cx, top, handleRadius, handlePaint)
             canvas.drawCircle(cx, stripBottom(), handleRadius, handlePaint)
             hint(canvas, context.getString(R.string.scrub_edit_move), width / 2f, height * 0.07f)
-            if (areaEnabled) hint(canvas, context.getString(R.string.scrub_edit_area), width / 2f, height * 0.07f + 24f * density)
+            hint(canvas, context.getString(R.string.scrub_edit_area), width / 2f, height * 0.07f + 24f * density)
             hint(canvas, context.getString(R.string.scrub_edit_done), width / 2f, height * 0.07f + 48f * density)
         }
     }
@@ -344,33 +354,28 @@ class WaveSideBar @JvmOverloads constructor(
                 downX = event.x
                 downY = event.y
                 longPressed = false
-                handedOff = false
-                val start = onScrubStart
-                if (start != null) {
-                    val i = min(letters.size - 1, max(0, ((event.y - stripTop()) / itemHeight()).toInt()))
-                    handedOff = true
-                    start(letters[i])
-                    return true
-                }
-                postDelayed(longPressRunnable, (ViewConfiguration.getLongPressTimeout() * 1.6f).toLong())
+                // A deliberate hold: about a second, so resting on a letter to read the list doesn't start it
+                postDelayed(longPressRunnable, (ViewConfiguration.getLongPressTimeout() * 2.5f).toLong())
                 fingerX = event.x
                 fingerY = event.y
                 update(event.y)
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (handedOff) return true
                 if (abs(event.x - downX) > touchSlop || abs(event.y - downY) > touchSlop)
                     removeCallbacks(longPressRunnable)
                 fingerX = event.x
                 fingerY = event.y
-                if (!longPressed) update(event.y)
+                if (!longPressed) {
+                    val was = selected
+                    update(event.y)
+                    // Scrubbing to another letter, however slowly, is not a hold
+                    if (selected != was) removeCallbacks(longPressRunnable)
+                }
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPressRunnable)
-                if (handedOff) { handedOff = false; return true }
-                if (event.actionMasked == MotionEvent.ACTION_UP && !longPressed && selected >= 0) onReleased?.invoke()
                 onScrubEnd?.invoke()
                 touchY = -1f
                 selected = -1
@@ -385,7 +390,7 @@ class WaveSideBar @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 val slop = handleRadius * 2f
                 val cx = stripCenterX()
-                val fromEdge = if (areaEnabled) fromAreaEdge(event.x, event.y) else Float.MAX_VALUE
+                val fromEdge = fromAreaEdge(event.x, event.y)
                 val onLetters = abs(event.x - cx) < stripWidth / 2f + 4f * density && event.y > stripTop() && event.y < stripBottom()
                 dragging = when {
                     abs(event.y - stripTop()) < slop && abs(event.x - cx) < slop -> DRAG_TOP
@@ -395,7 +400,7 @@ class WaveSideBar @JvmOverloads constructor(
                     fromEdge < 0f -> DRAG_LETTERS
                     else -> DRAG_NONE
                 }
-                if (areaEnabled) areaPadDp = fitPad(areaPadDp)
+                areaPadDp = fitPad(areaPadDp)
                 grabPad = areaPadDp
                 grabFromEdge = fromEdge
                 grabDx = event.x - cx
@@ -435,12 +440,8 @@ class WaveSideBar @JvmOverloads constructor(
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (tapToFinish && event.actionMasked == MotionEvent.ACTION_UP) {
-                    editMode = false
-                    claimEdge()
-                    onPlaceChanged?.invoke()
-                    invalidate()
-                } else if (dragging != DRAG_NONE) onPlaceChanged?.invoke()
+                if (tapToFinish && event.actionMasked == MotionEvent.ACTION_UP) finishEditing()
+                else if (dragging != DRAG_NONE) onPlaceChanged?.invoke()
                 dragging = DRAG_NONE
                 tapToFinish = false
                 if (editMode) claimEdge()
@@ -450,12 +451,21 @@ class WaveSideBar @JvmOverloads constructor(
         return true
     }
 
-    val isEditing get() = editMode
+    /** Leave edit mode, keeping what was changed. False if it wasn't on. */
+    fun finishEditing(): Boolean {
+        if (!editMode) return false
+        editMode = false
+        dragging = DRAG_NONE
+        claimEdge()
+        onPlaceChanged?.invoke()
+        onEditing?.invoke(false)
+        invalidate()
+        return true
+    }
 
     /** Carry on a gesture that started on the home screen: [rawX], [rawY] is the finger's screen position. */
     fun forwardScrub(action: Int, rawX: Float, rawY: Float) {
         val s = swipe
-        s?.rawX = rawX
         s?.rawY = rawY
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             removeCallbacks(armSwipe)
@@ -467,7 +477,6 @@ class WaveSideBar @JvmOverloads constructor(
             return
         }
         if (letters.isEmpty() || editMode) return
-        val loc = IntArray(2)
         getLocationOnScreen(loc)
         val y = rawY - loc[1]
         fingerX = rawX - loc[0]
@@ -488,9 +497,6 @@ class WaveSideBar @JvmOverloads constructor(
         }
         update(y)
     }
-
-    fun hitsStrip(x: Float, y: Float) =
-        x >= stripLeft() && x <= stripRight() && y >= stripTop() && y <= stripBottom()
 
     private fun update(y: Float) {
         touchY = min(max(y, stripTop()), stripBottom())

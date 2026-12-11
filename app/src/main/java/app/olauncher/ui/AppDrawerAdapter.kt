@@ -100,7 +100,7 @@ class AppDrawerAdapter(
 
     /** Show just one letter's section (header and its apps). [showAll] puts the full list back. */
     fun showOnlyLetter(letter: String) {
-        val full = parkedList ?: appFilteredList.also { parkedList = it }
+        val full = parkedList ?: currentList.toMutableList().also { parkedList = it }
         val start = full.indexOfFirst { it is AppModel.LetterHeader && it.letter == letter }
         if (start < 0) return
         var end = full.size
@@ -118,7 +118,8 @@ class AppDrawerAdapter(
     }
 
     override fun getItemViewType(position: Int): Int {
-        return when (appFilteredList.getOrNull(position)) {
+        // Rows come from the list on screen: appFilteredList can be a step ahead while a new list is being diffed
+        return when (currentList.getOrNull(position)) {
             is AppModel.PrivateSpaceHeader -> VIEW_TYPE_PRIVATE_HEADER
             is AppModel.LetterHeader -> VIEW_TYPE_LETTER_HEADER
             is AppModel.ActionRow -> VIEW_TYPE_ACTION
@@ -170,8 +171,8 @@ class AppDrawerAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         try {
-            if (appFilteredList.isEmpty() || position == RecyclerView.NO_POSITION) return
-            val appModel = appFilteredList[holder.bindingAdapterPosition]
+            if (position == RecyclerView.NO_POSITION) return
+            val appModel = currentList.getOrNull(position) ?: return
             when (holder) {
                 is PrivateSpaceHeaderViewHolder -> {
                     holder.bind(
@@ -288,10 +289,13 @@ class AppDrawerAdapter(
         submitList(appFilteredList) { onListChanged?.invoke() }
     }
 
+    /** An item of the full list, even while only one letter's section is showing. */
+    fun fullListItem(position: Int): AppModel? = (parkedList ?: currentList).getOrNull(position)
+
     /** Section letter -> adapter position, in display order. Empty while searching. */
     fun letterPositions(): LinkedHashMap<String, Int> {
         val map = LinkedHashMap<String, Int>()
-        (parkedList ?: appFilteredList).forEachIndexed { i, item ->
+        (parkedList ?: currentList).forEachIndexed { i, item ->
             if (item is AppModel.LetterHeader && item.letter.isNotEmpty()) map[item.letter] = i // no letter: the Suggested heading
         }
         return map

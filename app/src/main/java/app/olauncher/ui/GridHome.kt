@@ -843,7 +843,6 @@ class GridHome(
                     cancel.action = MotionEvent.ACTION_CANCEL
                     super.dispatchTouchEvent(cancel)
                     cancel.recycle()
-                    viewModel.openOriginX = ev.x; viewModel.openOriginY = ev.y
                     viewModel.scrubRawX = ev.rawX; viewModel.scrubRawY = ev.rawY
                     viewModel.swipeScrub = true
                     viewModel.scrubActive = true
@@ -863,7 +862,6 @@ class GridHome(
                         cancel.action = MotionEvent.ACTION_CANCEL
                         super.dispatchTouchEvent(cancel)
                         cancel.recycle()
-                        viewModel.openOriginX = ev.x; viewModel.openOriginY = ev.y
                         cb.openAllApps()
                         return true
                     }

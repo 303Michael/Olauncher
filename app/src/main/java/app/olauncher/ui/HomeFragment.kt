@@ -172,10 +172,10 @@ class HomeFragment : BaseFragment() {
         )
     }
 
-    private fun showAppList(flag: Int, includeHiddenApps: Boolean = false, letter: String? = null) {
+    private fun showAppList(flag: Int, includeHiddenApps: Boolean = false) {
         viewModel.getAppList(includeHiddenApps)
         try {
-            // The list animates itself (so its A-Z strip stays still under the finger); the home just waits underneath
+            // The list animates itself (so its scrubber stays still under the finger); the home just waits underneath
             val mode = prefs.listAnimation
             val options = if (mode == 0) null else androidx.navigation.NavOptions.Builder()
                 .setExitAnim(R.anim.fade_exit_instant)
@@ -186,7 +186,6 @@ class HomeFragment : BaseFragment() {
                 R.id.action_mainFragment_to_appListFragment,
                 bundleOf(
                     Constants.Key.FLAG to flag,
-                    Constants.Key.LETTER to letter,
                     Constants.Key.ANIM to (mode != 0),
                 ),
                 options

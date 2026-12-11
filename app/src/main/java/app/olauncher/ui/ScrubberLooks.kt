@@ -17,30 +17,35 @@ import kotlin.math.min
 /** The other ways of drawing the scrubber. Only the drawing differs: touch and layout stay [WaveSideBar]'s. */
 class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, typeface: Typeface) {
 
-    class State(
-        val width: Int,
-        val height: Int,
-        val letters: List<String>,
-        val top: Float,
-        val bottom: Float,
-        val cx: Float,
+    /** What to draw. One is kept and filled in again for every frame, so drawing allocates nothing. */
+    class State {
+        var width = 0
+        var height = 0
+        var letters: List<String> = emptyList()
+        var top = 0f
+        var bottom = 0f
+        var cx = 0f
         /** Where in the letters, counted in letters: 3.5 is the middle of the fourth. */
-        val position: Float,
+        var position = 0f
         /** The letter under the finger, or -1 at rest. */
-        val selected: Int,
-        val fingerX: Float,
-        val fingerY: Float,
+        var selected = -1
+        var fingerX = 0f
+        var fingerY = 0f
         /** Whether the rail is drawn, or only what follows the finger. */
-        val rail: Boolean,
+        var rail = true
         /** The first app under the selected letter, if known. */
-        val label: String?,
-    )
+        var label: String? = null
+    }
 
     private val density = ctx.resources.displayMetrics.density
     private val lightText = ColorUtils.calculateLuminance(text) > 0.5
     private val accent = Prefs(ctx).let { Palette.of(ctx, lightText, it.accentSource, it.accentHue) }
     private val panel = if (lightText) 0xEB0A0E16.toInt() else 0xF0FFFFFF.toInt()
     private val bold = Typeface.create(typeface, Typeface.BOLD)
+    private val thin = Typeface.create("sans-serif-thin", Typeface.NORMAL)
+    // The label shortened to fit, kept until it changes
+    private var labelFor: String? = null
+    private var labelFit = ""
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ink = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
@@ -91,7 +96,7 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
 
     // The marks carry on past both ends and fade out, so the rail has no hard stop. [mark] gets the index the mark
     // would have, where it goes, and how much of it is left (1 at the end, 0 at the far tip)
-    private fun carryOn(s: State, mark: (Int, Float, Float) -> Unit) {
+    private inline fun carryOn(s: State, mark: (Int, Float, Float) -> Unit) {
         val step = (s.bottom - s.top) / s.letters.size
         val reach = dp(FADE_DP)
         for (n in 1..ceil(reach / step).toInt()) {
@@ -134,7 +139,11 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
         // The letter and the first app under it, held in one place above the scrubber
         ink.textSize = dp(19f)
         ink.typeface = Typeface.DEFAULT
-        val name = s.label?.let { TextUtils.ellipsize(it, ink, dp(160f), TextUtils.TruncateAt.END).toString() }.orEmpty()
+        if (s.label != labelFor) {
+            labelFor = s.label
+            labelFit = s.label?.let { TextUtils.ellipsize(it, ink, dp(160f), TextUtils.TruncateAt.END).toString() }.orEmpty()
+        }
+        val name = labelFit
         val w = dp(52f) + if (name.isEmpty()) 0f else ink.measureText(name) + dp(22f)
         val left = (if (inward < 0) s.cx + dp(20f) - w else s.cx - dp(20f)).coerceIn(dp(8f), max(dp(8f), s.width - w - dp(8f)))
         val y = (s.top - dp(FADE_DP + 30f)).coerceAtLeast(dp(30f))
@@ -204,7 +213,7 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
         val x = onScreen(s, s.cx + inward * out, dp(56f))
         val y = (s.top + step * (s.selected + 0.5f) - dp(120f)).coerceAtLeast(dp(60f))
         ink.setShadowLayer(dp(14f), 0f, dp(2f), faded(if (lightText) 0xFF000000.toInt() else 0xFFFFFFFF.toInt(), 0.7f))
-        letter(c, s.letters[s.selected], x, y, 96f, accent.accent, Typeface.create("sans-serif-thin", Typeface.NORMAL))
+        letter(c, s.letters[s.selected], x, y, 96f, accent.accent, thin)
         ink.clearShadowLayer()
     }
 

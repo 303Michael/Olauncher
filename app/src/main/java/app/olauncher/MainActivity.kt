@@ -106,6 +106,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = Prefs(this)
+        prefs.dropRetiredKeys()
         if (isEinkDisplay()) prefs.appTheme = AppCompatDelegate.MODE_NIGHT_NO
         AppCompatDelegate.setDefaultNightMode(prefs.appTheme)
         super.onCreate(savedInstanceState)
@@ -197,7 +198,7 @@ class MainActivity : AppCompatActivity() {
         launcherApps.registerCallback(launcherAppsCallback!!)
     }
 
-    // A scrub that began on the home strip, or as a swipe up, carries on in the app list: the home view is gone by then,
+    // A swipe up that keeps going carries on as a scrub in the app list: the home view is gone by then,
     // so this is the one place that still sees the finger.
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         if (::viewModel.isInitialized && viewModel.scrubActive) {
@@ -206,6 +207,7 @@ class MainActivity : AppCompatActivity() {
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                     viewModel.scrubTarget?.forwardScrub(ev.actionMasked, ev.rawX, ev.rawY)
                     viewModel.scrubActive = false
+                    viewModel.swipeScrub = false // lifted before the list was there to take it
                     return true
                 }
                 else -> {

@@ -662,6 +662,16 @@ class Prefs(context: Context) {
         set(value) = prefs.edit { putBoolean(IS_SHORTCUT_SWIPE_RIGHT, value) }
 
     /** Every stored setting as JSON, with a type tag so it restores exactly. */
+    /** Settings of features that are gone; also keeps them out of backups. */
+    fun dropRetiredKeys() {
+        val retired = listOf(
+            "SCRUBBER_DIVIDER", "EDGE_STRIP_HOME", "EDGE_STRIP_INSTANT",
+            "SWIPE_LETTERS_UNDER_THUMB", "SWIPE_LETTERS_SHOWN", "SWIPE_UP_LIST",
+        )
+        if (retired.none { prefs.contains(it) }) return
+        prefs.edit { retired.forEach { remove(it) } }
+    }
+
     fun exportJson(): String {
         val root = org.json.JSONObject()
         root.put("format", "michael-launcher-backup")

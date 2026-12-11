@@ -33,10 +33,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Something chosen in the app list that is waiting for a spot to be tapped on the home screen
     var placeApp: AppModel? = null
     var placeWidget: android.appwidget.AppWidgetProviderInfo? = null
-    // A scrub that began on the home edge strip and carries on in the app list's strip
+    // A swipe up from home that carries on as a scrub in the app list
     var scrubActive = false
-    var openOriginX = -1f // where the finger was when the list was opened; -1 when unknown
-    var openOriginY = -1f
     var scrubTarget: app.olauncher.ui.WaveSideBar? = null
     // Set when the scrub being carried over began as a swipe up, with where the finger was last seen
     var swipeScrub = false

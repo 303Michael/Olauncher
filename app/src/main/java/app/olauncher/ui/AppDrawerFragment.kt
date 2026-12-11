@@ -65,7 +65,6 @@ class AppDrawerFragment : BaseFragment() {
     private var currentPrivateSpaceAvailable: Boolean = false
 
     private val viewModel: MainViewModel by activityViewModels()
-    private var pendingLetter: String? = null
     private var animateIn = false
     private var keepTop = false // rows added above a list that was at the top should show, not hide above it
     private var _binding: FragmentAppDrawerBinding? = null
@@ -86,7 +85,6 @@ class AppDrawerFragment : BaseFragment() {
         prefs = Prefs(requireContext())
         arguments?.let {
             flag = it.getInt(Constants.Key.FLAG, Constants.FLAG_LAUNCH_APP)
-            pendingLetter = it.getString(Constants.Key.LETTER)
             animateIn = it.getBoolean(Constants.Key.ANIM, false)
             it.putBoolean(Constants.Key.ANIM, false) // a rebuilt view (rotation) should not replay it
         }
@@ -269,21 +267,28 @@ class AppDrawerFragment : BaseFragment() {
         binding.recyclerView.scrollToPosition(0)
     }
 
+    // Section letter -> list position, worked out once per list change: it is read on every scroll frame,
+    // every scrub move and every frame of a scrubber look
+    private var realPositions: Map<String, Int> = emptyMap()
+    private var cachedPositions: Map<String, Int> = emptyMap()
+    private fun letterPositions() = cachedPositions
+
     // The dial closes its scale with a Z even when no app starts with one; it takes you to the group after the letters
-    private fun letterPositions(): Map<String, Int> {
+    private fun refreshPositions() {
         val real = adapter.letterPositions()
-        if (prefs.scrubberLook != ScrubberLooks.DIAL || "Z" in real || "•" !in real) return real
-        val out = LinkedHashMap<String, Int>()
-        for ((k, v) in real) {
-            if (k == "•") out["Z"] = v
-            out[k] = v
+        realPositions = real
+        cachedPositions = if (prefs.scrubberLook != ScrubberLooks.DIAL || "Z" in real || "•" !in real) real
+        else LinkedHashMap<String, Int>().also { out ->
+            for ((k, v) in real) {
+                if (k == "•") out["Z"] = v
+                out[k] = v
+            }
         }
-        return out
     }
 
     private fun scrollToLetter(letter: String) {
         endRows()
-        val letter = if (letter == "Z" && "Z" !in adapter.letterPositions()) "•" else letter
+        val letter = if (letter == "Z" && "Z" !in realPositions) "•" else letter
         if (prefs.scrubMode == 1) {
             scrubLetter = letter
             adapter.showOnlyLetter(letter)
@@ -549,6 +554,23 @@ class AppDrawerFragment : BaseFragment() {
         viewModel.getAppList()
     }
 
+    // Icon only fills each row with icons, up to where the scrub area starts; every other row is one wide.
+    // Sets the list's side padding to match, and returns the number of columns
+    private fun iconColumns(): Int {
+        if (prefs.drawerDisplay != 2) return 1
+        val density = resources.displayMetrics.density
+        val screenW = resources.displayMetrics.widthPixels.toFloat()
+        val (areaLeft, areaRight) = WaveSideBar.areaEdges(screenW, prefs.scrubberX, prefs.scrubberPadDp, density)
+        val onRight = prefs.scrubberX < 0f || prefs.scrubberX * screenW > screenW / 2f
+        val gap = if (prefs.listSpacing >= 0) prefs.listSpacing * density else resources.getDimension(R.dimen.app_padding_vertical)
+        val cell = 36f * density + 2f * gap
+        val room = if (onRight) areaLeft else screenW - areaRight
+        binding.recyclerView.setPadding(
+            if (onRight) 0 else areaRight.toInt(), 0, if (onRight) (screenW - areaLeft).toInt() else 0, 0,
+        )
+        return (room / cell).toInt().coerceAtLeast(1)
+    }
+
     private fun initAdapter() {
         adapter = AppDrawerAdapter(
             flag,
@@ -576,20 +598,7 @@ class AppDrawerFragment : BaseFragment() {
             }
         )
 
-        // Icon only fills each row with icons, up to where the scrub area starts; every other row is one wide
-        val iconOnly = prefs.drawerDisplay == 2
-        val density = resources.displayMetrics.density
-        val screenW = resources.displayMetrics.widthPixels.toFloat()
-        val (areaLeft, areaRight) = WaveSideBar.areaEdges(screenW, prefs.scrubberX, prefs.scrubberPadDp, density)
-        val onRight = if (prefs.scrubberX < 0f) true else prefs.scrubberX * screenW > screenW / 2f
-        val gap = (if (prefs.listSpacing >= 0) prefs.listSpacing * density else resources.getDimension(R.dimen.app_padding_vertical))
-        val cell = 36f * density + 2f * gap
-        val room = if (onRight) areaLeft else screenW - areaRight
-        val span = if (iconOnly) (room / cell).toInt().coerceAtLeast(1) else 1
-        if (iconOnly) binding.recyclerView.setPadding(
-            if (onRight) 0 else areaRight.toInt(), 0, if (onRight) (screenW - areaLeft).toInt() else 0, 0,
-        )
-        linearLayoutManager = object : GridLayoutManager(requireContext(), span) {
+        linearLayoutManager = object : GridLayoutManager(requireContext(), iconColumns()) {
             override fun scrollVerticallyBy(
                 dx: Int,
                 recycler: Recycler,
@@ -605,7 +614,7 @@ class AppDrawerFragment : BaseFragment() {
 
         linearLayoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
             override fun getSpanSize(position: Int) =
-                if (span > 1 && adapter.currentList.getOrNull(position) is AppModel.App) 1 else span
+                if (linearLayoutManager.spanCount > 1 && adapter.currentList.getOrNull(position) is AppModel.App) 1 else linearLayoutManager.spanCount
         }
         binding.recyclerView.layoutManager = linearLayoutManager
         // Let the last letters scroll up to the top of the screen, as Niagara does. This also keeps the list
@@ -627,13 +636,20 @@ class AppDrawerFragment : BaseFragment() {
         binding.waveSideBar.bottomPercent = prefs.scrubberBottom
         binding.waveSideBar.xFraction = prefs.scrubberX
         binding.waveSideBar.areaPadDp = prefs.scrubberPadDp
-        binding.waveSideBar.areaEnabled = true
         binding.waveSideBar.onPlaceChanged = {
             prefs.scrubberTop = binding.waveSideBar.topPercent
             prefs.scrubberBottom = binding.waveSideBar.bottomPercent
             prefs.scrubberX = binding.waveSideBar.xFraction
             prefs.scrubberPadDp = binding.waveSideBar.areaPadDp
+            // The icon grid stops where the scrub area starts, so it follows the scrubber
+            if (prefs.drawerDisplay == 2) linearLayoutManager.spanCount = iconColumns()
         }
+        // Back leaves edit mode before it closes the list
+        val endEditing = object : androidx.activity.OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() { _binding?.waveSideBar?.finishEditing() }
+        }
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, endEditing)
+        binding.waveSideBar.onEditing = { endEditing.isEnabled = it }
         binding.recyclerView.addOnItemTouchListener(scrubAreaListener())
         binding.waveSideBar.onLetterSelected = { letter ->
             scrollToLetter(letter)
@@ -641,21 +657,22 @@ class AppDrawerFragment : BaseFragment() {
         binding.waveSideBar.onScrubMoved = { letter, within -> scrollWithin(letter, within) }
         binding.waveSideBar.onScrubEnd = { endScrub() }
         binding.waveSideBar.appUnder = { letter ->
-            letterPositions()[letter]?.let { adapter.currentList.getOrNull(it + 1)?.appLabel }
+            letterPositions()[letter]?.let { adapter.fullListItem(it + 1)?.appLabel }
         }
         // Still holding the swipe that opened this list: a quick flick has already lifted and gets none of it
         if (flag == Constants.FLAG_LAUNCH_APP && viewModel.scrubActive && viewModel.swipeScrub) {
             viewModel.swipeScrub = false
-            binding.waveSideBar.beginSwipe(viewModel.scrubRawX, viewModel.scrubRawY)
+            binding.waveSideBar.beginSwipe(viewModel.scrubRawY)
         }
         adapter.labelContext = requireContext().applicationContext
         val appContext = requireContext().applicationContext
+        val suggestedLabel = getString(R.string.suggested_marker) // read here: the list is filtered off the main thread
         adapter.topApps = { apps ->
             val top = topApps(appContext, apps)
             // A small heading where the favorites end and the suggestions begin
             val marked = prefs.favoriteApps
             val firstSuggested = top.indexOfFirst { LaunchLog.keyOf(it) !in marked }
-            if (firstSuggested > 0) top.toMutableList().also { it.add(firstSuggested, AppModel.LetterHeader("", getString(R.string.suggested_marker))) }
+            if (firstSuggested > 0) top.toMutableList().also { it.add(firstSuggested, AppModel.LetterHeader("", suggestedLabel)) }
             else top
         }
         adapter.onAction = { action ->
@@ -685,16 +702,10 @@ class AppDrawerFragment : BaseFragment() {
                     keepTop = false
                     linearLayoutManager.scrollToPositionWithOffset(0, 0)
                 }
+                refreshPositions()
                 val positions = letterPositions()
                 b.waveSideBar.letters = positions.keys.toList()
                 b.waveSideBar.visibility = if (positions.isEmpty()) View.GONE else View.VISIBLE
-                // Opened from the home edge strip: jump to the chosen letter, once
-                pendingLetter?.let { letter ->
-                    positions[letter]?.let { pos ->
-                        linearLayoutManager.scrollToPositionWithOffset(pos, 0)
-                        pendingLetter = null
-                    }
-                }
                 if (rowsPending && positions.isNotEmpty()) b.recyclerView.doOnPreDraw { startRows() }
             }
         }
@@ -786,7 +797,7 @@ class AppDrawerFragment : BaseFragment() {
                     val slop = ViewConfiguration.get(rv.context).scaledTouchSlop
                     if (dy > slop && dy > dx) {
                         possible = false
-                        bar.beginDrag(e.rawX, downY)
+                        bar.beginDrag(downY)
                         bar.forwardScrub(e.actionMasked, e.rawX, e.rawY)
                         return true
                     } else if (dx > slop) possible = false
@@ -819,15 +830,17 @@ class AppDrawerFragment : BaseFragment() {
                         endRows()
                         onTop = !recyclerView.canScrollVertically(-1)
                         if (onTop)
-                            binding.search.hideKeyboard()
+                            _binding?.search?.hideKeyboard()
                     }
 
                     RecyclerView.SCROLL_STATE_IDLE -> {
+                        // Can arrive late, as the list is taken down after a fling
+                        val search = _binding?.search ?: return
                         if (!recyclerView.canScrollVertically(1))
-                            binding.search.hideKeyboard()
+                            search.hideKeyboard()
                         else if (!recyclerView.canScrollVertically(-1))
                             if (!onTop && isRemoving.not())
-                                if (searchVisible()) binding.search.showKeyboard(prefs.autoShowKeyboard)
+                                if (searchVisible()) search.showKeyboard(prefs.autoShowKeyboard)
                     }
                 }
             }
