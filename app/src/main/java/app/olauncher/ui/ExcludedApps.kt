@@ -8,6 +8,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import app.olauncher.R
 import app.olauncher.data.AppModel
+import app.olauncher.data.GridStore
 import app.olauncher.data.LaunchLog
 import app.olauncher.data.Prefs
 
@@ -15,9 +16,13 @@ import app.olauncher.data.Prefs
 object ExcludedApps {
     fun show(ctx: Context, prefs: Prefs, all: List<AppModel>, onClosed: () -> Unit) {
         val byKey = all.filter { it.appPackage.isNotEmpty() }.associateBy { LaunchLog.keyOf(it) }
+        // Left out for as long as they are on the home screen, so there is nothing to delete here
+        val home = GridStore.appsOnHome(ctx, prefs)
+        // Excluded by hand and not also on home
+        fun byHand() = prefs.excludedSuggestions - home.keys
         // An app that isn't around any more (uninstalled, a paused work profile) shows by its package
         fun nameOf(key: String): String {
-            val app = byKey[key] ?: return key.substringBefore('|')
+            val app = byKey[key] ?: return home[key] ?: key.substringBefore('|')
             return if (app.user == Process.myUserHandle()) app.appLabel
             else app.appLabel + " · " + ctx.getString(R.string.tab_work)
         }
@@ -30,11 +35,11 @@ object ExcludedApps {
         val empty = kit.tv(15f, kit.muted).apply {
             setText(R.string.excluded_empty)
             setPadding(kit.dp(12), 0, kit.dp(12), kit.dp(4))
-            visibility = if (prefs.excludedSuggestions.isEmpty()) View.VISIBLE else View.GONE
+            visibility = if (byHand().isEmpty() && home.isEmpty()) View.VISIBLE else View.GONE
         }
         box.addView(empty)
 
-        prefs.excludedSuggestions.sortedBy { nameOf(it).lowercase() }.forEach { key ->
+        fun row(key: String, removable: Boolean) {
             val line = LinearLayout(ctx).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = kit.dp(56)
@@ -45,7 +50,7 @@ object ExcludedApps {
                 LinearLayout.LayoutParams(kit.dp(32), kit.dp(32)).apply { marginEnd = kit.dp(16) })
             line.addView(kit.tv(16f, kit.text).apply { text = nameOf(key); maxLines = 1 },
                 LinearLayout.LayoutParams(0, -2, 1f))
-            line.addView(kit.tv(18f, kit.muted).apply {
+            if (removable) line.addView(kit.tv(18f, kit.muted).apply {
                 text = "✕"
                 gravity = Gravity.CENTER
                 contentDescription = ctx.getString(R.string.excluded_delete, nameOf(key))
@@ -53,10 +58,22 @@ object ExcludedApps {
                 setOnClickListener {
                     prefs.excludedSuggestions = prefs.excludedSuggestions - key
                     box.removeView(line)
-                    if (prefs.excludedSuggestions.isEmpty()) empty.visibility = View.VISIBLE
+                    if (byHand().isEmpty() && home.isEmpty()) empty.visibility = View.VISIBLE
                 }
             }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
             box.addView(line, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = kit.dp(2) })
+        }
+
+        byHand().sortedBy { nameOf(it).lowercase() }.forEach { row(it, true) }
+        if (home.isNotEmpty()) {
+            box.addView(kit.sectionLabel(ctx.getString(R.string.excluded_on_home)).apply {
+                setPadding(kit.dp(12), kit.dp(14), kit.dp(12), kit.dp(4))
+            })
+            box.addView(kit.tv(14f, kit.muted).apply {
+                setText(R.string.excluded_on_home_note)
+                setPadding(kit.dp(12), 0, kit.dp(12), kit.dp(8))
+            })
+            home.keys.sortedBy { nameOf(it).lowercase() }.forEach { row(it, false) }
         }
 
         sheet.scrolling(box)

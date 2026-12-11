@@ -27,7 +27,7 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Accent color picker, including colors from the wallpaper; home and app list text colors separate from the light/dark menu theme
 - Wallpaper row (opens the phone's wallpaper apps); new shortcuts ask: home, app list or both
 - Widgets snap to full, half or quarter cells and can overlap, with Bring to front / Send to back
-- Favorites (as many as you like, managed from the app list) and up to 10 suggested apps head the app list; suggestions come from a launch log kept on the phone, and apps can be excluded from them
+- Favorites (as many as you like, managed from the app list) and up to 10 suggested apps head the app list; suggestions come from a launch log kept on the phone, and apps can be excluded from them (apps already on the home screen are left out by themselves)
 
 ## Earlier plan
 - New grid home (pages, dock, widgets): see the plan; app list stays swipe-up plus a persistent edge strip

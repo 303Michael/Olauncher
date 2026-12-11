@@ -389,7 +389,8 @@ class AppDrawerFragment : BaseFragment() {
         val marked = prefs.favoriteApps
         val favorites = real.filter { LaunchLog.keyOf(it) in marked }
         val byKey = real.associateBy { LaunchLog.keyOf(it) }
-        val excluded = prefs.excludedSuggestions
+        // What is already on the home screen needs no suggesting
+        val excluded = prefs.excludedSuggestions + GridStore.appsOnHome(context, prefs).keys
         val suggested = LaunchLog.ranked(context)
             .filter { it !in marked && it !in excluded }
             .mapNotNull { byKey[it] }

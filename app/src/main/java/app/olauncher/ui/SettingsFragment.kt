@@ -184,7 +184,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
         list += kit.segmentedRow(s(R.string.list_text_color), listOf(s(R.string.white), s(R.string.black), s(R.string.auto)), { prefs.listTextColor }, { prefs.listTextColor = it })
         list += kit.stepperRow(s(R.string.suggested_shown), { prefs.suggestedShown }, { prefs.suggestedShown = it }, 0, 10, 1)
         list += kit.chevronRow(s(R.string.excluded_suggestions), {
-            prefs.excludedSuggestions.size.let { if (it == 0) s(R.string.excluded_none) else resources.getQuantityString(R.plurals.excluded_count, it, it) }
+            (prefs.excludedSuggestions + app.olauncher.data.GridStore.appsOnHome(ctx, prefs).keys).size.let { if (it == 0) s(R.string.excluded_none) else resources.getQuantityString(R.plurals.excluded_count, it, it) }
         }, onTap = { showExcludedApps() })
         list += kit.switchRow(s(R.string.app_search_setting), null, { prefs.appSearch }, { prefs.appSearch = it })
         list += kit.switchRow(s(R.string.auto_show_keyboard), null, { prefs.autoShowKeyboard }, { toggleKeyboardText() })

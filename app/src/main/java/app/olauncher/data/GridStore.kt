@@ -106,6 +106,23 @@ data class GridItem(
  * restore include it. Items on pages or cells outside the current settings are kept, only hidden.
  */
 class GridStore(private val prefs: Prefs) {
+    companion object {
+        /**
+         * Apps and shortcuts with an icon or a link on the home screen, keyed as [LaunchLog.keyOf] does,
+         * with the name shown there. Widgets of other apps don't count.
+         */
+        fun appsOnHome(context: Context, prefs: Prefs): Map<String, String> {
+            // Loading an empty layout would write the first-run one
+            if (prefs.gridLayout.isBlank()) return emptyMap()
+            val store = GridStore(prefs)
+            val icons = (store.items + store.dock).filter { it.type == "app" || it.type == "shortcut" }
+                .map { LaunchLog.keyOf(it.toAppModel(context)) to it.label }
+            val links = store.items.flatMap { it.links }.filter { it.kind == "app" || it.kind == "shortcut" }
+                .map { LaunchLog.keyOf(it.toAppModel(context)) to it.label }
+            return (icons + links).toMap()
+        }
+    }
+
     val items = mutableListOf<GridItem>()
     val dock = mutableListOf<GridItem>()
 
