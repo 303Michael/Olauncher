@@ -183,8 +183,10 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
             val inRange = i in s.letters.indices
             // A few letters are set into their ticks, and the dot that ends the list, as on the A-Z strip
             val resting = !active && i == here
-            val mark = if (inRange) s.letters[i].takeIf { resting || it in MAJOR } else null
-            val half = dp((if (resting) 22f else if (mark != null) 17f else 7f) + 18f * g)
+            // Only the resting mark carries a letter; the other wide ticks just mark the scale
+            val mark = if (resting) s.letters[i] else null
+            val major = inRange && s.letters[i] in MAJOR
+            val half = dp((if (resting) 22f else if (major) 17f else 7f) + 18f * g)
             fill.color = if (i == here) accent.accent else faded(text, (0.5f + 0.5f * g) * left)
             val thick = dp(if (i == here) 2f else 1f)
             if (mark != null) {
