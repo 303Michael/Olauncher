@@ -42,7 +42,8 @@ class MainViewModel(application: Application, private val state: SavedStateHandl
     // Grid home: where a picked app should land. Held here because the home view is
     // destroyed while the app list is open.
     var pendingPick: AppModel? = null
-    var pendingTarget: IntArray? = null // page, x, y
+    var pendingTarget: IntArray? = null // -1 the dock, -2 a links widget
+    var pendingLinksAt: FloatArray? = null // that links widget's page, x, y
     // Something chosen in the app list that is waiting for a spot to be tapped on the home screen
     var placeApp: AppModel? = null
     var placeWidget: android.appwidget.AppWidgetProviderInfo? = null
@@ -54,6 +55,28 @@ class MainViewModel(application: Application, private val state: SavedStateHandl
     var scrubRawX = 0f
     var scrubRawY = 0f
     var homePage = 0 // grid home page currently shown, kept across the home view being rebuilt
+
+    // Apps uninstalled while the launcher runs, as "package\nuser", waiting for the home to take them off.
+    // A set, so several in a row all get through; the home takes them when it is free to change.
+    private val removedPackages = LinkedHashSet<String>()
+    /** Bumped when the home has something to catch up on: apps removed, or apps updated (new icons). */
+    val homeEdits = MutableLiveData(0)
+
+    fun packageRemoved(pkg: String, user: UserHandle) {
+        removedPackages.add(pkg + "\n" + user)
+        homeEdits.value = (homeEdits.value ?: 0) + 1
+    }
+
+    fun packageUpdated() {
+        homeEdits.value = (homeEdits.value ?: 0) + 1
+    }
+
+    /** The removed apps not yet taken off the home, as package to user string; empties the queue. */
+    fun takeRemovedPackages(): List<Pair<String, String>> {
+        val out = removedPackages.map { it.substringBefore('\n') to it.substringAfter('\n') }
+        removedPackages.clear()
+        return out
+    }
     val goFirstPage = SingleLiveEvent<Unit?>()
     private val appContext by lazy { application.applicationContext }
     private val prefs = Prefs(appContext)

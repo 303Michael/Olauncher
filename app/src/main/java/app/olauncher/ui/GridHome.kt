@@ -36,7 +36,6 @@ import app.olauncher.data.Prefs
 import app.olauncher.helper.getColorFromAttr
 import app.olauncher.helper.deletePinnedShortcut
 import app.olauncher.helper.getUserHandleFromString
-import app.olauncher.helper.isPackageInstalled
 import app.olauncher.helper.isSystemApp
 import app.olauncher.helper.openAppInfo
 import app.olauncher.helper.openWallpaperPicker
@@ -292,6 +291,7 @@ class GridHome(
         ghost = null; highlight = null; dragView = null; dragItem = null
         renderDock()
         pages.values.forEach { it.render() }
+        catchUpEdits()
         // Held and let go without moving: a widget goes into resize mode, everything else opens its menu
         if (justHeld) when (item.type) {
             "widget" -> showWidgetMenu(item)
@@ -452,6 +452,7 @@ class GridHome(
         rzItem = null; rzActive = -1
         store.save()
         pages.values.forEach { it.render() }
+        catchUpEdits()
     }
 
     // ---- widget menu ----
@@ -703,9 +704,9 @@ class GridHome(
     // ---- public hooks used by HomeFragment ----
 
     fun onResume() {
-        if (dragItem == null && rzItem == null) store.reload()
+        if (dragItem == null && rzItem == null && !linksEditing) store.reload()
         releaseOrphans()
-        dropUninstalled()
+        takeHomeEdits(redraw = false)
         consumePendingPick()
         refreshPlacement()
         renderDock()
@@ -739,10 +740,17 @@ class GridHome(
         val target = viewModel.pendingTarget ?: return
         viewModel.pendingTarget = null
         if (target[0] == -2) {
-            val owner = store.items.getOrNull(target[1]) ?: return
+            // Found by where it sits: the list of items can have changed while the app list was open
+            val at = viewModel.pendingLinksAt ?: return
+            viewModel.pendingLinksAt = null
+            val owner = store.items.firstOrNull { it.type == "links" && it.page == at[0].toInt() && it.x == at[1] && it.y == at[2] } ?: return
             owner.links.add(LinkRow.fromApp(app))
             store.save()
             post { showLinksEditor(owner) }
+            return
+        }
+        if (store.dock.size >= prefs.dockSlots) {
+            Toast.makeText(context, R.string.grid_dock_full, Toast.LENGTH_SHORT).show()
             return
         }
         store.dock.add(GridItem.fromApp(app))
@@ -1208,10 +1216,7 @@ class GridHome(
         // Taking an icon off the home is done by dragging it to the Remove pill
         val remove = mutableListOf<MenuItem>()
         if (isApp && model.user == android.os.Process.myUserHandle() && !context.isSystemApp(item.pkg, model.user))
-            remove += MenuItem(s(R.string.delete), danger = true) {
-                pendingUninstall = item.pkg
-                context.uninstall(item.pkg)
-            }
+            remove += MenuItem(s(R.string.delete), danger = true) { context.uninstall(item.pkg) }
 
         val sheet = Sheet(context)
         sheet.header(item.label, AppIcons.load(context, model))
@@ -1224,18 +1229,44 @@ class GridHome(
         pages.values.forEach { it.render() }
     }
 
-    // Once an uninstall asked for from the home has gone through, its icons go too
-    private var pendingUninstall: String? = null
+    // ---- apps uninstalled while the launcher runs ----
 
-    private fun dropUninstalled() {
-        val pkg = pendingUninstall ?: return
-        if (context.isPackageInstalled(pkg)) return // cancelled, or still going
-        pendingUninstall = null
+    // Changes from outside wait while something on the home holds on to items: a drag, a resize, the links editor
+    private var linksEditing = false
+    private var editsWaiting = false
+
+    /** Takes uninstalled apps off the home: their icons, dock places, link rows and widgets. */
+    fun takeHomeEdits(redraw: Boolean = true) {
+        if (dragItem != null || rzItem != null || linksEditing) {
+            editsWaiting = true
+            return
+        }
+        editsWaiting = false
+        val removed = viewModel.takeRemovedPackages()
+        if (removed.isEmpty() || store.unreadable) {
+            if (redraw) redraw() // apps were updated: their icons may have changed
+            return
+        }
         val own = android.os.Process.myUserHandle().toString()
-        fun gone(i: GridItem) = i.pkg == pkg && i.type != "widget" && (i.user == own || i.user.isEmpty())
-        store.items.removeAll { gone(it) }
-        store.dock.removeAll { gone(it) }
-        store.save()
+        fun sameUser(user: String, itemUser: String) = itemUser == user || (itemUser.isEmpty() && user == own)
+        var changed = false
+        for ((pkg, user) in removed) {
+            fun icon(i: GridItem) = (i.type == "app" || i.type == "shortcut") && i.pkg == pkg && sameUser(user, i.user)
+            changed = store.items.removeAll { icon(it) } or changed
+            changed = store.dock.removeAll { icon(it) } or changed
+            for (owner in store.items) if (owner.type == "links")
+                changed = owner.links.removeAll { (it.kind == "app" || it.kind == "shortcut") && it.pkg == pkg && sameUser(user, it.user) } or changed
+            // A widget whose provider went with it: free its id too
+            val deadWidgets = store.items.filter { it.type == "widget" && it.pkg == pkg && awm.getAppWidgetInfo(it.widgetId) == null }
+            deadWidgets.forEach { host.deleteAppWidgetId(it.widgetId) }
+            changed = store.items.removeAll(deadWidgets.toSet()) or changed
+        }
+        if (changed) store.save()
+        if (redraw) redraw()
+    }
+
+    private fun catchUpEdits() {
+        if (editsWaiting) takeHomeEdits()
     }
 
     // ---- pages: add, delete, reorder ----
@@ -1384,10 +1415,13 @@ class GridHome(
         sheet.scrolling(box, 0.62f)
         sheet.buttons(context.getString(R.string.grid_done), {})
         sheet.onDismiss = {
+            linksEditing = false
             store.save()
             pages.values.forEach { it.render() }
+            catchUpEdits()
         }
         fillLinksEditor(box, item, sheet)
+        linksEditing = true
         sheet.show()
     }
 
@@ -1432,7 +1466,8 @@ class GridHome(
         box.addView(kit.sectionLabel(context.getString(R.string.sheet_add)))
         kit.group(box, listOf(
             kit.actionRow(context.getString(R.string.links_add_app)) {
-                viewModel.pendingTarget = intArrayOf(-2, store.items.indexOf(item), 0)
+                viewModel.pendingTarget = intArrayOf(-2, 0, 0)
+                viewModel.pendingLinksAt = floatArrayOf(item.page.toFloat(), item.x, item.y)
                 sheet.dismiss()
                 cb.pickApp(Constants.FLAG_PICK_GRID)
             },

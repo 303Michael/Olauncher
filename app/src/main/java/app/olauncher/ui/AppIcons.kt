@@ -42,6 +42,11 @@ object AppIcons {
         cachedPack = null
     }
 
+    /** Drops the cached icons of one app, e.g. after an update that may have changed them. */
+    fun forget(pkg: String) {
+        cache.snapshot().keys.filter { it.startsWith("$pkg/") || it.startsWith("$pkg|") }.forEach { cache.remove(it) }
+    }
+
     fun load(context: Context, app: AppModel): Drawable? {
         val pack = Prefs(context).iconPack
         if (pack != cachedPack) {

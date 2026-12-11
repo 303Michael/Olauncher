@@ -93,6 +93,14 @@ class HomeFragment : BaseFragment() {
 
         viewModel.goFirstPage.observe(viewLifecycleOwner) { gridHome?.showFirstPage() }
         viewModel.widgetConfigured.observe(viewLifecycleOwner) { gridHome?.onConfigureResult(it) }
+        // Apps uninstalled or updated while the home is showing (or the list on top of it)
+        var seenEdits = viewModel.homeEdits.value ?: 0
+        viewModel.homeEdits.observe(viewLifecycleOwner) {
+            if (it != seenEdits) {
+                seenEdits = it
+                gridHome?.takeHomeEdits()
+            }
+        }
     }
 
     override fun onResume() {

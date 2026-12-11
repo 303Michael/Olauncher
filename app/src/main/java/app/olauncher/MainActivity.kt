@@ -163,20 +163,34 @@ class MainActivity : AppCompatActivity() {
     private fun registerShortcutCallback() {
         val launcherApps = getSystemService(LauncherApps::class.java)
         launcherAppsCallback = object : LauncherApps.Callback() {
-            override fun onPackageRemoved(packageName: String, user: android.os.UserHandle) = Unit
-            override fun onPackageAdded(packageName: String, user: android.os.UserHandle) = Unit
-            override fun onPackageChanged(packageName: String, user: android.os.UserHandle) = Unit
+            override fun onPackageRemoved(packageName: String, user: android.os.UserHandle) {
+                app.olauncher.ui.AppIcons.forget(packageName)
+                // Only once it is really gone: not an update, and not a profile that is just paused or
+                // locked, whose apps only look missing. Taking icons off the home can't be undone.
+                if (reallyGone(launcherApps, packageName, user)) viewModel.packageRemoved(packageName, user)
+                refreshAppList()
+            }
+
+            override fun onPackageAdded(packageName: String, user: android.os.UserHandle) = updated(packageName)
+            override fun onPackageChanged(packageName: String, user: android.os.UserHandle) = updated(packageName)
+
             override fun onPackagesAvailable(
                 packageNames: Array<out String>,
                 user: android.os.UserHandle,
                 replacing: Boolean,
-            ) = Unit
+            ) = refreshAppList()
 
             override fun onPackagesUnavailable(
                 packageNames: Array<out String>,
                 user: android.os.UserHandle,
                 replacing: Boolean,
-            ) = Unit
+            ) = refreshAppList()
+
+            private fun updated(packageName: String) {
+                app.olauncher.ui.AppIcons.forget(packageName) // a new version can bring a new icon
+                viewModel.packageUpdated()
+                refreshAppList()
+            }
 
             override fun onShortcutsChanged(
                 packageName: String,
@@ -187,6 +201,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
         launcherApps.registerCallback(launcherAppsCallback!!)
+    }
+
+    private fun reallyGone(launcherApps: LauncherApps, pkg: String, user: android.os.UserHandle): Boolean = try {
+        val users = getSystemService(android.os.UserManager::class.java)
+        users.isUserUnlocked(user) && !users.isQuietModeEnabled(user) && launcherApps.getActivityList(pkg, user).isEmpty()
+    } catch (_: Exception) {
+        false
+    }
+
+    // Updates come in bursts (a store updating many apps): read the apps once they settle
+    private val listRefresh = Runnable { viewModel.getAppList() }
+
+    private fun refreshAppList() {
+        binding.root.removeCallbacks(listRefresh)
+        binding.root.postDelayed(listRefresh, 400)
     }
 
     // A swipe up that keeps going carries on as a scrub in the app list: the home view is gone by then,
