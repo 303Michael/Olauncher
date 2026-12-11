@@ -81,31 +81,45 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
     // Up and inward from the finger, where the thumb doesn't cover it
     private fun aboveY(s: State) = (s.fingerY - dp(74f)).coerceIn(dp(36f), max(dp(36f), s.height - dp(36f)))
 
+    // How far out from the letters the swelling reaches: clear of the finger, and further if the finger is
+    private fun reach(s: State, inward: Float) = max(0f, (s.fingerX - s.cx) * inward) + dp(80f)
+
+    private fun onScreen(s: State, x: Float, half: Float) = x.coerceIn(half, max(half, s.width - half))
+
+    // The marks swell out in a wave around the current letter. This is how much of it mark [i] gets
+    private fun swell(s: State, i: Int): Float {
+        if (s.selected < 0) return 0f
+        val d = i + 0.5f - s.position
+        return exp(-d * d / 8f)
+    }
+
     private fun dots(c: Canvas, s: State, inward: Float) {
         val step = (s.bottom - s.top) / s.letters.size
         val active = s.selected >= 0
+        val out = reach(s, inward)
         if (s.rail) for (i in s.letters.indices) {
-            val y = s.top + step * (i + 0.5f)
-            val d = i + 0.5f - s.position
-            val g = if (active) exp(-d * d / 3f) else 0f
-            if (i == s.selected) pill(c, s.cx, y, dp(10f), dp(24f), accent.accent)
-            else pill(c, s.cx, y, dp(4f + 3f * g), dp(4f + 3f * g), faded(text, 0.5f + 0.4f * g))
+            if (i == s.selected) continue
+            val g = swell(s, i)
+            val x = onScreen(s, s.cx + inward * out * g, dp(6f))
+            pill(c, x, s.top + step * (i + 0.5f), dp(4f + 6f * g), dp(4f + 6f * g), faded(text, 0.5f + 0.4f * g))
         }
         if (!active) return
-        // A label: the letter in a circle, then the first app under it
-        ink.textSize = dp(17f)
+        val markX = onScreen(s, s.cx + inward * out, dp(28f))
+        val markY = s.top + step * (s.selected + 0.5f)
+        pill(c, markX, markY, dp(52f), dp(52f), accent.accent)
+        // The letter and the first app under it, above the marker
+        ink.textSize = dp(19f)
         ink.typeface = Typeface.DEFAULT
-        val name = s.label?.let { TextUtils.ellipsize(it, ink, dp(150f), TextUtils.TruncateAt.END).toString() }.orEmpty()
+        val name = s.label?.let { TextUtils.ellipsize(it, ink, dp(160f), TextUtils.TruncateAt.END).toString() }.orEmpty()
         val w = dp(52f) + if (name.isEmpty()) 0f else ink.measureText(name) + dp(22f)
-        val near = s.fingerX + inward * dp(34f) // the label's end nearest the finger
-        val left = (if (inward < 0) near - w else near).coerceIn(dp(8f), max(dp(8f), s.width - w - dp(8f)))
-        val y = aboveY(s)
+        val left = (if (inward < 0) markX + dp(28f) - w else markX - dp(28f)).coerceIn(dp(8f), max(dp(8f), s.width - w - dp(8f)))
+        val y = (markY - dp(88f)).coerceAtLeast(dp(30f))
         pill(c, left + w / 2f, y, w, dp(52f), panel)
         pill(c, left + dp(26f), y, dp(40f), dp(40f), accent.accent)
-        letter(c, s.letters[s.selected], left + dp(26f), y, 20f, accent.onAccent)
+        letter(c, s.letters[s.selected], left + dp(26f), y, 22f, accent.onAccent)
         if (name.isNotEmpty()) {
             ink.textAlign = Paint.Align.LEFT
-            letter(c, name, left + dp(52f) + dp(6f), y, 17f, text, Typeface.DEFAULT)
+            letter(c, name, left + dp(58f), y, 19f, text, Typeface.DEFAULT)
             ink.textAlign = Paint.Align.CENTER
         }
     }
@@ -122,31 +136,43 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
             pill(c, s.cx, by, dp(8f), dp(36f), accent.accent)
             return
         }
-        // The bead steps off the line, past the finger, so the thumb doesn't hide it
-        val from = if (inward < 0) min(s.cx, s.fingerX) else max(s.cx, s.fingerX)
-        val x = (from + inward * dp(66f)).coerceIn(dp(32f), max(dp(32f), s.width - dp(32f)))
-        pill(c, x, by, dp(56f), dp(56f), accent.accent)
-        letter(c, s.letters[s.selected], x, by, 26f, accent.onAccent)
+        // The bead steps off the line, well past the finger, with a stem back to its place on the line
+        val x = onScreen(s, s.cx + inward * (reach(s, inward) + dp(24f)), dp(46f))
+        if (s.rail) {
+            fill.color = faded(accent.accent, 0.5f)
+            c.drawRect(min(x, s.cx), by - dp(1.5f), max(x, s.cx), by + dp(1.5f), fill)
+        }
+        pill(c, x, by, dp(88f), dp(88f), accent.accent)
+        letter(c, s.letters[s.selected], x, by, 44f, accent.onAccent)
     }
 
+    // Ticks centred on the column, the same to either side, with a few letters set into them
     private fun dial(c: Canvas, s: State, inward: Float) {
         val step = (s.bottom - s.top) / s.letters.size
         val active = s.selected >= 0
-        val outer = s.cx - inward * dp(10f) // ticks line up on the side nearest the edge
+        val out = reach(s, inward)
+        // Z closes the scale as A opens it, whether or not any app starts with it
+        val last = s.letters.indexOf("Z").takeIf { it >= 0 } ?: s.letters.lastIndex
         if (s.rail) for (i in s.letters.indices) {
             val y = s.top + step * (i + 0.5f)
-            val d = i + 0.5f - s.position
-            val g = if (active) exp(-d * d / 4f) else 0f
-            val major = s.letters[i] in MAJOR
-            val w = dp((if (major) 16f else 8f) + 34f * g)
-            fill.color = if (i == s.selected) accent.accent else faded(text, 0.45f + 0.55f * g)
-            c.drawRect(min(outer, outer + inward * w), y - dp(1f), max(outer, outer + inward * w), y + dp(1f), fill)
-            if (major && !active) letter(c, s.letters[i], outer + inward * dp(26f), y, 11f, faded(text, 0.75f))
+            val g = swell(s, i)
+            val x = onScreen(s, s.cx + inward * out * g, dp(30f))
+            val mark = if (i == last) "Z" else s.letters[i].takeIf { it in MAJOR }
+            val half = dp((if (mark != null) 17f else 7f) + 18f * g)
+            fill.color = if (i == s.selected) accent.accent else faded(text, 0.5f + 0.5f * g)
+            val thick = dp(if (i == s.selected) 2f else 1f)
+            if (mark != null) {
+                // The tick breaks around its letter
+                c.drawRect(x - half, y - thick, x - dp(7f), y + thick, fill)
+                c.drawRect(x + dp(7f), y - thick, x + half, y + thick, fill)
+                letter(c, mark, x, y, 11f, if (i == s.selected) accent.accent else faded(text, 0.9f))
+            } else c.drawRect(x - half, y - thick, x + half, y + thick, fill)
         }
         if (!active) return
-        val x = (s.fingerX + inward * dp(110f)).coerceIn(dp(60f), max(dp(60f), s.width - dp(60f)))
+        val x = onScreen(s, s.cx + inward * out, dp(56f))
+        val y = (s.top + step * (s.selected + 0.5f) - dp(120f)).coerceAtLeast(dp(60f))
         ink.setShadowLayer(dp(14f), 0f, dp(2f), faded(if (lightText) 0xFF000000.toInt() else 0xFFFFFFFF.toInt(), 0.7f))
-        letter(c, s.letters[s.selected], x, aboveY(s) + dp(20f), 96f, accent.accent, Typeface.create("sans-serif-thin", Typeface.NORMAL))
+        letter(c, s.letters[s.selected], x, y, 96f, accent.accent, Typeface.create("sans-serif-thin", Typeface.NORMAL))
         ink.clearShadowLayer()
     }
 
@@ -181,6 +207,6 @@ class ScrubberLooks(ctx: Context, private val look: Int, private val text: Int, 
         const val BEAD = 2
         const val DIAL = 3
         const val WHEEL = 4
-        private val MAJOR = setOf("★", "A", "E", "J", "O", "T", "•")
+        private val MAJOR = setOf("★", "A", "E", "J", "O", "T")
     }
 }

@@ -47,7 +47,7 @@ import app.olauncher.helper.uninstall
 
 class AppDrawerFragment : BaseFragment() {
     private companion object {
-        const val ZOOM_FROM = 8f // how many times full size the rows start
+        const val ZOOM_FROM = 20f // how many times full size the rows start
     }
 
 
@@ -129,9 +129,9 @@ class AppDrawerFragment : BaseFragment() {
         val mode = prefs.listAnimation
         if (mode == 0 || ctx.isEinkDisplay() || ctx.isSystemAnimationsDisabled()) return
         val layer = binding.listLayer
-        val dur = 240L
-        if (mode == 3) {
-            prepareZoom()
+        val dur = 420L // the slide
+        if (mode != 2) { // rise and zoom move the rows one by one
+            prepareRows()
             return
         }
         layer.visibility = View.INVISIBLE
@@ -140,14 +140,8 @@ class AppDrawerFragment : BaseFragment() {
             if (_binding == null) return@post
             layer.visibility = View.VISIBLE
             val w = layer.width.toFloat()
-            val h = layer.height.toFloat()
-            val anim: android.animation.Animator = if (mode == 1) {
-                layer.translationY = h
-                android.animation.ObjectAnimator.ofFloat(layer, View.TRANSLATION_Y, h, 0f)
-            } else {
-                layer.translationX = -w
-                android.animation.ObjectAnimator.ofFloat(layer, View.TRANSLATION_X, -w, 0f)
-            }
+            layer.translationX = -w
+            val anim = android.animation.ObjectAnimator.ofFloat(layer, View.TRANSLATION_X, -w, 0f)
             anim.duration = dur
             anim.interpolator = android.view.animation.DecelerateInterpolator()
             // The backdrop fades in on its own instead of travelling with the list
@@ -165,54 +159,63 @@ class AppDrawerFragment : BaseFragment() {
         }
     }
 
-    // Zoom: each row comes from behind the viewer, huge, and settles into its place, A first
-    private var zoomPending = false
-    private val zoomRows = mutableListOf<android.animation.ValueAnimator>()
+    // Rise and zoom bring the rows in one at a time, the top one first. Rise stacks them up from below the
+    // screen; zoom brings each from behind the viewer, huge, to settle into its place
+    private var rowsPending = false
+    private val rowAnims = mutableListOf<android.animation.ValueAnimator>()
 
-    private fun prepareZoom() {
-        zoomPending = true
+    private fun prepareRows() {
+        rowsPending = true
         (binding.root as ViewGroup).clipChildren = false
         binding.listLayer.clipChildren = false
         binding.recyclerView.alpha = 0f // until the rows are there to be moved
         binding.shade.alpha = 0f
         binding.shade.animate().alpha(1f).setDuration(240L).start()
-        binding.recyclerView.postDelayed({ startZoom() }, 350)
+        binding.recyclerView.postDelayed({ startRows() }, 350)
     }
 
-    private fun startZoom() {
+    private fun startRows() {
         val list = _binding?.recyclerView ?: return
-        if (!zoomPending) return
-        zoomPending = false
+        if (!rowsPending) return
+        rowsPending = false
+        val zoom = prefs.listAnimation == 3
         val centreX = list.width / 2f
         val centreY = list.height / 2f
+        val below = list.rootView.height.toFloat()
         for (i in 0 until list.childCount) {
             val row = list.getChildAt(i)
-            // Growing and shrinking about the middle of the screen is what makes it read as depth
-            row.pivotX = centreX - row.left
-            row.pivotY = centreY - row.top
+            if (zoom) {
+                // Growing and shrinking about the middle of the screen is what makes it read as depth
+                row.pivotX = centreX - row.left
+                row.pivotY = centreY - row.top
+            }
+            val from = below - row.top
             val anim = android.animation.ValueAnimator.ofFloat(0f, 1f)
             anim.duration = 300L
-            anim.startDelay = minOf(i * 14L, 220L)
+            anim.startDelay = if (zoom) minOf(i * 14L, 220L) else minOf(i * 40L, 520L)
             anim.interpolator = android.view.animation.DecelerateInterpolator()
             fun place(t: Float) {
-                // Even steps in distance, not in size: scale goes as one over the distance
-                val scale = 1f / (1f / ZOOM_FROM + (1f - 1f / ZOOM_FROM) * t)
-                row.scaleX = scale
-                row.scaleY = scale
-                row.alpha = (t * 1.6f).coerceAtMost(1f)
+                if (zoom) {
+                    // Even steps in distance, not in size: scale goes as one over the distance
+                    val scale = 1f / (1f / ZOOM_FROM + (1f - 1f / ZOOM_FROM) * t)
+                    row.scaleX = scale
+                    row.scaleY = scale
+                    row.alpha = (t * 1.6f).coerceAtMost(1f)
+                } else row.translationY = from * (1f - t)
             }
             place(0f)
             anim.addUpdateListener { place(it.animatedValue as Float) }
             anim.addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: android.animation.Animator) = settle(row)
             })
-            zoomRows.add(anim)
+            rowAnims.add(anim)
             anim.start()
         }
         list.alpha = 1f
     }
 
     private fun settle(row: View) {
+        row.translationY = 0f
         row.scaleX = 1f
         row.scaleY = 1f
         row.alpha = 1f
@@ -220,11 +223,11 @@ class AppDrawerFragment : BaseFragment() {
         row.pivotY = row.height / 2f
     }
 
-    // Anything that scrolls the list ends the zoom at once, so no row is left part way
-    private fun endZoom() {
-        zoomPending = false
-        zoomRows.toList().forEach { it.end() }
-        zoomRows.clear()
+    // Anything that scrolls the list ends it at once, so no row is left part way
+    private fun endRows() {
+        rowsPending = false
+        rowAnims.toList().forEach { it.end() }
+        rowAnims.clear()
         _binding?.recyclerView?.alpha = 1f
     }
 
@@ -235,7 +238,7 @@ class AppDrawerFragment : BaseFragment() {
     private val fadeBlur = object : Runnable {
         override fun run() {
             val list = _binding?.recyclerView ?: return
-            setBlur(blurRadius * 0.6f)
+            setBlur(blurRadius * 0.7f)
             if (blurRadius > 0f) list.postDelayed(this, 16)
         }
     }
@@ -248,10 +251,10 @@ class AppDrawerFragment : BaseFragment() {
         val speed = if (elapsed in 1..200) abs(target - lastTarget) * rowHeight / elapsed else 0f
         lastTarget = target
         lastMoveAt = now
-        val wanted = ((speed - 3f) * 1.4f).coerceIn(0f, 28f)
+        val wanted = ((speed - 1.5f) * 3.5f).coerceIn(0f, 70f)
         setBlur((blurRadius + wanted) / 2f)
         binding.recyclerView.removeCallbacks(fadeBlur)
-        binding.recyclerView.postDelayed(fadeBlur, 50)
+        binding.recyclerView.postDelayed(fadeBlur, 70)
     }
 
     private fun setBlur(radius: Float) {
@@ -285,7 +288,7 @@ class AppDrawerFragment : BaseFragment() {
     }
 
     private fun scrollToLetter(letter: String) {
-        endZoom()
+        endRows()
         if (prefs.scrubMode == 1) {
             scrubLetter = letter
             adapter.showOnlyLetter(letter)
@@ -674,7 +677,7 @@ class AppDrawerFragment : BaseFragment() {
                         pendingLetter = null
                     }
                 }
-                if (zoomPending && positions.isNotEmpty()) b.recyclerView.doOnPreDraw { startZoom() }
+                if (rowsPending && positions.isNotEmpty()) b.recyclerView.doOnPreDraw { startRows() }
             }
         }
         binding.recyclerView.adapter = adapter
@@ -691,7 +694,7 @@ class AppDrawerFragment : BaseFragment() {
         binding.recyclerView.itemAnimator = null
         if (requireContext().isEinkDisplay())
             binding.recyclerView.overScrollMode = View.OVER_SCROLL_NEVER
-        else if (requireContext().isSystemAnimationsDisabled().not() && prefs.listAnimation != 3)
+        else if (requireContext().isSystemAnimationsDisabled().not() && prefs.listAnimation != 1 && prefs.listAnimation != 3)
             binding.recyclerView.layoutAnimation =
                 AnimationUtils.loadLayoutAnimation(requireContext(), R.anim.layout_anim_from_bottom)
     }
@@ -795,7 +798,7 @@ class AppDrawerFragment : BaseFragment() {
                 when (newState) {
 
                     RecyclerView.SCROLL_STATE_DRAGGING -> {
-                        endZoom()
+                        endRows()
                         onTop = !recyclerView.canScrollVertically(-1)
                         if (onTop)
                             binding.search.hideKeyboard()
@@ -831,7 +834,7 @@ class AppDrawerFragment : BaseFragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         openAnimator?.cancel()
-        endZoom()
+        endRows()
         setBlur(0f)
         if (viewModel.scrubTarget === _binding?.waveSideBar) viewModel.scrubTarget = null
         if (::adapter.isInitialized) adapter.onListChanged = null
