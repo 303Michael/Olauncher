@@ -329,7 +329,7 @@ class WaveSideBar @JvmOverloads constructor(
         s?.rawY = rawY
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             removeCallbacks(armSwipe)
-            if (selected >= 0) onScrubEnd?.invoke()
+            onScrubEnd?.invoke()
             swipe = null
             touchY = -1f
             selected = -1
