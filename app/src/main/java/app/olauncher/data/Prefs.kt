@@ -359,6 +359,15 @@ class Prefs(context: Context) {
         set(value) = prefs.edit { putInt(TAP_MIN_WIDTH, value).apply() }
 
     // A-Z scrubber range, as a percentage of the drawer height
+    /** Centre of the scrubber's letters as a share of the width; -1 keeps them by the right edge. */
+    var scrubberX: Float
+        get() = prefs.getFloat("SCRUBBER_X", -1f)
+        set(value) = prefs.edit { putFloat("SCRUBBER_X", value).apply() }
+
+    var scrubberDivider: Float
+        get() = prefs.getFloat("SCRUBBER_DIVIDER", app.olauncher.ui.WaveSideBar.DEFAULT_DIVIDER)
+        set(value) = prefs.edit { putFloat("SCRUBBER_DIVIDER", value).apply() }
+
     var scrubberTop: Int
         get() = prefs.getInt(SCRUBBER_TOP, 30)
         set(value) = prefs.edit { putInt(SCRUBBER_TOP, value).apply() }

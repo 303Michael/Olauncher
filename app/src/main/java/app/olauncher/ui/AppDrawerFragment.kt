@@ -11,6 +11,9 @@ import android.text.Spannable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import kotlin.math.abs
+import android.view.ViewConfiguration
+import android.view.MotionEvent
 import android.view.animation.AnimationUtils
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.InputMethodManager
@@ -477,10 +480,16 @@ class AppDrawerFragment : BaseFragment() {
         viewModel.scrubTarget = binding.waveSideBar
         binding.waveSideBar.topPercent = prefs.scrubberTop
         binding.waveSideBar.bottomPercent = prefs.scrubberBottom
-        binding.waveSideBar.onRangeChanged = { top, bottom ->
-            prefs.scrubberTop = top
-            prefs.scrubberBottom = bottom
+        binding.waveSideBar.xFraction = prefs.scrubberX
+        binding.waveSideBar.divider = prefs.scrubberDivider
+        binding.waveSideBar.areaEnabled = true
+        binding.waveSideBar.onPlaceChanged = {
+            prefs.scrubberTop = binding.waveSideBar.topPercent
+            prefs.scrubberBottom = binding.waveSideBar.bottomPercent
+            prefs.scrubberX = binding.waveSideBar.xFraction
+            prefs.scrubberDivider = binding.waveSideBar.divider
         }
+        binding.recyclerView.addOnItemTouchListener(scrubAreaListener())
         binding.waveSideBar.onLetterSelected = { letter ->
             scrollToLetter(letter)
         }
@@ -598,6 +607,42 @@ class AppDrawerFragment : BaseFragment() {
         keepTop = binding.recyclerView.childCount > 0 && !binding.recyclerView.canScrollVertically(-1)
         adapter.setAppList(combined)
         adapter.filter.filter(binding.search.query)
+    }
+
+    // A vertical drag that starts in the scrub area goes to the scrubber instead of scrolling the list.
+    // Taps and long presses there still reach the app under the finger.
+    private fun scrubAreaListener() = object : RecyclerView.SimpleOnItemTouchListener() {
+        private var downX = 0f
+        private var downY = 0f
+        private var possible = false
+
+        override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+            val bar = _binding?.waveSideBar ?: return false
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX
+                    downY = e.rawY
+                    possible = bar.inScrubArea(e.rawX)
+                }
+                MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> possible = false
+                MotionEvent.ACTION_MOVE -> if (possible) {
+                    val dx = abs(e.rawX - downX)
+                    val dy = abs(e.rawY - downY)
+                    val slop = ViewConfiguration.get(rv.context).scaledTouchSlop
+                    if (dy > slop && dy > dx) {
+                        possible = false
+                        bar.beginDrag(prefs.swipeLettersUnderThumb, prefs.swipeLettersShown, e.rawX, downY)
+                        bar.forwardScrub(e.actionMasked, e.rawX, e.rawY)
+                        return true
+                    } else if (dx > slop) possible = false
+                }
+            }
+            return false
+        }
+
+        override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {
+            _binding?.waveSideBar?.forwardScrub(e.actionMasked, e.rawX, e.rawY)
+        }
     }
 
     private fun getRecyclerViewOnScrollListener(): RecyclerView.OnScrollListener {

@@ -8,6 +8,7 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - A-Z drawer with letter section headers
 - Right-edge A-Z scrubber: letter bubble, haptic tick, adjustable range (long-press the strip)
 - Swipe up, rest the thumb, and the same finger scrubs; letters at thumb height or at the strip, shown or hidden
+- Long-press the scrubber to move it and set a divider: drags on its side scrub, the other side scrolls; adjustable swipe-up distance
 - Tap-to-open app list icon on the home screen (bottom right, under the scrubber column)
 - Hidden apps reachable from the end of the app list (also still under the launcher name in Settings); layout backup/restore
 - Scrubber haptics (needs the phone's system Touch feedback intensity above zero)
@@ -49,9 +50,7 @@ Fork of Olauncher (GPL-3.0). Work happens on the `my-launcher` branch.
 - Extended search: the search box also finds contacts, app shortcuts and web results (contacts need a permission)
 
 ## Under discussion (not to be built yet)
-- Swipe up and keep going, next steps (a first version is in: hold, then scrub; scrolling needs a lift).
-  Still to try: left side carries on into scrolling, draggable divider with a preview (tap width folded
-  into it), mirrored for left-handed use.
+- Scrubber, still to try: fold the app-name tap width into the divider; keep Android's back swipe off the letters when they sit by the edge.
 
 ## Possible features
 - Widget stack: one widget space holding several widgets that you swipe through (its swipe must not fight the home page swipe)

@@ -696,7 +696,13 @@ class GridHome(
 
         strip.topPercent = prefs.scrubberTop
         strip.bottomPercent = prefs.scrubberBottom
-        strip.onRangeChanged = { t, b -> prefs.scrubberTop = t; prefs.scrubberBottom = b }
+        strip.xFraction = prefs.scrubberX
+        strip.divider = prefs.scrubberDivider
+        strip.onPlaceChanged = {
+            prefs.scrubberTop = strip.topPercent
+            prefs.scrubberBottom = strip.bottomPercent
+            prefs.scrubberX = strip.xFraction
+        }
         strip.onLetterSelected = { lastLetter = it }
         if (prefs.edgeStripInstant) strip.onScrubStart = { letter ->
             viewModel.scrubActive = true
@@ -706,7 +712,7 @@ class GridHome(
         }
         strip.onReleased = { lastLetter?.let { viewModel.openOriginX = lastX; viewModel.openOriginY = lastY; cb.openAppsAtLetter(it) } }
         strip.visibility = View.GONE
-        addView(strip, LayoutParams(dp(220), -1, Gravity.END))
+        addView(strip, LayoutParams(-1, -1))
 
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
