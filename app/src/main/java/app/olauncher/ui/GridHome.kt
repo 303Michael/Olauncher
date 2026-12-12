@@ -8,7 +8,6 @@ import android.graphics.Color
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.Intent
 import android.view.Gravity
@@ -27,7 +26,6 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import app.olauncher.MainViewModel
 import app.olauncher.R
-import app.olauncher.data.AppModel
 import app.olauncher.data.Constants
 import app.olauncher.data.GridItem
 import app.olauncher.data.GridStore
@@ -41,7 +39,6 @@ import app.olauncher.helper.openAppInfo
 import app.olauncher.helper.openWallpaperPicker
 import app.olauncher.helper.uninstall
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.max
 
 /**
@@ -50,10 +47,10 @@ import kotlin.math.max
  */
 class GridHome(
     context: Context,
-    private val prefs: Prefs,
-    private val viewModel: MainViewModel,
-    private val host: AppWidgetHost,
-    private val cb: Callbacks,
+    internal val prefs: Prefs,
+    internal val viewModel: MainViewModel,
+    internal val host: AppWidgetHost,
+    internal val cb: Callbacks,
     private val widgetViews: WidgetViews,
 ) : FrameLayout(context) {
 
@@ -71,7 +68,7 @@ class GridHome(
     }
 
     /** Releases a widget id for good, and the view that showed it. */
-    private fun deleteWidget(id: Int) {
+    internal fun deleteWidget(id: Int) {
         host.deleteAppWidgetId(id)
         widgetViews.forget(id)
     }
@@ -88,10 +85,10 @@ class GridHome(
         fun swipeDown()
     }
 
-    private val store = GridStore(prefs)
-    private val awm = AppWidgetManager.getInstance(context)
+    internal val store = GridStore(prefs)
+    internal val awm = AppWidgetManager.getInstance(context)
     private val density = resources.displayMetrics.density
-    private val textColor = context.getColorFromAttr(R.attr.primaryColor)
+    internal val textColor = context.getColorFromAttr(R.attr.primaryColor)
     private val kit = SettingsKit(context)
     private val surface = Palette.sheetColor(kit.night)
     private var barTop = 0
@@ -102,7 +99,14 @@ class GridHome(
     private val dockRow = LinearLayout(context)
     private val content = LinearLayout(context)
 
-    private fun dp(v: Int) = (v * density).toInt()
+    internal fun dp(v: Int) = (v * density).toInt()
+
+    internal fun renderPage(page: Int) { pages[page]?.render() }
+    internal fun renderPages() = pages.values.forEach { it.render() }
+
+    /** A cell's size on [page], once that page has been laid out. */
+    internal fun cellW(page: Int) = pages[page]?.cellW()?.takeIf { it > 0 }
+    internal fun cellH(page: Int) = pages[page]?.cellH()?.takeIf { it > 0 }
 
     // ---- moving items already on the pages ----
 
@@ -130,7 +134,7 @@ class GridHome(
 
     private var dragFromDock = false
 
-    private fun startDrag(item: GridItem, view: View, fromDock: Boolean = false) {
+    internal fun startDrag(item: GridItem, view: View, fromDock: Boolean = false) {
         if (dragItem != null) return // a widget and what lies under it can both time the same hold
         if (placing() || dragItem != null || view.width == 0 || view.height == 0) return
         dragItem = item
@@ -335,7 +339,7 @@ class GridHome(
         return a to b
     }
 
-    private fun startResize(item: GridItem) {
+    internal fun startResize(item: GridItem) {
         if (item.page != pager.currentItem) return
         rzItem = item
         val frame = View(context)
@@ -527,7 +531,7 @@ class GridHome(
         }
     }
 
-    private fun restack(item: GridItem, front: Boolean) {
+    internal fun restack(item: GridItem, front: Boolean) {
         store.restack(item, front)
         redraw()
     }
@@ -737,22 +741,6 @@ class GridHome(
     fun showFirstPage() {
         dismissMenu()
         if (pager.currentItem != 0) pager.setCurrentItem(0, true)
-    }
-
-    fun onBindResult(ok: Boolean) {
-        val info = viewModel.pendingWidgetInfo
-        if (ok && info != null) configureOrFinish(info) else dropPendingWidget()
-    }
-
-    fun onConfigureResult(ok: Boolean) {
-        if (ok) finishWidget() else dropPendingWidget()
-    }
-
-    private fun dropPendingWidget() {
-        val id = viewModel.pendingWidgetId
-        if (id != -1) deleteWidget(id)
-        viewModel.pendingWidgetId = -1
-        viewModel.pendingWidgetInfo = null
     }
 
     private fun consumePendingPick() {
@@ -1118,38 +1106,6 @@ class GridHome(
             return col
         }
 
-        private fun linksView(item: GridItem): View {
-            val col = LinearLayout(context)
-            col.orientation = LinearLayout.VERTICAL
-            col.tag = item
-            col.setPadding(dp(item.pad + 1), dp(item.pad / 2), dp(item.pad + 1), dp(item.pad / 2))
-            val grav = when (item.align) { 1 -> Gravity.CENTER_HORIZONTAL; 2 -> Gravity.END; else -> Gravity.START }
-            fun text(label: String, dim: Boolean): TextView = TextView(context).apply {
-                this.text = label
-                setTextColor(textColor)
-                textSize = item.textSp * prefs.fontScaleHome / 100f
-                typeface = Fonts.typeface(prefs)
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                gravity = grav or Gravity.CENTER_VERTICAL
-                setPadding(0, dp(item.pad), 0, dp(item.pad))
-                // A row is at least this tall; the text sits in the middle of it
-                minHeight = (paint.getFontMetrics().let { it.descent - it.ascent } * item.lineHeight / 100f).toInt() + 2 * dp(item.pad)
-                if (dim) alpha = 0.5f
-                setOnLongClickListener { startDrag(item, col); true }
-            }
-            if (item.links.isEmpty()) {
-                col.addView(text(context.getString(R.string.links_empty), true), LinearLayout.LayoutParams(-1, -2))
-            }
-            for (row in item.links) {
-                val tv = text(row.label, false)
-                tv.setOnClickListener { openLink(row) }
-                col.addView(tv, LinearLayout.LayoutParams(-1, -2))
-            }
-            col.setOnLongClickListener { startDrag(item, col); true }
-            return col
-        }
-
         // A widget whose id was never bound to a provider (or whose app is gone): keep it visible so it can be removed
         private fun brokenWidgetView(item: GridItem): View = TextView(context).apply {
             text = context.getString(R.string.widget_unavailable)
@@ -1261,7 +1217,7 @@ class GridHome(
     // ---- apps uninstalled while the launcher runs ----
 
     // Changes from outside wait while something on the home holds on to items: a drag, a resize, the links editor
-    private var linksEditing = false
+    internal var linksEditing = false
     private var editsWaiting = false
 
     /** Takes uninstalled apps off the home: their icons, dock places, link rows and widgets. */
@@ -1304,7 +1260,7 @@ class GridHome(
         if (redraw) redraw()
     }
 
-    private fun catchUpEdits() {
+    internal fun catchUpEdits() {
         if (editsWaiting) takeHomeEdits()
     }
 
@@ -1387,234 +1343,5 @@ class GridHome(
             redraw()
         }))
         sheet.show()
-    }
-
-    // ---- widgets ----
-
-    private fun showWidgetPicker(page: Int, x: Int, y: Int) {
-        WidgetPicker(context, prefs).show(context.getString(R.string.grid_add_widget)) {
-            if (it == null) addLinksWidget(page, x, y) else startAddWidget(it, page, x, y)
-        }
-    }
-
-    // ---- text links widget ----
-
-    private fun addLinksWidget(page: Int, x: Int, y: Int) {
-        val sx = minOf(3, prefs.gridCols).toFloat()
-        val sy = minOf(2, prefs.gridRows).toFloat()
-        val spot = store.findFree(page, sx, sy, x.toFloat(), y.toFloat())
-        if (spot == null) {
-            Toast.makeText(context, R.string.grid_no_room, Toast.LENGTH_SHORT).show()
-            return
-        }
-        val item = GridItem(type = "links", page = page, x = spot[0], y = spot[1], sx = sx, sy = sy)
-        store.items.add(item)
-        store.save()
-        pages[page]?.render()
-        showLinksEditor(item)
-    }
-
-    private fun openLink(row: LinkRow) {
-        try {
-            when (row.kind) {
-                "url" -> context.startActivity(
-                    Intent(Intent.ACTION_VIEW, android.net.Uri.parse(row.target)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-                "phone" -> context.startActivity(
-                    Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + row.target)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-                else -> viewModel.selectedApp(row.toAppModel(context), Constants.FLAG_LAUNCH_APP)
-            }
-        } catch (_: Exception) {
-            Toast.makeText(context, R.string.links_open_failed, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun showLinksMenu(item: GridItem) {
-        val sheet = Sheet(context)
-        sheet.title(context.getString(R.string.links_widget_name))
-        sheet.menu(
-            listOf(
-                MenuItem(context.getString(R.string.links_edit)) { showLinksEditor(item) },
-                MenuItem(context.getString(R.string.grid_resize)) { startResize(item) },
-            ),
-            if (!store.overlapsAny(item)) emptyList() else listOf(
-                MenuItem(context.getString(R.string.bring_front)) { restack(item, true) },
-                MenuItem(context.getString(R.string.send_back)) { restack(item, false) },
-            ),
-        )
-        sheet.show()
-    }
-
-    private fun showLinksEditor(item: GridItem) {
-        val box = LinearLayout(context)
-        box.orientation = LinearLayout.VERTICAL
-        val sheet = Sheet(context)
-        sheet.title(context.getString(R.string.links_edit))
-        sheet.scrolling(box, 0.62f)
-        sheet.buttons(context.getString(R.string.grid_done), {})
-        sheet.onDismiss = {
-            linksEditing = false
-            store.save()
-            pages.values.forEach { it.render() }
-            catchUpEdits()
-        }
-        fillLinksEditor(box, item, sheet)
-        linksEditing = true
-        sheet.show()
-    }
-
-    private fun fillLinksEditor(box: LinearLayout, item: GridItem, sheet: Sheet) {
-        box.removeAllViews()
-        val kit = sheet.kit
-        fun refresh() = fillLinksEditor(box, item, sheet)
-        fun iconButton(sym: String, desc: String, onClick: () -> Unit) = kit.tv(20f, kit.text).apply {
-            text = sym
-            contentDescription = desc
-            gravity = Gravity.CENTER
-            background = kit.ripple(0, kit.radii(22f, 22f))
-            setOnClickListener { onClick() }
-        }
-        val rows = ArrayList<View>()
-        item.links.forEachIndexed { i, row ->
-            val line = LinearLayout(context)
-            line.gravity = Gravity.CENTER_VERTICAL
-            line.minimumHeight = kit.dp(56)
-            line.setPadding(kit.dp(16), 0, kit.dp(4), 0)
-            line.addView(kit.tv(16f, kit.text).apply {
-                text = row.label
-                setSingleLine()
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                gravity = Gravity.CENTER_VERTICAL
-                background = kit.ripple(0, kit.radii(16f, 16f))
-                setOnClickListener { promptLink(item, row, row.kind) { refresh() } }
-            }, LinearLayout.LayoutParams(0, kit.dp(56), 1f))
-            line.addView(iconButton("↑", "Move up") { if (i > 0) { item.links.add(i - 1, item.links.removeAt(i)); refresh() } }, LinearLayout.LayoutParams(kit.dp(44), kit.dp(48)))
-            line.addView(iconButton("↓", "Move down") { if (i < item.links.size - 1) { item.links.add(i + 1, item.links.removeAt(i)); refresh() } }, LinearLayout.LayoutParams(kit.dp(44), kit.dp(48)))
-            line.addView(iconButton("✕", "Remove") { item.links.removeAt(i); refresh() }, LinearLayout.LayoutParams(kit.dp(44), kit.dp(48)))
-            rows += line
-        }
-        if (item.links.isEmpty()) rows += kit.tv(15f, kit.muted).apply {
-            text = context.getString(R.string.links_empty)
-            gravity = Gravity.CENTER_VERTICAL
-            minHeight = kit.dp(56)
-            setPadding(kit.dp(16), 0, kit.dp(16), 0)
-        }
-        kit.group(box, rows)
-
-        box.addView(kit.sectionLabel(context.getString(R.string.sheet_add)))
-        kit.group(box, listOf(
-            kit.actionRow(context.getString(R.string.links_add_app)) {
-                viewModel.pendingTarget = intArrayOf(-2, 0, 0)
-                viewModel.pendingLinksAt = floatArrayOf(item.page.toFloat(), item.x, item.y)
-                sheet.dismiss()
-                cb.pickApp(Constants.FLAG_PICK_GRID)
-            },
-            kit.actionRow(context.getString(R.string.links_add_url)) { promptLink(item, null, "url") { refresh() } },
-        ))
-
-        box.addView(kit.sectionLabel(context.getString(R.string.sheet_look)))
-        val sizes = intArrayOf(14, 18, 22, 28, 34)
-        val heights = intArrayOf(100, 120, 140, 160, 200, 250)
-        val pads = intArrayOf(0, 2, 5, 8, 12, 16, 24)
-        val aligns = context.resources.getStringArray(R.array.links_alignments)
-        kit.group(box, listOf(
-            kit.stepperRow(context.getString(R.string.links_text_size_title), { item.textSp }, { v -> item.textSp = v }, 10, 48, 2),
-            kit.stepperRow(context.getString(R.string.links_line_height_title), { item.lineHeight }, { v -> item.lineHeight = v }, 80, 300, 10),
-            kit.stepperRow(context.getString(R.string.links_padding_title), { item.pad }, { v -> item.pad = v }, 0, 32, 1),
-            kit.segmentedRow(context.getString(R.string.links_align_title), aligns.toList(), { item.align.coerceIn(0, 2) }, { v -> item.align = v }),
-        ))
-    }
-
-    /** Ask for the text (and address or number) of a row, adding it to [item] or renaming [existing]. */
-    private fun promptLink(item: GridItem, existing: LinkRow?, kind: String, done: () -> Unit) {
-        val sheet = Sheet(context)
-        sheet.title(context.getString(if (existing == null) R.string.links_add_url else R.string.links_label))
-        val label = sheet.field(R.string.links_label, existing?.label.orEmpty())
-        var target: android.widget.EditText? = null
-        if (kind == "url" || kind == "phone") {
-            target = sheet.field(if (kind == "url") R.string.links_address else R.string.links_number, existing?.target.orEmpty())
-            target.inputType = if (kind == "url") android.text.InputType.TYPE_TEXT_VARIATION_URI
-            else android.text.InputType.TYPE_CLASS_PHONE
-        }
-        sheet.buttons(context.getString(R.string.links_save), {
-            var addr = target?.text?.toString()?.trim().orEmpty()
-            if (kind == "url" && addr.isNotEmpty() && !addr.contains(":")) addr = "https://$addr"
-            var text = label.text.toString().trim()
-            if (text.isEmpty()) text = if (kind == "app" || kind == "shortcut") existing?.label.orEmpty() else addr
-            if (kind != "app" && kind != "shortcut" && addr.isEmpty()) return@buttons
-            if (text.isEmpty()) return@buttons
-            if (existing != null) {
-                existing.label = text
-                if (target != null) existing.target = addr
-            } else {
-                item.links.add(LinkRow(kind, text, target = addr))
-            }
-            done()
-        }, context.getString(R.string.grid_cancel))
-        sheet.show()
-    }
-
-    private fun startAddWidget(info: AppWidgetProviderInfo, page: Int, x: Int, y: Int) {
-        val id = host.allocateAppWidgetId()
-        viewModel.pendingWidgetId = id
-        viewModel.pendingWidgetInfo = info
-        viewModel.pendingWidgetCell = intArrayOf(page, x, y)
-        if (awm.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)) {
-            configureOrFinish(info)
-        } else {
-            cb.launchBind(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).apply {
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile)
-            })
-        }
-    }
-
-    private fun configureOrFinish(info: AppWidgetProviderInfo) {
-        val configure = info.configure
-        if (configure == null) {
-            finishWidget()
-            return
-        }
-        try {
-            // A work widget's setup screen lives in the work profile; only the widget host can open it there
-            val id = viewModel.pendingWidgetId
-            if (info.profile != android.os.Process.myUserHandle()) cb.configureInProfile(id)
-            else cb.launchConfigure(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
-                component = configure
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-            })
-        } catch (e: Exception) {
-            finishWidget() // some widgets can't be set up by a third-party home; keep their defaults
-        }
-    }
-
-    private fun finishWidget() {
-        val info = viewModel.pendingWidgetInfo ?: return
-        val pendingId = viewModel.pendingWidgetId
-        val pendingCell = viewModel.pendingWidgetCell
-        viewModel.pendingWidgetId = -1
-        viewModel.pendingWidgetInfo = null
-        if (pendingId == -1) return
-        val page = pages[pendingCell[0]]
-        val cw = page?.cellW()?.takeIf { it > 0 } ?: (resources.displayMetrics.widthPixels / prefs.gridCols.toFloat())
-        val ch = page?.cellH()?.takeIf { it > 0 } ?: (resources.displayMetrics.heightPixels * 0.7f / prefs.gridRows)
-        val sx = ceil(info.minWidth / cw).coerceIn(1f, prefs.gridCols.toFloat())
-        val sy = ceil(info.minHeight / ch).coerceIn(1f, prefs.gridRows.toFloat())
-        val spot = store.findFree(pendingCell[0], sx, sy, pendingCell[1].toFloat(), pendingCell[2].toFloat())
-        if (spot == null) {
-            deleteWidget(pendingId)
-            Toast.makeText(context, R.string.grid_no_room, Toast.LENGTH_SHORT).show()
-            return
-        }
-        store.items.add(
-            GridItem(
-                type = "widget", page = pendingCell[0], x = spot[0], y = spot[1], sx = sx, sy = sy,
-                pkg = info.provider.packageName, widgetId = pendingId,
-            )
-        )
-        store.save()
-        pages.values.forEach { it.render() }
     }
 }
