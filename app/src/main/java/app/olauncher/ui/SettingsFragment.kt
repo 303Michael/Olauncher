@@ -73,14 +73,8 @@ class SettingsFragment : BaseFragment(), View.OnClickListener {
     }
 
     private fun initObservers() {
-        if (prefs.firstSettingsOpen) {
-            prefs.firstSettingsOpen = false
-        }
         viewModel.isOlauncherDefault.observe(viewLifecycleOwner) {
-            if (it) {
-                binding.setLauncher.text = getString(R.string.change_default_launcher)
-                prefs.toShowHintCounter += 1
-            }
+            if (it) binding.setLauncher.text = getString(R.string.change_default_launcher)
         }
         viewModel.updateSwipeApps.observe(viewLifecycleOwner) {
             _binding?.let { buildSettings() }

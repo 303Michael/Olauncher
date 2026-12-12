@@ -12,7 +12,6 @@ import android.content.pm.ShortcutInfo
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -87,11 +86,6 @@ class MainActivity : AppCompatActivity() {
     private var profileReceiver: BroadcastReceiver? = null
     private var launcherAppsCallback: LauncherApps.Callback? = null
 
-//    override fun onBackPressed() {
-//        if (navController.currentDestination?.id != R.id.mainFragment)
-//            super.onBackPressed()
-//    }
-
     override fun attachBaseContext(context: Context) {
         val newConfig = Configuration(context.resources.configuration)
         newConfig.fontScale = Prefs(context).textSizeScale
@@ -125,10 +119,8 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
 
         if (prefs.firstOpen) {
-            viewModel.firstOpen(true)
             prefs.firstOpen = false
-            prefs.firstOpenTime = System.currentTimeMillis()
-            viewModel.resetLauncherLiveData.call()
+            viewModel.resetLauncherLiveData.call() // offer to make this the home app
         }
 
         initObservers(viewModel)
@@ -271,9 +263,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun initObservers(viewModel: MainViewModel) {
-        viewModel.launcherResetFailed.observe(this) {
-            openLauncherChooser(it)
-        }
         viewModel.resetLauncherLiveData.observe(this) {
             if (isDefaultLauncher() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
                 resetLauncherViaFakeActivity()
@@ -310,13 +299,6 @@ class MainActivity : AppCompatActivity() {
         Sheet.dismissAll()
         if (navController.currentDestination?.id != R.id.mainFragment)
             navController.popBackStack(R.id.mainFragment, false)
-    }
-
-    private fun openLauncherChooser(resetFailed: Boolean) {
-        if (resetFailed) {
-            val intent = Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
-            startActivity(intent)
-        }
     }
 
     override fun onDestroy() {

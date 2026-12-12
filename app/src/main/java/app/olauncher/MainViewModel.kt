@@ -91,14 +91,10 @@ class MainViewModel(application: Application, private val state: SavedStateHandl
     private val appContext by lazy { application.applicationContext }
     private val prefs = Prefs(appContext)
 
-    val firstOpen = MutableLiveData<Boolean>()
-    val refreshHome = MutableLiveData<Boolean>()
-    val toggleDateTime = MutableLiveData<Unit>()
     val updateSwipeApps = MutableLiveData<Any>()
     val appList = MutableLiveData<List<AppModel>?>()
     val hiddenApps = MutableLiveData<List<AppModel>?>()
     val isOlauncherDefault = MutableLiveData<Boolean>()
-    val launcherResetFailed = MutableLiveData<Boolean>()
 
     val privateSpaceApps = MutableLiveData<List<AppModel>?>()
     val privateSpaceLocked = MutableLiveData<Boolean>()
@@ -111,8 +107,6 @@ class MainViewModel(application: Application, private val state: SavedStateHandl
     /** Result of a widget setup screen that only the activity could start. */
     val widgetConfigured = SingleLiveEvent<Boolean>()
     val resetLauncherLiveData = SingleLiveEvent<Unit?>()
-    // Home button for recents feature disabled
-    // val showRecentApps = SingleLiveEvent<Unit?>()
 
     fun selectedApp(appModel: AppModel, flag: Int) {
         if (appModel is AppModel.PrivateSpaceHeader || appModel is AppModel.LetterHeader || appModel is AppModel.ActionRow) return
@@ -201,18 +195,6 @@ class MainViewModel(application: Application, private val state: SavedStateHandl
             }
         }
         updateSwipeApps()
-    }
-
-    fun firstOpen(value: Boolean) {
-        firstOpen.postValue(value)
-    }
-
-    fun refreshHome(appCountUpdated: Boolean) {
-        refreshHome.value = appCountUpdated
-    }
-
-    fun toggleDateTime() {
-        toggleDateTime.postValue(Unit)
     }
 
     private fun updateSwipeApps() {

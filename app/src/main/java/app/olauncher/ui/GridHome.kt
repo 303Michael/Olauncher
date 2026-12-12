@@ -1527,7 +1527,6 @@ class GridHome(
     }
 
     /** Ask for the text (and address or number) of a row, adding it to [item] or renaming [existing]. */
-    /** Ask for the text (and address or number) of a row, adding it to [item] or renaming [existing]. */
     private fun promptLink(item: GridItem, existing: LinkRow?, kind: String, done: () -> Unit) {
         val sheet = Sheet(context)
         sheet.title(context.getString(if (existing == null) R.string.links_add_url else R.string.links_label))

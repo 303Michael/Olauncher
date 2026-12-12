@@ -160,8 +160,3 @@ fun Context.isSystemAnimationsDisabled(): Boolean {
     }
 }
 
-fun Context.isPackageInstalled(packageName: String, userHandle: UserHandle = android.os.Process.myUserHandle()): Boolean {
-    val launcher = getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
-    val activityInfo = launcher.getActivityList(packageName, userHandle)
-    return activityInfo.isNotEmpty()
-}

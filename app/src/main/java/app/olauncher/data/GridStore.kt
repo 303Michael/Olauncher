@@ -143,22 +143,7 @@ class GridStore(private val prefs: Prefs) {
     private fun load() {
         unreadable = false
         val raw = prefs.gridLayout
-        if (raw.isBlank()) {
-            // First run: start the dock from the classic home apps
-            for (i in 1..4) {
-                val pkg = prefs.getAppPackage(i)
-                if (pkg.isEmpty()) continue
-                dock.add(
-                    GridItem(
-                        type = if (prefs.getIsShortcut(i)) "shortcut" else "app",
-                        pkg = pkg, cls = prefs.getAppActivityClassName(i), user = prefs.getAppUser(i),
-                        label = prefs.getAppName(i), shortcutId = prefs.getShortcutId(i),
-                    )
-                )
-            }
-            save()
-            return
-        }
+        if (raw.isBlank()) return // first run: an empty home
         try {
             val root = JSONObject(raw)
             val a = root.optJSONArray("items") ?: JSONArray()

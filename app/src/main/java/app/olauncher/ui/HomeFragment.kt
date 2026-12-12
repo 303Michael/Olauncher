@@ -62,7 +62,6 @@ class HomeFragment : BaseFragment() {
         override fun openSettings() {
             try {
                 findNavController().navigate(R.id.action_mainFragment_to_settingsFragment)
-                viewModel.firstOpen(false)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -109,7 +108,6 @@ class HomeFragment : BaseFragment() {
         super.onResume()
         gridHome?.onResume()
         Palette.barIcons(requireActivity().window, Palette.darkText(requireContext(), Prefs(requireContext()).homeTextColor))
-        viewModel.isOlauncherDefault()
         if (prefs.showStatusBar) showStatusBar()
         else hideStatusBar()
     }

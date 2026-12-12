@@ -12,9 +12,6 @@ object Constants {
         const val KEYBOARD = "KEYBOARD"
     }
 
-//    const val THEME_MODE_DARK = 0
-//    const val THEME_MODE_LIGHT = 1
-//    const val THEME_MODE_SYSTEM = 2
 
     const val FLAG_LAUNCH_APP = 100
     const val FLAG_HIDDEN_APPS = 101
@@ -28,12 +25,9 @@ object Constants {
     const val REQUEST_CODE_CONFIGURE_WIDGET = 667
 
     const val ONE_HOUR_IN_MILLIS = 3600000L
-    const val ONE_MINUTE_IN_MILLIS = 60000L
 
     const val MIN_ANIM_REFRESH_RATE = 30f
 
     const val URL_DUCK_SEARCH = "https://duck.co/?q="
 
-    const val DIGITAL_WELLBEING_PACKAGE_NAME = "com.google.android.apps.wellbeing"
-    const val DIGITAL_WELLBEING_SAMSUNG_PACKAGE_NAME = "com.samsung.android.forest"
 }

@@ -1,26 +1,17 @@
 <resources>
     <string name="app_name" translatable="false">Michael Launcher</string>
-    <!-- Home button for recents feature disabled -->
-    <!-- <string name="recents_layout_description" translatable="false">recents layout description to be used a unique id to show recent apps</string> -->
 
 
     <string name="app">App</string>
     <string name="set_as_default_launcher">Set as default launcher</string>
-    <string name="off">Off</string>
-    <string name="on">On</string>
     <string name="black">Black</string>
     <string name="white">White</string>
     <string name="wallpaper">Wallpaper</string>
     <string name="change_default_launcher">Change default launcher</string>
-    <string name="left">Left</string>
-    <string name="right">Right</string>
-    <string name="center">Center</string>
     <string name="swipe_left_app">Swipe left app</string>
     <string name="swipe_right_app">Swipe right app</string>
     <string name="okay">Okay</string>
     <string name="auto_show_keyboard">Auto show keyboard</string>
-    <string name="hide">Hide</string>
-    <string name="status_bar">Status bar on top</string>
     <string name="rename">Rename</string>
     <string name="appearance">Appearance</string>
     <string name="home_section">Home</string>
@@ -30,17 +21,9 @@
     <string name="system_default">System</string>
     <string name="dark">Dark</string>
     <string name="light">Light</string>
-    <string name="rate_us_message">Hi, you won\'t see this message again.
-        \n\nIf you\'re finding Olauncher useful, could you please leave a 5-star review? It\'ll mean the world to us. Thank you!</string>
-    <!--    <string name="share_message">Your monthly reminder - you should use your phone, not the other way round. Stay strong. You\'re doing great!-->
-    <!--         \n\nIf you have a moment to spare, could you please share Olauncher with others? Olauncher needs people. More importantly, people need Olauncher.</string>-->
-    <string name="keyboard_message">Hi, keyboard is the fastest way to find and launch apps in Olauncher. Can we request you to keep this On for a few more days and then decide?
+    <string name="keyboard_message">The keyboard is often the fastest way to find an app. Could you keep this on for a few more days, then decide?
         \n\nThe choice is always yours.</string>
-    <string name="close">Close</string>
-    <string name="bottom_off">Bottom: Off</string>
     <string name="hidden_apps_message">Hidden apps are at the end of the app list, under Hidden apps.</string>
-    <string name="not_working"><u>Not working?</u></string>
-    <string name="info">Info</string>
     <string name="delete">Uninstall</string>
     <string name="remove">Remove</string>
     <string name="text_size">Text size</string>
@@ -70,7 +53,6 @@
     <string name="font_monospace">Monospace</string>
     <string name="font_casual">Casual</string>
     <string name="font_cursive">Cursive</string>
-    <string name="grid_pages">Pages</string>
     <string name="grid_delete">Delete</string>
     <string name="grid_page_add">Add page after this one</string>
     <string name="grid_page_left">Move this page left</string>
@@ -82,7 +64,6 @@
     <string name="grid_widgets">Widgets</string>
     <string name="grid_cancel">Cancel</string>
     <string name="grid_to_dock">Dock</string>
-    <string name="grid_no_widgets">This app has no widgets</string>
     <string name="grid_add_widget">Add widget</string>
     <string name="grid_add_to_dock">Add app to dock</string>
     <string name="grid_settings">Settings</string>
@@ -95,16 +76,11 @@
     <string name="links_empty">Hold to edit links</string>
     <string name="links_add_app">App or shortcut</string>
     <string name="links_add_url">Web link</string>
-    <string name="links_add_phone">Phone number</string>
     <string name="links_label">Text shown</string>
     <string name="links_address">Address, e.g. example.com</string>
     <string name="links_number">Phone number</string>
     <string name="links_save">Save</string>
     <string name="links_open_failed">Could not open that link</string>
-    <string name="links_text_size">Text size: %1$d (tap to change)</string>
-    <string name="links_line_height">Line height: %1$d%% (tap to change)</string>
-    <string name="links_padding">Padding: %1$d (tap to change)</string>
-    <string name="links_align">Alignment: %1$s (tap to change)</string>
     <string-array name="links_alignments">
         <item>Left</item>
         <item>Center</item>
@@ -113,7 +89,6 @@
     <string name="grid_remove">Remove</string>
     <string name="grid_no_room">No room on this page</string>
     <string name="grid_dock_full">The dock is full</string>
-    <string name="home_pages">Home pages</string>
     <string name="grid_columns">Grid columns</string>
     <string name="grid_rows">Grid rows</string>
     <string name="grid_icon_size">Icon size</string>
@@ -121,14 +96,9 @@
     <string name="dock_enabled">Dock</string>
     <string name="dock_slots">Dock size</string>
     <string name="list_animation">App list animation</string>
-    <string name="anim_classic">Classic fade</string>
-    <string name="anim_rise">Rise from bottom</string>
-    <string name="anim_slide">Slide from left</string>
     <string name="recently_installed">Recently installed</string>
     <string name="recent_back">‹ All apps</string>
     <string name="scrub_setting">When scrubbing A-Z</string>
-    <string name="scrub_jump">Jump the list to the letter</string>
-    <string name="scrub_top">Show only that letter until you lift</string>
     <string name="icon_pack">Icon pack</string>
     <string name="icon_pack_system">System</string>
     <string name="icon_pack_none">No icon packs installed. Install one from the Play Store, then choose it here.</string>
@@ -140,18 +110,12 @@
     <string name="long_press_to_select_app">Long press to select app</string>
     <string name="unable_to_open_app">Unable to open app</string>
     <string name="unable_to_open_app_info">Unable to open app info</string>
-    <string name="system_app_cannot_delete">System app, cannot delete</string>
     <string name="app_not_found">App not found</string>
-    <string name="swipe_left_app_enabled">Swipe left app enabled</string>
-    <string name="swipe_right_app_enabled">Swipe right app enabled</string>
-    <string name="swipe_left_app_disabled">Swipe left app disabled</string>
-    <string name="swipe_right_app_disabled">Swipe right app disabled</string>
     <string name="long_press_to_enable">Long press to enable</string>
     <string name="no_hidden_apps">No hidden apps</string>
     <string name="hidden_apps">Hidden apps</string>
     <string name="adapter_show">Show</string>
     <string name="adapter_hide">Hide</string>
-    <string name="notification_bar">Notification bar</string>
     <string name="private_space">Private space</string>
     <string name="invalid_pin_request">Invalid pin request</string>
     <string name="widgets_not_supported">Widgets are not supported</string>
@@ -186,8 +150,6 @@
     <string name="seg_scrub_only">One letter</string>
     <string name="swipe_off_hint">off, long press to turn on</string>
     <string name="sheet_add">Add</string>
-    <string name="sheet_page">This page</string>
-    <string name="sheet_go">Go to</string>
     <string name="sheet_look">Look</string>
     <string name="links_text_size_title">Text size</string>
     <string name="links_line_height_title">Line height (%)</string>
