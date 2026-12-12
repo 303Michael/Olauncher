@@ -134,15 +134,24 @@ class GridStore(private val prefs: Prefs) {
         load()
     }
 
-    /** Re-read from prefs, e.g. after another activity (a pin request) added something. */
-    fun reload() {
+    // The saved text these items were read from or last written as
+    private var loaded: String? = null
+
+    /**
+     * Re-read from prefs if something else (a pin request, a restore) has changed the saved layout since.
+     * Otherwise the items stay the same objects, which the views on screen still hold. Returns whether it re-read.
+     */
+    fun reloadIfChanged(): Boolean {
+        if (prefs.gridLayout == loaded) return false
         items.clear(); dock.clear()
         load()
+        return true
     }
 
     private fun load() {
         unreadable = false
         val raw = prefs.gridLayout
+        loaded = raw
         if (raw.isBlank()) return // first run: an empty home
         try {
             val root = JSONObject(raw)
@@ -160,7 +169,9 @@ class GridStore(private val prefs: Prefs) {
         val root = JSONObject()
         root.put("items", JSONArray(items.map { it.toJson() }))
         root.put("dock", JSONArray(dock.map { it.toJson() }))
-        prefs.gridLayout = root.toString()
+        val raw = root.toString()
+        prefs.gridLayout = raw
+        loaded = raw
     }
 
     private fun inGrid(x: Float, y: Float, sx: Float, sy: Float) =

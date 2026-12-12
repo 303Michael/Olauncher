@@ -299,15 +299,16 @@ class GridHome(
             } else {
                 val t = dragTarget()
                 if (t != null && store.canPlace(item, t[0].toInt(), t[1], t[2], item.sx, item.sy)) {
-                    item.page = t[0].toInt(); item.x = t[1]; item.y = t[2]
+                    // Taken out before it moves, while it still equals what the list holds; then on top
                     if (dragFromDock) store.dock.remove(item)
-                    // What was just dropped goes on top
                     store.items.remove(item)
+                    item.page = t[0].toInt(); item.x = t[1]; item.y = t[2]
                     store.items.add(item)
                     store.save()
                 }
             }
         }
+        dragView?.alpha = 1f
         ghost?.let { removeView(it) }
         highlight?.let { removeView(it) }
         removeView(removeBar)
@@ -581,7 +582,8 @@ class GridHome(
     fun commitRemoval() {
         val item = removed
         clearUndo()
-        if (item?.type == "widget") deleteWidget(item.widgetId)
+        // Never an id that something still on the home shows
+        if (item?.type == "widget" && store.items.none { it.type == "widget" && it.widgetId == item.widgetId }) deleteWidget(item.widgetId)
     }
 
     private fun undoRemoval() {
@@ -728,14 +730,15 @@ class GridHome(
     // ---- public hooks used by HomeFragment ----
 
     fun onResume() {
-        // Coming back from an app usually changes nothing: then leave the pages (and their widgets) as they are
+        // Coming back from an app usually changes nothing: then leave the pages (and their widgets) as they are.
+        // The views hold the items they show, so the items are only replaced when they are redrawn too.
         val before = prefs.gridLayout
-        if (dragItem == null && rzItem == null && !linksEditing) store.reload()
+        val reloaded = dragItem == null && rzItem == null && !linksEditing && store.reloadIfChanged()
         releaseOrphans()
         takeHomeEdits(redraw = false)
         consumePendingPick()
         refreshPlacement()
-        if (prefs.gridLayout != before) redraw()
+        if (reloaded || prefs.gridLayout != before) redraw()
     }
 
     fun showFirstPage() {
@@ -1130,6 +1133,7 @@ class GridHome(
                     widgetViews.views[id] = it
                 }
             (hv.parent as? ViewGroup)?.removeView(hv)
+            hv.alpha = 1f // a kept view can still be faded from being dragged
             hv.tag = item // a new object after every reload
             return hv
         }
