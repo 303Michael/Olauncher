@@ -10,6 +10,7 @@ import app.olauncher.R
 import app.olauncher.data.Constants
 import app.olauncher.data.GridItem
 import app.olauncher.data.LinkRow
+import app.olauncher.helper.showKeyboard
 
 // The text links widget on the grid home: a column of named links to apps, web addresses and numbers.
 
@@ -180,7 +181,7 @@ private fun GridHome.promptLink(item: GridItem, existing: LinkRow?, kind: String
     var target: android.widget.EditText? = null
     if (kind == "url" || kind == "phone") {
         target = sheet.field(if (kind == "url") R.string.links_address else R.string.links_number, existing?.target.orEmpty())
-        target.inputType = if (kind == "url") android.text.InputType.TYPE_TEXT_VARIATION_URI
+        target.inputType = if (kind == "url") android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         else android.text.InputType.TYPE_CLASS_PHONE
     }
     sheet.buttons(context.getString(R.string.links_save), {
@@ -199,4 +200,5 @@ private fun GridHome.promptLink(item: GridItem, existing: LinkRow?, kind: String
         done()
     }, context.getString(R.string.grid_cancel))
     sheet.show()
+    label.showKeyboard()
 }
